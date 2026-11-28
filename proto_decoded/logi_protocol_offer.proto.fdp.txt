@@ -1,0 +1,105 @@
+name: "logi/protocol/offer.proto"
+package: "logi.protocol.offer_redemption"
+message_type {
+  name: "Offer"
+  field {
+    name: "id"
+    number: 1
+    label: LABEL_OPTIONAL
+    type: TYPE_STRING
+  }
+  field {
+    name: "title"
+    number: 2
+    label: LABEL_OPTIONAL
+    type: TYPE_STRING
+  }
+  field {
+    name: "summary"
+    number: 3
+    label: LABEL_OPTIONAL
+    type: TYPE_STRING
+  }
+  field {
+    name: "description"
+    number: 4
+    label: LABEL_OPTIONAL
+    type: TYPE_STRING
+  }
+  field {
+    name: "bannerUrl"
+    number: 5
+    label: LABEL_OPTIONAL
+    type: TYPE_STRING
+  }
+  field {
+    name: "claimedOn"
+    number: 6
+    label: LABEL_OPTIONAL
+    type: TYPE_STRING
+  }
+  field {
+    name: "viewed"
+    number: 7
+    label: LABEL_OPTIONAL
+    type: TYPE_BOOL
+  }
+  field {
+    name: "type"
+    number: 8
+    label: LABEL_OPTIONAL
+    type: TYPE_ENUM
+    type_name: ".logi.protocol.offer_redemption.OfferType"
+  }
+  field {
+    name: "bundle_id"
+    number: 9
+    label: LABEL_OPTIONAL
+    type: TYPE_STRING
+  }
+  field {
+    name: "test_data"
+    number: 10
+    label: LABEL_OPTIONAL
+    type: TYPE_MESSAGE
+    type_name: ".logi.protocol.offer_redemption.Offer.TestData"
+    oneof_index: 0
+    proto3_optional: true
+  }
+  field {
+    name: "exclusions"
+    number: 11
+    label: LABEL_REPEATED
+    type: TYPE_STRING
+  }
+  field {
+    name: "priority"
+    number: 12
+    label: LABEL_OPTIONAL
+    type: TYPE_INT32
+    oneof_index: 1
+    proto3_optional: true
+  }
+  nested_type {
+    name: "TestData"
+    field {
+      name: "status"
+      number: 1
+      label: LABEL_OPTIONAL
+      type: TYPE_ENUM
+      type_name: ".logi.protocol.offer_redemption.Status"
+    }
+    field {
+      name: "code"
+      number: 2
+      label: LABEL_OPTIONAL
+      type: TYPE_INT32
+    }
+  }
+  oneof_decl {
+    name: "_test_data"
+  }
+  oneof_decl {
+    name: "_priority"
+  }
+}

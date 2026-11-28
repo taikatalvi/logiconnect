@@ -1,0 +1,4 @@
+name: "logi/protocol/integrations.proto"
+package: "logi.protocol.integrations"
+dependency: "logi/protocol/applications.proto"
+dependency: "logi/protocol/util.proto"

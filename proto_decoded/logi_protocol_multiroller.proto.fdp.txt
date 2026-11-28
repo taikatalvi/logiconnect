@@ -1,0 +1,78 @@
+name: "logi/protocol/multiroller.proto"
+package: "logi.protocol.multiroller"
+message_type {
+  name: "MultiRollerCapabilities"
+  field {
+    name: "num_rollers"
+    number: 1
+    label: LABEL_OPTIONAL
+    type: TYPE_UINT32
+  }
+  field {
+    name: "num_physical_rollers"
+    number: 2
+    label: LABEL_OPTIONAL
+    type: TYPE_UINT32
+  }
+  field {
+    name: "apply_same_settings_to_all_rollers"
+    number: 3
+    label: LABEL_OPTIONAL
+    type: TYPE_BOOL
+  }
+  field {
+    name: "multi_roller_capabilities"
+    number: 4
+    label: LABEL_REPEATED
+    type: TYPE_MESSAGE
+    type_name: ".logi.protocol.multiroller.RollerCapabilities"
+  }
+}
+message_type {
+  name: "RollerCapabilities"
+  field {
+    name: "roller_id"
+    number: 1
+    label: LABEL_OPTIONAL
+    type: TYPE_UINT32
+  }
+  field {
+    name: "min_speed"
+    number: 2
+    label: LABEL_OPTIONAL
+    type: TYPE_UINT32
+  }
+  field {
+    name: "max_speed"
+    number: 3
+    label: LABEL_OPTIONAL
+    type: TYPE_UINT32
+  }
+}
+message_type {
+  name: "RollerMode"
+  field {
+    name: "roller_id"
+    number: 1
+    label: LABEL_OPTIONAL
+    type: TYPE_UINT32
+  }
+  field {
+    name: "mode"
+    number: 2
+    label: LABEL_OPTIONAL
+    type: TYPE_ENUM
+    type_name: ".logi.protocol.multiroller.RollerMode.ReportingMode"
+  }
+  enum_type {
+    name: "ReportingMode"
+    value {
+      name: "NATIVE"
+      number: 0
+    }
+    value {
+      name: "DIVERTED"
+      number: 1
+    }
+  }
+}

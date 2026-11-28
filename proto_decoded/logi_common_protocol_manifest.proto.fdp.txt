@@ -1,0 +1,2 @@
+name: "logi/common_protocol/manifest.proto"
+package: "logi.protocol.manifest"

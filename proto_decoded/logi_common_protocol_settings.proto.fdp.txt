@@ -1,0 +1,2 @@
+name: "logi/common_protocol/settings.proto"
+package: "logi.protocol.settings"

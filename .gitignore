@@ -1,0 +1,9 @@
+# Build artifacts
+qt-native/build/
+*.o
+*.obj
+*.app
+
+# OS / editor
+.DS_Store
+*.swp

@@ -1,22 +1,22 @@
 # 0x1802 DeviceReset
 
-Класс: `devio::Feature1802DeviceReset` (синхронный; команда через слот vtable +0x18).
+Class: `devio::Feature1802DeviceReset` (synchronous; command through vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — forceDeviceReset
+## Function 0 — forceDeviceReset
 
-Сигнатура: `forceDeviceReset`. Номер функции 0 жёстко зашит в вызове слота +0x18.
+Signature: `forceDeviceReset`. Function number 0 is hard-coded in the slot +0x18 call.
 
-Запрос: без параметров (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ: не разбирается. Проверяется только успех команды; при неуспехе пишется
-строка трассировки `Feature1802DeviceReset::forceDeviceReset failed`.
+Response: not parsed. Only the command success is checked; on failure the trace
+string `Feature1802DeviceReset::forceDeviceReset failed` is written.
 
-## Уведомления
+## Notifications
 
-Обработчика `onFeatureReport` в классе нет.
+There is no `onFeatureReport` handler in the class.
 
-## Не разобрано
+## Not decoded
 
-- Нет (единственный метод разобран).
+- None (the sole method is fully decoded).

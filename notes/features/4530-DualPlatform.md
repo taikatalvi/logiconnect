@@ -1,41 +1,41 @@
 # 0x4530 DualPlatform
 
-Класс: `devio::Feature4530DualPlatform` (синхронные методы через vtable `+0x18`; `onFeatureReport` публикует событие).
+Class: `devio::Feature4530DualPlatform` (synchronous methods via vtable `+0x18`; `onFeatureReport` publishes an event).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetPlatform
+## Function 0 — GetPlatform
 
-Синхронный вызов `+0x18`, func 0. Параметров нет.
-Трассировка: `GetPlatform(*platform = %d)`.
+Synchronous call `+0x18`, func 0. No parameters.
+Trace: `GetPlatform(*platform = %d)`.
 
-Ответ (нужно минимум 1 байт, иначе `ErrorStatus = 2`):
+Response (at least 1 byte required, otherwise `ErrorStatus = 2`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | platform (аргумент `short&`) | — |
+| 0 | 1 | platform (argument `short&`) | — |
 
-## Функция 1 — SetPlatform
+## Function 1 — SetPlatform
 
-Синхронный вызов `+0x18`, func 1. Аргумент — `short platform`; в параметры пишется младший байт.
-Трассировка: `SetPlatform(*platform = %d)`.
+Synchronous call `+0x18`, func 1. Argument — `short platform`; the low byte is written into the parameters.
+Trace: `SetPlatform(*platform = %d)`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | platform (младший байт `short`) | — |
+| 0 | 1 | platform (low byte of `short`) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 100411f54
 
-Публикует `IIFeature4530DualPlatform::Report`. Номер события (`event`) в коде не проверяется. Читается только байт 0 данных:
+Publishes `IIFeature4530DualPlatform::Report`. The event number (`event`) is not checked in the code. Only byte 0 of the data is read:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | platform (сохраняется как `ushort` в поле Report) | — |
+| 0 | 1 | platform (stored as `ushort` in the Report field) | — |
 
-Если данные пусты, выставляется `ErrorStatus = 2`.
+If the data is empty, `ErrorStatus = 2` is set.

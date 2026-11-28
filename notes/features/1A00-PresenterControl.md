@@ -1,64 +1,64 @@
 # 0x1A00 PresenterControl
 
-Класс: `devio::Feature1A00PresenterControl` (синхронный). Вызовы через слот vtable `+0x18`, номер функции — второй аргумент.
+Class: `devio::Feature1A00PresenterControl` (synchronous). Calls through vtable slot `+0x18`, the function number is the second argument.
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Имена полей в коде отсутствуют (нет трассировочных строк), поэтому ниже указаны только типы и порядок байт; назначение помечено [?].
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+There are no field names in the code (no trace strings), so below only the types and byte order are given; the purpose is marked [?].
 
-## Функция 0 — GetFeatureInfo
+## Function 0 — GetFeatureInfo
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | фиксированный 0 (индекс/резерв?) [?] | — |
+| 0 | 1 | fixed 0 (index/reserved?) [?] | — |
 
-Ответ (минимум 2 байта):
+Response (at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-битное значение (featureInfo?) [?] | big-endian |
+| 0 | 2 | 16-bit value (featureInfo?) [?] | big-endian |
 
-## Функция 1 — Vibrate
+## Function 1 — Vibrate
 
-Сигнатура: `Vibrate(short, devio::Byte)`. Ответ не разбирается.
+Signature: `Vibrate(short, devio::Byte)`. The response is not decoded.
 
-Запрос (буфер 3 байта):
+Request (3-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | short-аргумент (длительность/паттерн?) [?] | big-endian |
-| 2 | 1 | Byte-аргумент [?] | — |
+| 0 | 2 | short argument (duration/pattern?) [?] | big-endian |
+| 2 | 1 | Byte argument [?] | — |
 
-## Функция 2 — SetPresenterSettings
+## Function 2 — SetPresenterSettings
 
-Сигнатура: `SetPresenterSettings(Byte, Byte, short, Byte, short, Byte, Byte, Byte, Byte)`. Ответ не разбирается.
+Signature: `SetPresenterSettings(Byte, Byte, short, Byte, short, Byte, Byte, Byte, Byte)`. The response is not decoded.
 
-Запрос (буфер 11 байт):
+Request (11-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | аргумент 1 (Byte) [?] | — |
-| 1 | 1 | аргумент 2 (Byte) [?] | — |
-| 2 | 2 | аргумент 3 (short) [?] | big-endian |
-| 4 | 1 | аргумент 4 (Byte) [?] | — |
-| 5 | 2 | аргумент 5 (short) [?] | big-endian |
-| 7 | 1 | аргумент 6 (Byte) [?] | — |
-| 8 | 1 | аргумент 7 (Byte) [?] | — |
-| 9 | 1 | аргумент 8 (Byte) [?] | — |
-| 10 | 1 | аргумент 9 (Byte) [?] | — |
+| 0 | 1 | argument 1 (Byte) [?] | — |
+| 1 | 1 | argument 2 (Byte) [?] | — |
+| 2 | 2 | argument 3 (short) [?] | big-endian |
+| 4 | 1 | argument 4 (Byte) [?] | — |
+| 5 | 2 | argument 5 (short) [?] | big-endian |
+| 7 | 1 | argument 6 (Byte) [?] | — |
+| 8 | 1 | argument 7 (Byte) [?] | — |
+| 9 | 1 | argument 8 (Byte) [?] | — |
+| 10 | 1 | argument 9 (Byte) [?] | — |
 
-## Функция 3 — GetPresenterSettings
+## Function 3 — GetPresenterSettings
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | фиксированный 0 (индекс/резерв?) [?] | — |
+| 0 | 1 | fixed 0 (index/reserved?) [?] | — |
 
-Ответ (минимум 9 байт; 10-й байт читается только если длина ≥ 10):
+Response (at least 9 bytes; the 10th byte is read only if length ≥ 10):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | Byte [?] | — |
 | 1 | 2 | short [?] | big-endian |
@@ -67,10 +67,10 @@
 | 6 | 1 | Byte [?] | — |
 | 7 | 1 | Byte [?] | — |
 | 8 | 1 | Byte [?] | — |
-| 9 | 1 | Byte (только при длине ≥ 10) [?] | — |
+| 9 | 1 | Byte (only when length ≥ 10) [?] | — |
 
-Набор полей ответа совпадает по структуре с аргументами `SetPresenterSettings`.
+The set of response fields matches the structure of the `SetPresenterSettings` arguments.
 
-## Уведомления
+## Notifications
 
-Обработчика `onFeatureReport`/`onUnexpectedResponse` в классе нет.
+The class has no `onFeatureReport`/`onUnexpectedResponse` handler.

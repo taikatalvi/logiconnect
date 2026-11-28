@@ -1,57 +1,57 @@
 # 0x1F1F FirmwareProperty
 
-Класс: `devio::Feature1F1FFirmwareProperty` (синхронный, но **не** шлёт собственных HID++-команд).
+Class: `devio::Feature1F1FFirmwareProperty` (synchronous, but does **not** send its own HID++ commands).
 
-> Внимание: feature id `0x1F1F` общий с `Feature1F1FFirmwareProperties` (см. `1F1F-FirmwareProperties.md`).
-> Это вспомогательный объект, описывающий **одно** свойство прошивки. Команды на устройство
-> отправляет `FirmwareProperties`; данный класс только хранит состояние и кодирует/декодирует
-> буферы запросов и ответов. Поэтому номеров функций у него нет (в `notes/02` все методы помечены `?`).
+> Note: feature id `0x1F1F` is shared with `Feature1F1FFirmwareProperties` (see `1F1F-FirmwareProperties.md`).
+> This is a helper object that describes **one** firmware property. Commands to the device are
+> sent by `FirmwareProperties`; this class only holds state and encodes/decodes
+> request and response buffers. Therefore it has no function numbers (in `notes/02` all of its methods are marked `?`).
 
-Все номера функций для доступа к свойствам — в `1F1F-FirmwareProperties.md`.
+All function numbers for accessing properties are in `1F1F-FirmwareProperties.md`.
 
-## Вызываемые методы-кодеки (вызываются из FirmwareProperties)
+## Called codec methods (called from FirmwareProperties)
 
 ### setInfo(bool, bool, bool, Byte) — vtable +0xb0
 
-Заполняет метаданные свойства:
-- arg1 → `this+0x90` (булев флаг) [?]
-- arg2 → `this+0x91` (булев флаг, readOnly?) [?]
-- arg3 → `this+0x98` (булев флаг) [?]
-- arg4 (Byte): младший nibble (`& 0xf`) → `this+0x94` = dataSizeInBytes; биты 4–6 (`>>4 & 7`): значение 0 → int32 (`this+0x9b=1`), значение 1 → float (`this+0xa8=1`).
+Fills in the property metadata:
+- arg1 → `this+0x90` (boolean flag) [?]
+- arg2 → `this+0x91` (boolean flag, readOnly?) [?]
+- arg3 → `this+0x98` (boolean flag) [?]
+- arg4 (Byte): low nibble (`& 0xf`) → `this+0x94` = dataSizeInBytes; bits 4–6 (`>>4 & 7`): value 0 → int32 (`this+0x9b=1`), value 1 → float (`this+0xa8=1`).
 
-(При вызове из `GetInfo` в коде видно только 3 булевых аргумента; четвёртый байт типа/размера в коде вызова не виден [?].)
+(When called from `GetInfo`, only 3 boolean arguments are visible in the code; the fourth type/size byte is not visible in the call code [?].)
 
 ### getCurrMinMaxFromBuffer(vector) — vtable +0xb8
 
-Читает из переданного буфера три 4-байтовых поля прямым разыменованием `int*`
-(**little-endian** на arm64):
+Reads three 4-byte fields from the passed buffer by direct dereference of `int*`
+(**little-endian** on arm64):
 
-| Под-смещение в буфере | Размер | Поле (int32) | Поле (float) |
+| Sub-offset in buffer | Size | Field (int32) | Field (float) |
 |---|---|---|---|
 | 0 | 4 | current → `this+0x9c` | current → `this+0xac` |
 | 4 | 4 | min → `this+0xa0` | min → `this+0xb0` |
 | 8 | 4 | max → `this+0xa4` | max → `this+0xb4` |
 
-Для int32 min/max инициализируются как `-0x80000000 / 0x7fffffff`, если флаг `this+0x98` не выставлен.
-Отладочный вывод: `printf("cmm: %d %d %d\n", current, min, max)`.
+For int32, min/max are initialized as `-0x80000000 / 0x7fffffff` if the flag `this+0x98` is not set.
+Debug output: `printf("cmm: %d %d %d\n", current, min, max)`.
 
 ### getCurrFromBuffer(vector, offset) — vtable +0xc0
 
-Копирует 4 байта из `buffer[offset.. offset+3]` побайтно в `this+0x9c` (int32) или
-`this+0xac` (float). Порядок байт сохраняется как в буфере; при чтении как `int32`/`float`
-это **little-endian**.
+Copies 4 bytes from `buffer[offset.. offset+3]` byte by byte into `this+0x9c` (int32) or
+`this+0xac` (float). The byte order is preserved as in the buffer; when read as `int32`/`float`
+this is **little-endian**.
 
 ### setCurrToBuffer(vector&, offset) — vtable +0xc8
 
-Обратная операция: пишет 4 байта текущего значения (`this+0x9c` / `this+0xac`) в
-`buffer[offset.. offset+3]` побайтно (**little-endian**).
+The reverse operation: writes 4 bytes of the current value (`this+0x9c` / `this+0xac`) into
+`buffer[offset.. offset+3]` byte by byte (**little-endian**).
 
 ### dataSizeInBytes — vtable +0x38
 
-Возвращает `this+0x94` (младший nibble из `setInfo`). Используется в `onFeatureReport`
-у `FirmwareProperties` для вычисления шага записи.
+Returns `this+0x94` (the low nibble from `setInfo`). Used in `onFeatureReport`
+of `FirmwareProperties` to compute the record step.
 
-## Прочие аксессоры (тривиальные геттеры/сеттеры полей)
+## Other accessors (trivial getters/setters for fields)
 
 - `index` `+0x18` → `this+0x8c` (short) [?]
 - `name`, `setName` `+0xa8`
@@ -61,13 +61,13 @@
 - `valueFloat/minValueFloat/maxValueFloat` → `this+0xac/0xb0/0xb4`
 - `setValueInt32/setValueFloat`, `subscribe/unsubscribe`
 
-## Уведомления — sendNotification
+## Notifications — sendNotification
 
-`sendNotification` не читает байты с провода: публикует `IIFeature1F1FFirmwareProperty::Notification`
-через `Producer` (`this+8`) после того, как значение свойства обновлено (обычно из
-`FirmwareProperties::onFeatureReport`). Полезной нагрузки с устройства у самого уведомления нет.
+`sendNotification` does not read bytes off the wire: it publishes `IIFeature1F1FFirmwareProperty::Notification`
+through `Producer` (`this+8`) after the property value has been updated (usually from
+`FirmwareProperties::onFeatureReport`). The notification itself has no payload from the device.
 
-## Не разобрано
+## Not decoded
 
-- Назначение трёх булевых флагов из `setInfo` (arg1/arg2/arg3) [?].
-- Точный источник байта типа/размера данных (четвёртый аргумент `setInfo`) [?].
+- The purpose of the three boolean flags from `setInfo` (arg1/arg2/arg3) [?].
+- The exact source of the data type/size byte (the fourth argument of `setInfo`) [?].

@@ -1,70 +1,70 @@
 # 0x0103 FeatureSet
 
-Класс: `devio::Feature0103FeatureSet` (асинхронный, вызовы через слот vtable `+0x38`).
+Class: `devio::Feature0103FeatureSet` (asynchronous, calls through vtable slot `+0x38`).
 
-Смещения считаются от первого байта параметров (байт 4 пакета).
-Имена полей взяты из строк `xTrace`.
+Offsets are counted from the first parameter byte (byte 4 of the packet).
+Field names are taken from `xTrace` strings.
 
-## Функция 0 — GetCount
+## Function 0 — GetCount
 
-Строка ответа: `GetCount count = %u`.
+Response string: `GetCount count = %u`.
 
-Запрос: пустой.
+Request: empty.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | count | — |
 
-## Функция 1 — GetFeatureId
+## Function 1 — GetFeatureId
 
-Строка запроса: `GetFeatureId(index = %d)`; строка ответа:
+Request string: `GetFeatureId(index = %d)`; response string:
 `index = %d, id = 0x%04x, hidden = %d, version = %d, maxMemory = %u`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | index | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | index | — |
 | 1 | 2 | id | big-endian (`resp[1]<<8 \| resp[2]`) |
-| 3 | 1 | флаги: бит 6 — hidden | — |
+| 3 | 1 | flags: bit 6 — hidden | — |
 | 4 | 1 | version | — |
-| 5 | 4 | maxMemory | big-endian (полный разворот) |
+| 5 | 4 | maxMemory | big-endian (full byte swap) |
 
-## Функция 2 — GetAllFeatureIds
+## Function 2 — GetAllFeatureIds
 
-Строка ответа (заголовок): `count = %u, record_size = %u`; строка ответа (запись):
+Response string (header): `count = %u, record_size = %u`; response string (record):
 `index = %d, id = 0x%04x, hidden = %d, version = %d, maxMemory = %u`.
 
-Запрос: пустой.
+Request: empty.
 
-Ответ — заголовок:
+Response — header:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число записей | — |
-| 1 | 1 | record_size — размер одной записи, байт | — |
+| 0 | 1 | count — number of records | — |
+| 1 | 1 | record_size — size of one record, in bytes | — |
 
-Далее массив из `count` записей, каждая длиной `record_size`, начиная со смещения 2.
-Смещения внутри записи (поля идентичны GetFeatureId):
+Then an array of `count` records, each `record_size` long, starting at offset 2.
+Offsets within a record (fields identical to GetFeatureId):
 
-| Смещение в записи | Размер | Поле | Порядок байт |
+| Offset within record | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | index | — |
 | 1 | 2 | id | big-endian |
-| 3 | 1 | флаги: бит 6 — hidden | — |
+| 3 | 1 | flags: bit 6 — hidden | — |
 | 4 | 1 | version | — |
-| 5 | 4 | maxMemory | big-endian (полный разворот) |
+| 5 | 4 | maxMemory | big-endian (full byte swap) |
 
-Шаг до следующей записи — `record_size` (а не фиксированные 9 байт).
+The stride to the next record is `record_size` (not a fixed 9 bytes).
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in this class.

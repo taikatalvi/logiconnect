@@ -1,62 +1,62 @@
 # 0x0103 Memfault
 
-Класс: `devio::Feature0103Memfault` (асинхронный, вызовы через слот vtable `+0x38`).
+Class: `devio::Feature0103Memfault` (asynchronous, calls through vtable slot `+0x38`).
 
-Смещения считаются от первого байта параметров (байт 4 пакета).
-Строк `xTrace` в этом классе нет.
+Offsets are counted from the first parameter byte (byte 4 of the packet).
+There are no `xTrace` strings in this class.
 
-Важно: разбор ответов обеих функций вынесен во вспомогательные функции
-`submoduleInfoFromBytes` и `chunkDataFromBytes`. Их тела в экспортированных файлах
-отсутствуют (есть только вызовы), поэтому точная разбивка полей ответа по смещениям
-из кода не восстанавливается — см. раздел «Не разобрано».
+Important: parsing of the responses of both functions is delegated to the helper functions
+`submoduleInfoFromBytes` and `chunkDataFromBytes`. Their bodies are absent from the
+exported files (only the calls are present), so the exact breakdown of the response fields
+by offset cannot be reconstructed from the code — see the "Not decoded" section.
 
-## Функция 0 — getSubmoduleInfo
+## Function 0 — getSubmoduleInfo
 
-Запрос: пустой.
+Request: empty.
 
-Ответ: сырой вектор байт передаётся в `submoduleInfoFromBytes(...)`, результат —
-структура `IIFeature0103Memfault::SubmoduleInfo`. Разбивка полей не видна [?].
+Response: the raw byte vector is passed to `submoduleInfoFromBytes(...)`, the result is a
+`IIFeature0103Memfault::SubmoduleInfo` structure. The field breakdown is not visible [?].
 
-## Функция 1 — getMemfaultChunks
+## Function 1 — getMemfaultChunks
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс/номер чанка (аргумент `unsigned char`) [?] | — |
+| 0 | 1 | chunk index/number (argument `unsigned char`) [?] | — |
 
-Ответ: сырой вектор байт передаётся в `chunkDataFromBytes(...)`, результат — `ChunkData`
-(в итоге `vector<unsigned char>` — сырые байты чанка). Разбивка полей не видна [?].
+Response: the raw byte vector is passed to `chunkDataFromBytes(...)`, the result is `ChunkData`
+(ultimately a `vector<unsigned char>` — the raw chunk bytes). The field breakdown is not visible [?].
 
-## Уведомления
+## Notifications
 
-`onFeatureReport`, событие 0 (`param_1 == 0`).
-Полезная нагрузка передаётся в `submoduleInfoFromBytes(param_2)`, затем производится
-событие `Feature0103Memfault::Event::onMe…` (имя в коде обрезано) с данными submodule-info
-и дополнительным `vector<bool>`. Разбивка полей полезной нагрузки не видна [?].
+`onFeatureReport`, event 0 (`param_1 == 0`).
+The payload is passed to `submoduleInfoFromBytes(param_2)`, then the event
+`Feature0103Memfault::Event::onMe…` is produced (the name is truncated in the code) with the
+submodule-info data and an additional `vector<bool>`. The payload field breakdown is not visible [?].
 
-## Не разобрано
+## Not decoded
 
-- Разбивка ответа `getSubmoduleInfo` по смещениям — скрыта в `submoduleInfoFromBytes`,
- тело функции не экспортировано.
-- Разбивка ответа `getMemfaultChunks` по смещениям — скрыта в `chunkDataFromBytes`,
- тело функции не экспортировано.
-- Разбивка полезной нагрузки уведомления (событие 0) — тот же `submoduleInfoFromBytes`.
+- The offset breakdown of the `getSubmoduleInfo` response — hidden in `submoduleInfoFromBytes`,
+ the function body is not exported.
+- The offset breakdown of the `getMemfaultChunks` response — hidden in `chunkDataFromBytes`,
+ the function body is not exported.
+- The notification payload breakdown (event 0) — the same `submoduleInfoFromBytes`.
 
-## Разрешено дополнительно (внешние парсеры)
+## Resolved additionally (external parsers)
 
-Тела `submoduleInfoFromBytes` и `chunkDataFromBytes` достали отдельно (адреса 0x1004e8d24 / 0x1004e8e5c).
+The bodies of `submoduleInfoFromBytes` and `chunkDataFromBytes` were obtained separately (addresses 0x1004e8d24 / 0x1004e8e5c).
 
-**getSubmoduleInfo (функция 0), разбор ответа:**
+**getSubmoduleInfo (function 0), response parsing:**
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | N — число подмодулей | — |
-| 1 | N | по байту на подмодуль: 0 → флаг сброшен, иначе установлен (пакуется в вектор бит) | — |
+| 0 | 1 | N — number of submodules | — |
+| 1 | N | one byte per submodule: 0 → flag cleared, otherwise set (packed into a bit vector) | — |
 
-**getMemfaultChunks (функция 1), разбор ответа:**
+**getMemfaultChunks (function 1), response parsing:**
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | счётчик/длина; если оба байта нулевые — данных нет | [?] |
-| 2 | до конца | сырые байты чанка (копируются как есть) | — |
+| 0 | 2 | counter/length; if both bytes are zero — there is no data | [?] |
+| 2 | to end | raw chunk bytes (copied as is) | — |

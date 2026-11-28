@@ -1,44 +1,44 @@
 # 0x40A2 FnInversion
 
-Класс: `devio::Feature40A2FnInversion` (синхронный, с обработчиком `onUnexpectedResponse`).
+Class: `devio::Feature40A2FnInversion` (synchronous, with an `onUnexpectedResponse` handler).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,0)`.
+Offsets are counted from byte 4 of the packet. Transport call — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,0)`.
 
-## Функция 0 — GetGlobalFnInversion
+## Function 0 — GetGlobalFnInversion
 
-Выходные параметры метода: `bool&, bool&` (два флага).
+Method output parameters: `bool&, bool&` (two flags).
 
-Запрос (`operator_new(1)`):
+Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт, инициализируется нулём; назначение из кода не видно [?] | — |
+| 0 | 1 | byte, initialized to zero; its purpose is not visible in the code [?] | — |
 
-Ответ (нужен минимум 2 байта):
+Response (at least 2 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаг 1 (`!= 0`) — имя не установлено [?] | — |
-| 1 | 1 | флаг 2 (`!= 0`) — имя не установлено [?] | — |
+| 0 | 1 | flag 1 (`!= 0`) — name not established [?] | — |
+| 1 | 1 | flag 2 (`!= 0`) — name not established [?] | — |
 
-## Функция 1 — SetGlobalFnInversion
+## Function 1 — SetGlobalFnInversion
 
-Перед отправкой вызывается `Feature::set_configured`; при неудаче команда не шлётся.
+Before sending, `Feature::set_configured` is called; on failure the command is not sent.
 
-Запрос (`operator_new(1)`):
+Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | bool: новое состояние инверсии Fn (0/1) | — |
+| 0 | 1 | bool: new Fn inversion state (0/1) | — |
 
-Ответ: данные не читаются, проверяется лишь длина (> 1 байта, т.е. минимум 2).
+Response: the data is not read, only the length is checked (> 1 byte, i.e. at least 2).
 
-## Уведомления — `onUnexpectedResponse(func, swid, data)`
+## Notifications — `onUnexpectedResponse(func, swid, data)`
 
-Обрабатывается только при `func == 1` и непустых данных.
+Handled only when `func == 1` and the data is non-empty.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | bool: новое состояние инверсии Fn (`!= 0`) | — |
+| 0 | 1 | bool: new Fn inversion state (`!= 0`) | — |
 
-`swid` сохраняется в событие как есть. Порождается событие `IIFeature40A2FnInversion::SettingChange`.
+`swid` is stored in the event as is. The event `IIFeature40A2FnInversion::SettingChange` is generated.

@@ -1,20 +1,20 @@
 # 0x4540 KBLayout
 
-Класс: `devio::Feature4540KBLayout` (синхронный метод через vtable `+0x18`).
+Class: `devio::Feature4540KBLayout` (synchronous method via vtable `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetKeyboardLayout
+## Function 0 — GetKeyboardLayout
 
-Синхронный вызов `+0x18`, func 0. Параметров нет. Последний аргумент вызова равен 1 (ответ кэшируется).
-Трассировка: `GetKeyboardLayout(layout = %d)`.
+Synchronous call `+0x18`, func 0. No parameters. The last call argument is 1 (the response is cached).
+Trace: `GetKeyboardLayout(layout = %d)`.
 
-Ответ (нужно минимум 1 байт, иначе `ErrorStatus = 2`):
+Response (at least 1 byte required, otherwise `ErrorStatus = 2`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | layout (аргумент `int&`) | — |
+| 0 | 1 | layout (argument `int&`) | — |
 
-## Уведомления
+## Notifications
 
-Нет (`onFeatureReport`/`onUnexpectedResponse` в классе отсутствуют).
+None (`onFeatureReport`/`onUnexpectedResponse` are absent from the class).

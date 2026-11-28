@@ -1,39 +1,39 @@
 # 0x1801 ManufacturingMode
 
-Класс: `devio::Feature1801ManufacturingMode` (синхронный; команды через слот vtable +0x18).
+Class: `devio::Feature1801ManufacturingMode` (synchronous; commands through vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Строк трассировки с именами полей в классе нет, имена взяты из сигнатур методов.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+There are no trace strings with field names in the class; the names are taken from the method signatures.
 
-## Функция (номер — аргумент) — sendCommand
+## Function (number — argument) — sendCommand
 
-В `notes/02-feature-functions.md` номер функции отмечен `?`. В коде номер функции
-HID++ **не фиксирован**: он берётся из первого аргумента `command` и передаётся как
-номер функции прямо в слот +0x18:
+In `notes/02-feature-functions.md` the function number is marked `?`. In the code the HID++
+function number is **not fixed**: it is taken from the first argument `command` and passed as
+the function number directly into slot +0x18:
 `(**(code**)(*this+0x18))(this, command, &params, &resp, 0)`.
 
-Сигнатура: `sendCommand(Byte command, std::vector<Byte> data, std::vector<Byte>* resp)`.
+Signature: `sendCommand(Byte command, std::vector<Byte> data, std::vector<Byte>* resp)`.
 
-Запрос (вектор параметров = только data; байт command уходит в заголовок как номер функции, а не в тело):
+Request (the parameter vector = only data; the command byte goes into the header as the function number, not into the body):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | длина data | data — байты вектора как есть | — |
+| 0 | length of data | data — the vector bytes as is | — |
 
-Ответ (нужно минимум 1 байт, иначе код ошибки 2):
+Response (minimum 1 byte required, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | до конца ответа | полезные данные — копируются в выходной вектор `resp` как есть | — |
+| 0 | to end of response | payload data — copied into the output vector `resp` as is | — |
 
-## Уведомления
+## Notifications
 
 `onFeatureReport(int event, std::vector<Byte> const& payload)`:
-весь `payload` копируется без разбора полей и публикуется как объект
-`IIFeature1801ManufacturingMode::GenericResponse` через `Producer` (this+0xb0).
-Номер события приходит аргументом `event`; конкретное значение в коде не фиксируется.
+the entire `payload` is copied without parsing fields and published as an
+`IIFeature1801ManufacturingMode::GenericResponse` object through `Producer` (this+0xb0).
+The event number arrives as the `event` argument; the specific value is not fixed in the code.
 
-## Не разобрано
+## Not decoded
 
-- Какое значение `command` соответствует какой операции устройства — из этого класса
- не определить (байт пробрасывается вызывающим).
+- Which `command` value corresponds to which device operation — cannot be determined from this
+ class (the byte is forwarded by the caller).

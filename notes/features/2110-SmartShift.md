@@ -1,42 +1,42 @@
 # 0x2110 SmartShift
 
-Класс: `devio::Feature2110SmartShift` (синхронный).
+Class: `devio::Feature2110SmartShift` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-Соответствие функций (из кода): `GetRatchetControlMode` → функция 0, `SetRatchetControlMode` → функция 1. В `notes/02-feature-functions.md` обе `Set*`/`GetCapabilities` помечены `?`; здесь номер функции `SetRatchetControlMode` уточнён как 1 (см. ниже), а `GetCapabilities` — заглушка без команды.
+Function mapping (from the code): `GetRatchetControlMode` → function 0, `SetRatchetControlMode` → function 1. In `notes/02-feature-functions.md` both `Set*`/`GetCapabilities` are marked `?`; here the function number of `SetRatchetControlMode` is clarified as 1 (see below), and `GetCapabilities` is a stub with no command.
 
-## Функция 0 — GetRatchetControlMode
+## Function 0 — GetRatchetControlMode
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 2 байта):
+Response (needs at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 (аргумент `unsigned int&`, имени в коде нет) | — |
-| 1 | 1 | байт 1 (аргумент `Byte&`, имени в коде нет) | — |
+| 0 | 1 | byte 0 (`unsigned int&` argument, no name in the code) | — |
+| 1 | 1 | byte 1 (`Byte&` argument, no name in the code) | — |
 
-## Функция 1 — SetRatchetControlMode
+## Function 1 — SetRatchetControlMode
 
-Запрос (2 байта; аргументы `Byte param_2`, `Byte param_3` без имён в коде):
+Request (2 bytes; arguments `Byte param_2`, `Byte param_3`, unnamed in the code):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_2 | — |
 | 1 | 1 | param_3 | — |
 
-Ответ (нужно минимум 2 байта):
+Response (needs at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 (аргумент `unsigned int&`) | — |
-| 1 | 1 | байт 1 (аргумент `Byte&`) | — |
+| 0 | 1 | byte 0 (`unsigned int&` argument) | — |
+| 1 | 1 | byte 1 (`Byte&` argument) | — |
 
-## Уведомления
+## Notifications
 
-В классе нет ни `onFeatureReport`, ни `onUnexpectedResponse` — уведомления отсутствуют.
+The class has neither `onFeatureReport` nor `onUnexpectedResponse` — there are no notifications.
 
-## Не разобрано
+## Not decoded
 
-- `GetCapabilities(bool*, Byte*, Byte*, Byte*, Byte*)` @ 1003e415c — тело-заглушка `return 0;`, устройство не опрашивается (команда не отправляется). Номер функции определить нельзя.
+- `GetCapabilities(bool*, Byte*, Byte*, Byte*, Byte*)` @ 1003e415c — a stub body `return 0;`, the device is not queried (no command is sent). The function number cannot be determined.

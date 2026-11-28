@@ -1,152 +1,152 @@
 # 0x1894 LightspeedDevicePairing
 
-Класс: `devio::Feature1894LightspeedDevicePairing` (асинхронный).
+Class: `devio::Feature1894LightspeedDevicePairing` (asynchronous).
 .
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Команды уходят через слот vtable `+0x38` (номер функции — первый числовой аргумент
-вызова), разбор ответа — в lambda-телах. Lambda бросают
-`DevioExceptionCommandResponseTooShort` при недостаточной длине.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Commands go out through vtable slot `+0x38` (the function number is the first numeric argument
+of the call), response parsing is in lambda bodies. The lambdas throw
+`DevioExceptionCommandResponseTooShort` on insufficient length.
 
-## Функция 0 — getCapabilities
+## Function 0 — getCapabilities
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (lambda @ 1003570d0): проверяется только непустота (иначе
-`getCapabilities: response too short`); байты не разбираются, значения полей не
-извлекаются [?]. `future<void>`.
+Response (lambda @ 1003570d0): only non-emptiness is checked (otherwise
+`getCapabilities: response too short`); the bytes are not decoded, field values are not
+extracted [?]. `future<void>`.
 
-## Функция 1 — getReceiverInfo
+## Function 1 — getReceiverInfo
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (lambda @ 100358870, `ReceiverInfo`; нужно минимум 7 байт; строка ошибки
+Response (lambda @ 100358870, `ReceiverInfo`; at least 7 bytes needed; error string
 `getConnectionState: response too short`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | значение [?] | big-endian |
-| 2 | 1 | значение [?] | — |
-| 3 | 4 | значение [?] (вероятно идентификатор/серийник) | big-endian |
+| 0 | 2 | value [?] | big-endian |
+| 2 | 1 | value [?] | — |
+| 3 | 4 | value [?] (probably an identifier/serial) | big-endian |
 
-Имена полей из кода не видны [?].
+Field names are not visible in the code [?].
 
-## Функция 2 — openLock
+## Function 2 — openLock
 
-Запрос (буфер 3 байта; метод `openLock(uchar, uchar, uchar)`):
+Request (3-byte buffer; method `openLock(uchar, uchar, uchar)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | аргумент 1 [?] | — |
-| 1 | 1 | аргумент 2 [?] | — |
-| 2 | 1 | аргумент 3 [?] | — |
+| 0 | 1 | argument 1 [?] | — |
+| 1 | 1 | argument 2 [?] | — |
+| 2 | 1 | argument 3 [?] | — |
 
-Ответ (lambda @ 100359f1c, `OpenLockResponse`; нужно минимум 3 байта):
+Response (lambda @ 100359f1c, `OpenLockResponse`; at least 3 bytes needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | значение [?] | сырые байты (как есть) |
-| 2 | 1 | значение [?] | — |
+| 0 | 2 | value [?] | raw bytes (as is) |
+| 2 | 1 | value [?] | — |
 
-Lambda также выставляет кэш «замок открыт» (поле +0x150 = 1).
+The lambda also sets the "lock open" cache (field +0x150 = 1).
 
-## Функция 3 — closeLock
+## Function 3 — closeLock
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (lambda @ 10035ae3c): `future<void>`, байты не разбираются; выставляет кэш
-«замок закрыт» (поле +0x150 = 0).
+Response (lambda @ 10035ae3c): `future<void>`, the bytes are not decoded; sets the
+"lock closed" cache (field +0x150 = 0).
 
-## Функция 4 — unPairDevice
+## Function 4 — unPairDevice
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | deviceIndex (аргумент метода) | — |
+| 0 | 1 | deviceIndex (method argument) | — |
 
-Ответ (lambda @ 10035c408, `future<unsigned char>`; нужно минимум 1 байт):
+Response (lambda @ 10035c408, `future<unsigned char>`; at least 1 byte needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | результат/статус [?] | — |
+| 0 | 1 | result/status [?] | — |
 
-## Функция 5 — getDeviceName
+## Function 5 — getDeviceName
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 1 | deviceIndex | — |
-
-Ответ (lambda @ 10035d314, `DeviceNameResponse`):
-
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 1 | deviceIndex — сверяется с запросом (иначе mismatch) | — |
-| 1 | до конца | символы имени (ASCII), добавляются в строку до нулевого байта | — |
-
-## Функция 6 — getDevicePairingInfo
-
-Запрос (буфер 1 байт):
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | deviceIndex | — |
 
-Ответ (lambda @ 10035e534; нужно минимум 13 байт):
+Response (lambda @ 10035d314, `DeviceNameResponse`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | deviceIndex — сверяется с запросом | — |
-| 1 | 1 | значение [?] | — |
-| 2 | 1 | значение [?] | — |
-| 3 | 1 | значение [?] | — |
-| 4 | 4 | значение [?] | сырые байты (как есть) |
-| 8 | 5 | значение [?] | сырые байты (как есть) |
+| 0 | 1 | deviceIndex — checked against the request (otherwise mismatch) | — |
+| 1 | to end | name characters (ASCII), appended to the string until a null byte | — |
 
-Байты складываются в структуру без расшифровки полей; имена из кода не видны [?].
+## Function 6 — getDevicePairingInfo
 
-## Функция 7 — getDeviceExtendedPairingInfo
+Request (1-byte buffer):
 
-Запрос (буфер 1 байт):
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | deviceIndex | — |
 
-Ответ (lambda @ 10035fde0; нужно минимум 10 байт):
+Response (lambda @ 10035e534; at least 13 bytes needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | deviceIndex — сверяется с запросом | — |
-| 1 | 4 | значение [?] | big-endian |
-| 5 | 4 | значение [?] | сырые байты (как есть) |
-| 9 | 1 | значение [?] | — |
+| 0 | 1 | deviceIndex — checked against the request | — |
+| 1 | 1 | value [?] | — |
+| 2 | 1 | value [?] | — |
+| 3 | 1 | value [?] | — |
+| 4 | 4 | value [?] | raw bytes (as is) |
+| 8 | 5 | value [?] | raw bytes (as is) |
 
-Имена полей из кода не видны [?].
+The bytes are packed into a structure without decoding the fields; names are not visible in the code [?].
+
+## Function 7 — getDeviceExtendedPairingInfo
+
+Request (1-byte buffer):
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 1 | deviceIndex | — |
+
+Response (lambda @ 10035fde0; at least 10 bytes needed):
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 1 | deviceIndex — checked against the request | — |
+| 1 | 4 | value [?] | big-endian |
+| 5 | 4 | value [?] | raw bytes (as is) |
+| 9 | 1 | value [?] | — |
+
+Field names are not visible in the code [?].
 
 ## isLockOpen
 
-Не шлёт пакет: возвращает кэшированное состояние замка (поле +0x150), которое
-выставляют lambda openLock/closeLock и уведомление. Согласуется с пометкой `?` в
+Sends no packet: returns the cached lock state (field +0x150), which the
+openLock/closeLock lambdas and the notification set. Consistent with the `?` marking in
 notes/02.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport(event, data)` @ 10035531c: событие с номером 0 —
-`lockChangeNotification`, нужно минимум 3 байта. Строка трассировки:
+`onFeatureReport(event, data)` @ 10035531c: event with number 0 —
+`lockChangeNotification`, at least 3 bytes needed. Trace string:
 `lockChangeNotification: lockingInfo=%u, errorType=0x%02x, remaining=%u`.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | lockingInfo (также кэшируется как «замок открыт» = (байт==1)) | — |
+| 0 | 1 | lockingInfo (also cached as "lock open" = (byte==1)) | — |
 | 1 | 1 | errorType | — |
 | 2 | 1 | remaining | — |
 
-Эмитит `IIFeature1894LightspeedDevicePairing::Event`. События с иным номером
-игнорируются (лог `unexpected id`); длина < 3 → `lockChangeNotification: invalid data size`.
+Emits `IIFeature1894LightspeedDevicePairing::Event`. Events with a different number are
+ignored (log `unexpected id`); length < 3 → `lockChangeNotification: invalid data size`.
 
-## Расхождения с notes/02
+## Discrepancies with notes/02
 
-Нет. Номера функций 0–7 совпадают; `isLockOpen` (помечен `?`) — чтение кэша, не команда.
+None. Function numbers 0–7 match; `isLockOpen` (marked `?`) is a cache read, not a command.

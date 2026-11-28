@@ -1,27 +1,27 @@
 # 0x8135 PedalStatus
 
-Класс: `devio::Feature8135PedalStatus` (синхронный, вызов через vtable `+0x18`).
+Class: `devio::Feature8135PedalStatus` (synchronous, call via vtable `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — getPedalStatus
+## Function 0 — getPedalStatus
 
-Синхронный вызов `+0x18`, func 0. Параметров нет (вектор запроса пуст).
+Synchronous call `+0x18`, func 0. No parameters (the request vector is empty).
 
-Возвращает в вызывающий код `std::vector<IIFeature8135PedalStatus::PortInfo>`.
+Returns `std::vector<IIFeature8135PedalStatus::PortInfo>` to the calling code.
 
-Ответ — список записей переменной длины:
+Response — a list of variable-length records:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `count` — число записей | — |
-| 1 + 2·i | 1 | запись i, байт 0 (первое поле `PortInfo`; имени в коде нет) | — |
-| 2 + 2·i | 1 | запись i, байт 1 (второе поле `PortInfo`; имени в коде нет) | — |
+| 0 | 1 | `count` — number of records | — |
+| 1 + 2·i | 1 | record i, byte 0 (first field of `PortInfo`; no name in the code) | — |
+| 2 + 2·i | 1 | record i, byte 1 (second field of `PortInfo`; no name in the code) | — |
 
-Каждая запись `PortInfo` — 2 байта; оба байта копируются как отдельные поля без байтсвопа.
-Проверка минимальной длины: буфер ответа должен быть не меньше `count·2 + 1` байт.
-Трассировочных строк с именами полей в коде нет [?].
+Each `PortInfo` record is 2 bytes; both bytes are copied as separate fields without a byte swap.
+Minimum length check: the response buffer must be at least `count·2 + 1` bytes.
+There are no trace strings with field names in the code [?].
 
-## Уведомления
+## Notifications
 
-В классе нет ни `onFeatureReport`, ни `onUnexpectedResponse` — уведомления не обрабатываются.
+The class has neither `onFeatureReport` nor `onUnexpectedResponse` — notifications are not handled.

@@ -1,47 +1,47 @@
 # 0x8136 TorqueLimit
 
-Класс: `devio::Feature8136TorqueLimit` (синхронный, вызовы через vtable `+0x18`).
+Class: `devio::Feature8136TorqueLimit` (synchronous, calls via vtable `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — getInfo
+## Function 0 — getInfo
 
-Синхронный вызов `+0x18`, func 0. Параметров нет. Требуется минимум 1 байт ответа.
+Synchronous call `+0x18`, func 0. No parameters. At least 1 byte of response is required.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 (копируется как есть; имени в коде нет) | — |
+| 0 | 1 | byte 0 (copied as is; no name in the code) | — |
 
-## Функция 1 — getTorqueLimit
+## Function 1 — getTorqueLimit
 
-Синхронный вызов `+0x18`, func 1. Параметров нет. Требуется минимум 2 байта ответа.
+Synchronous call `+0x18`, func 1. No parameters. At least 2 bytes of response are required.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | `torqueLimit` (имя из сигнатуры `getTorqueLimit(unsigned short*)`; читается с байтсвопом) | big-endian |
+| 0 | 2 | `torqueLimit` (name from the signature `getTorqueLimit(unsigned short*)`; read with a byte swap) | big-endian |
 
-## Функция 2 — setTorqueLimit
+## Function 2 — setTorqueLimit
 
-Синхронный вызов `+0x18`, func 2. Аргумент `unsigned short` пишется с байтсвопом.
+Synchronous call `+0x18`, func 2. The `unsigned short` argument is written with a byte swap.
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | `torqueLimit` (имя из сигнатуры `setTorqueLimit(unsigned short)`) | big-endian |
+| 0 | 2 | `torqueLimit` (name from the signature `setTorqueLimit(unsigned short)`) | big-endian |
 
-Ответ не разбирается.
+Response is not decoded.
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 10049d438
 
-Обрабатывается только событие с номером 0 (при `param_1 != 0` выходит). Требуется минимум 2 байта. Читаются первые 2 байта с байтсвопом и публикуется `IIFeature8136TorqueLimit::Event` (строка в коде — `feature8136TorqueLimit::Event::o…ated`).
+Only the event with number 0 is handled (when `param_1 != 0` it returns). At least 2 bytes are required. The first 2 bytes are read with a byte swap and `IIFeature8136TorqueLimit::Event` is published (the string in the code is `feature8136TorqueLimit::Event::o…ated`).
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | байт 0–1 (имени поля в коде нет) | big-endian |
+| 0 | 2 | bytes 0–1 (no field name in the code) | big-endian |

@@ -1,116 +1,116 @@
 # 0x8370 MicrophoneGainAdjust
 
-Класс: `devio::Feature8370MicrophoneGainAdjust` (синхронный).
+Class: `devio::Feature8370MicrophoneGainAdjust` (synchronous).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта:
+Offsets are counted from byte 4 of the packet. Transport call:
 `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,0)`.
-Трасс (`xTrace2a`) в классе нет; имена полей из кода не выводятся и помечены [?]. Простые значения читаются как беззнаковые байты (`(uint)`).
+There are no traces (`xTrace2a`) in the class; field names cannot be inferred from the code and are marked [?]. Simple values are read as unsigned bytes (`(uint)`).
 
-Функции `getMicFeatureInfo`/`getMicFeatureInfoComplex` используют один и тот же номер функции 2, `setMicFeatureInfo`/`setMicFeatureInfoComplex` — номер 3.
+The functions `getMicFeatureInfo`/`getMicFeatureInfoComplex` use the same function number 2, and `setMicFeatureInfo`/`setMicFeatureInfoComplex` use number 3.
 
-## Функция 0 — getNumberOfMics
+## Function 0 — getNumberOfMics
 
-Запрос: параметров нет. Ответ:
+Request: no parameters. Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | numberOfMics | — |
 
-## Функция 1 — getMicInfo
+## Function 1 — getMicInfo
 
-Сигнатура `getMicInfo(int, int*, int*, int*)`. Запрос (`operator_new(1)`):
+Signature `getMicInfo(int, int*, int*, int*)`. Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | micIndex [?] | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_2 [?] | — |
 | 1 | 1 | out param_3 [?] | — |
 | 2 | 1 | out param_4 [?] | — |
 
-## Функция 2 — getMicFeatureInfo
+## Function 2 — getMicFeatureInfo
 
-Сигнатура `getMicFeatureInfo(int, int, int*, int*, int*, int*)`. Запрос (`operator_new(2)`):
+Signature `getMicFeatureInfo(int, int, int*, int*, int*, int*)`. Request (`operator_new(2)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 (micIndex?) [?] | — |
 | 1 | 1 | param_2 (featureId?) [?] | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_3 [?] | — |
 | 1 | 1 | out param_4 [?] | — |
 | 2 | 1 | out param_5 [?] | — |
 | 3 | 1 | out param_6 [?] | — |
 
-## Функция 3 — setMicFeatureInfo
+## Function 3 — setMicFeatureInfo
 
-Сигнатура `setMicFeatureInfo(int, int, int, int*, int*, int*)`. Запрос (`operator_new(3)`):
+Signature `setMicFeatureInfo(int, int, int, int*, int*, int*)`. Request (`operator_new(3)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 (micIndex?) [?] | — |
 | 1 | 1 | param_2 (featureId?) [?] | — |
-| 2 | 1 | param_3 (значение) [?] | — |
+| 2 | 1 | param_3 (value) [?] | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_4 [?] | — |
 | 1 | 1 | out param_5 [?] | — |
 | 2 | 1 | out param_6 [?] | — |
 
-## Функция 3 — setMicFeatureInfoComplex
+## Function 3 — setMicFeatureInfoComplex
 
-Сигнатура `setMicFeatureInfoComplex(int micIndex, int featureType, FeatureInfo const*)`. Буфер `operator_new(0xf)` = 15 байт. Байты 0–1 всегда:
+Signature `setMicFeatureInfoComplex(int micIndex, int featureType, FeatureInfo const*)`. Buffer `operator_new(0xf)` = 15 bytes. Bytes 0–1 are always:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | micIndex (param_1) | — |
 | 1 | 1 | featureType (param_2) | — |
 
-Дальнейшая раскладка зависит от `featureType` (switch по param_2 & 0xff):
+The further layout depends on `featureType` (switch over param_2 & 0xff):
 
-- **type 0**: байт 2 = `(*param_3) ^ 1` (инвертированный bool).
-- **type 1–4**: байт 2 = param_3 (одно значение).
-- **type 5 и 6** (type 5 проваливается в 6): байт 2 = битовая упаковка трёх флагов `b0 | b1<<1 | b2<<2` (из param_3[0..2]); байты 3–4 = u16 **big-endian** (байтсвоп); байты 5–6 = u16 **big-endian**; байт 7 = param_3[8]; байт 8 = param_3[9].
-- **type 7**: байт 2 = та же битовая упаковка; байты 3–4 = u16 **big-endian**; байты 5–6 = u16 **big-endian**; байты 7–8 = u16 сырой (param_3[8], little-endian); байт 9 = `param_3[10] & 0x0f`; байт 10 = param_3[0xb].
+- **type 0**: byte 2 = `(*param_3) ^ 1` (inverted bool).
+- **type 1–4**: byte 2 = param_3 (single value).
+- **type 5 and 6** (type 5 falls through into 6): byte 2 = bit-packing of three flags `b0 | b1<<1 | b2<<2` (from param_3[0..2]); bytes 3–4 = u16 **big-endian** (byte swap); bytes 5–6 = u16 **big-endian**; byte 7 = param_3[8]; byte 8 = param_3[9].
+- **type 7**: byte 2 = the same bit-packing; bytes 3–4 = u16 **big-endian**; bytes 5–6 = u16 **big-endian**; bytes 7–8 = raw u16 (param_3[8], little-endian); byte 9 = `param_3[10] & 0x0f`; byte 10 = param_3[0xb].
 
-Два 16-битных поля (смещения 3 и 5) — вероятно значения усиления/границы; записываются в big-endian. Знаковость по коду не определить [?]. Ответ не разбирается.
+The two 16-bit fields (offsets 3 and 5) are probably gain/bound values; written in big-endian. Signedness cannot be determined from the code [?]. Response is not decoded.
 
-## Уведомления (onFeatureReport)
+## Notifications (onFeatureReport)
 
-Три события:
+Three events:
 
-- **Событие 2**: байт 0, байт 1 = тип; дальнейший разбор через `(anonymous namespace)::parse_feature_info(type, payload, offset=2,...)` — тело этой функции в коде отсутствует (см. «Не разобрано»).
-- **Событие 1**: читаются байт 0 (и байт 1) + массив байтов; собирается в буфер/вектор и кладётся в `Report`.
-- **Событие 0**: читается байт 0 + массив байтов начиная со смещения 1 (копируются в `Report`).
+- **Event 2**: byte 0, byte 1 = type; further parsing via `(anonymous namespace)::parse_feature_info(type, payload, offset=2,...)` — the body of this function is absent from the code (see "Not decoded").
+- **Event 1**: byte 0 (and byte 1) + an array of bytes are read; collected into a buffer/vector and placed into `Report`.
+- **Event 0**: byte 0 + an array of bytes starting at offset 1 are read (copied into `Report`).
 
-Точные поля событий 0/1 из-за массивной обработки не раскрыты — см. «Не разобрано».
+The exact fields of events 0/1 are not revealed because of the array handling — see "Not decoded".
 
-## Не разобрано
+## Not decoded
 
-- `getMicFeatureInfoComplex` (функция 2): запрос — 2 байта (micIndex, featureType, как у `getMicFeatureInfo`); ответ требует минимум 16 байт, читаются байт 0 → param_3, байт 1 → param_4, байт 2 → param_5 (тип), после чего вызывается `(anonymous namespace)::parse_feature_info(type, resp, offset=3, FeatureInfo*)`. Тело `parse_feature_info` в доступном коде отсутствует (только вызовы), поэтому раскладка `FeatureInfo` в ответе не задокументирована. По инверсии из `setMicFeatureInfoComplex` поля вероятно те же (битовые флаги + два big-endian u16 + доп. байты), но это предположение [?].
-- Детальная поэлементная раскладка массивов в событиях 0 и 1 `onFeatureReport`.
+- `getMicFeatureInfoComplex` (function 2): the request is 2 bytes (micIndex, featureType, as in `getMicFeatureInfo`); the response requires at least 16 bytes, byte 0 → param_3, byte 1 → param_4, byte 2 → param_5 (type) are read, after which `(anonymous namespace)::parse_feature_info(type, resp, offset=3, FeatureInfo*)` is called. The body of `parse_feature_info` is absent from the available code (only calls), so the `FeatureInfo` layout in the response is not documented. By inference from `setMicFeatureInfoComplex` the fields are probably the same (bit flags + two big-endian u16 + extra bytes), but this is a conjecture [?].
+- The detailed element-by-element layout of the arrays in events 0 and 1 of `onFeatureReport`.
 
-## Разрешено дополнительно: parse_feature_info
+## Additionally resolved: parse_feature_info
 
-Тело `(anonymous namespace)::parse_feature_info` достали отдельно (0x1004b82b0). Это общий разборщик ответа getMicFeatureInfoComplex (функция 2) и уведомлений, с ветвлением по `FeatureID` (param_1). Смещения — от `param_3` внутри ответа.
+The body of `(anonymous namespace)::parse_feature_info` was obtained separately (0x1004b82b0). This is the common response parser for getMicFeatureInfoComplex (function 2) and notifications, branching by `FeatureID` (param_1). Offsets are relative to `param_3` inside the response.
 
-| FeatureID | Раскладка |
+| FeatureID | Layout |
 |---|---|
-| 0 | 1 байт: булево (`байт==0`) |
-| 1–4 | 1 байт: значение |
-| 5 | байт0: биты 0,1,2 — три флага; +1..+2 u16 BE; +3..+4 u16 BE; +5 байт; +6 байт; +7 байт |
-| 6 | как 5, но без завершающего байта +7 |
-| 7 | как 5, но +7 берётся как `& 0x0F` |
+| 0 | 1 byte: boolean (`byte==0`) |
+| 1–4 | 1 byte: value |
+| 5 | byte0: bits 0,1,2 — three flags; +1..+2 u16 BE; +3..+4 u16 BE; +5 byte; +6 byte; +7 byte |
+| 6 | like 5, but without the trailing +7 byte |
+| 7 | like 5, but +7 is taken as `& 0x0F` |
 
-Во всех ветках 5/6/7 дополнительно: `+8` байт пишется в хвост структуры. Имена полей в коде не названы — помечены [?].
+In all branches 5/6/7, additionally: the `+8` byte is written to the tail of the structure. The field names are not stated in the code — marked [?].

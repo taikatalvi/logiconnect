@@ -1,46 +1,46 @@
 # 0x8111 LatencyMonitoring
 
-Класс: `devio::Feature8111LatencyMonitoring` (синхронный, есть `onFeatureReport`).
+Class: `devio::Feature8111LatencyMonitoring` (synchronous, has `onFeatureReport`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
-Строк трассировки нет; имена полей частично из типов (`Capabilities`).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+There are no trace strings; field names are partly from the types (`Capabilities`).
 
-## Функция 0 — GetCapabilities
+## Function 0 — GetCapabilities
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 2 байта; структура `Capabilities`):
+Response (requires at least 2 bytes; the `Capabilities` structure):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле A [?] | — |
-| 1 | 2 | поле B (копируется сырьём, без перестановки) [?] | raw / little-endian |
+| 0 | 1 | field A [?] | — |
+| 1 | 2 | field B (copied raw, without reordering) [?] | raw / little-endian |
 
-## Функция 1 — EnableNotifications
+## Function 1 — EnableNotifications
 
-Аргументы метода: `(bool enable, uint8 param_2, vector<uint32> list)`. При включении
-(`enable == true`) вектор должен содержать ровно 6 элементов (24 байта). Элементы
-сортируются по возрастанию, и от каждого берётся младший байт.
+Method arguments: `(bool enable, uint8 param_2, vector<uint32> list)`. When enabling
+(`enable == true`) the vector must contain exactly 6 elements (24 bytes). The elements
+are sorted in ascending order, and the low byte is taken from each.
 
-Запрос (8 байт):
+Request (8 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | enable (bool) | — |
-| 1 | 1 | параметр 2 [?] | — |
-| 2 | 6 | список: по 1 байту (младший байт каждого из 6 uint, отсортированы) [?] | — |
+| 1 | 1 | parameter 2 [?] | — |
+| 2 | 6 | list: 1 byte each (low byte of each of the 6 uint, sorted) [?] | — |
 
-Ответ не разбирается. Назначение `param_2` и элементов списка из кода не ясно [?].
+The response is not decoded. The purpose of `param_2` and the list elements is unclear from the code [?].
 
-## Нотификации — `onFeatureReport(event, data)`
+## Notifications — `onFeatureReport(event, data)`
 
-Обрабатывается только событие `0`; требуется полезная нагрузка не меньше 16 байт.
-Читаются 8 последовательных 16-бит значений (каждое big-endian) и помещаются в
+Only event `0` is handled; a payload of at least 16 bytes is required.
+8 consecutive 16-bit values are read (each big-endian) and placed into
 `Report::onLatencyEvent`.
 
-| Номер события | Payload | Событие |
+| Event number | Payload | Event |
 |---|---|---|
-| 0 | смещения 0,2,4,…,14 — восемь 16-бит значений | `Report::onLatencyEvent` |
+| 0 | offsets 0,2,4,…,14 — eight 16-bit values | `Report::onLatencyEvent` |
 
-Каждое значение — big-endian. Имена отдельных значений из кода не видны [?].
+Each value is big-endian. The names of the individual values are not visible in the code [?].

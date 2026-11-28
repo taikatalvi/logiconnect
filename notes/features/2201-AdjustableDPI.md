@@ -1,82 +1,82 @@
 # 0x2201 AdjustableDPI
 
-Класс: `devio::Feature2201AdjustableDPI` (синхронный).
+Class: `devio::Feature2201AdjustableDPI` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — GetSensorCount
+## Function 0 — GetSensorCount
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (needs at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorCount | — |
 
-## Функция 1 — GetSensorDPIList
+## Function 1 — GetSensorDPIList
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
 
-Ответ (нужно минимум 5 байт):
+Response (needs at least 5 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | sensorIndex (сверяется с запросом) | — |
-| 1.. | 2 каждое | список значений DPI, пара за парой | big-endian |
+| 0 | 1 | sensorIndex (checked against the request) | — |
+| 1.. | 2 each | list of DPI values, pair by pair | big-endian |
 
-Разбор списка: пары байт читаются как 16-бит big-endian; значение `0x0000` завершает
-список. Если старший байт пары равен `0xE0`, то младший байт — это «шаг» (step) для
-диапазона DPI (идёт в отдельный выходной параметр, а не в список). Трассировка называет
-его `step`.
+List parsing: byte pairs are read as 16-bit big-endian; the value `0x0000` terminates the
+list. If the high byte of a pair equals `0xE0`, then the low byte is the "step" for the
+DPI range (it goes into a separate output parameter, not into the list). The trace calls
+it `step`.
 
-## Функция 2 — GetSensorDPI / GetDefaultDPI
+## Function 2 — GetSensorDPI / GetDefaultDPI
 
-Оба метода шлют функцию 2 с одним параметром и различаются разбором ответа и флагом
-`cached` (`GetSensorDPI` — 0, `GetDefaultDPI` — 1).
+Both methods send function 2 with one parameter and differ in how the response is parsed and in the
+`cached` flag (`GetSensorDPI` — 0, `GetDefaultDPI` — 1).
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | sensorIndex (сверяется с запросом) | — |
-| 1 | 2 | текущий DPI (читает `GetSensorDPI`, нужно ≥3 байт) | big-endian |
-| 3 | 2 | DPI по умолчанию (читает `GetDefaultDPI`, нужно ≥5 байт) | big-endian |
+| 0 | 1 | sensorIndex (checked against the request) | — |
+| 1 | 2 | current DPI (read by `GetSensorDPI`, needs ≥3 bytes) | big-endian |
+| 3 | 2 | default DPI (read by `GetDefaultDPI`, needs ≥5 bytes) | big-endian |
 
-## Функция 3 — SetSensorDPI
+## Function 3 — SetSensorDPI
 
-Длина запроса зависит от версии фичи (виртуальный вызов слота `+0x78`):
-при версии < 2 — 3 байта (без `dpiLevel`), при версии ≥ 2 — 4 байта.
+The request length depends on the feature version (virtual call of slot `+0x78`):
+at version < 2 — 3 bytes (without `dpiLevel`), at version ≥ 2 — 4 bytes.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
 | 1 | 2 | dpi | big-endian |
-| 3 | 1 | dpiLevel (только при версии ≥ 2) | — |
+| 3 | 1 | dpiLevel (only at version ≥ 2) | — |
 
-Ответ не разбирается (возвращается только признак успеха).
-Трассировка называет поля `index`, `dpi`, `dpiLevel`.
+The response is not parsed (only a success flag is returned).
+The trace calls the fields `index`, `dpi`, `dpiLevel`.
 
 ## SetSensorDPIwithClamping
 
-Не отдельная функция провода, а клиентская обёртка: вызывает `GetSensorDPIList`
-(слот `+0xb8`), зажимает запрошенный DPI между первым и последним значением списка,
-затем вызывает `SetSensorDPI` (слот `+0xd0`). `dpiLevel` передаётся только при версии ≥ 2.
-Своего номера функции не имеет (в `02-feature-functions.md` помечена `?` — подтверждается).
+Not a separate wire function, but a client-side wrapper: it calls `GetSensorDPIList`
+(slot `+0xb8`), clamps the requested DPI between the first and last value of the list,
+then calls `SetSensorDPI` (slot `+0xd0`). `dpiLevel` is passed only at version ≥ 2.
+It has no function number of its own (in `02-feature-functions.md` it is marked `?` — confirmed).
 
-## Нотификации
+## Notifications
 
-В этом классе не обнаружено (`onFeatureReport`/`onUnexpectedResponse` отсутствуют).
+None found in this class (`onFeatureReport`/`onUnexpectedResponse` are absent).

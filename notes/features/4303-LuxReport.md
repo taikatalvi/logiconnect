@@ -1,48 +1,48 @@
 # 0x4303 LuxReport
 
-Класс: `devio::Feature4303LuxReport` (синхронный, с обработчиком `onFeatureReport`).
+Class: `devio::Feature4303LuxReport` (synchronous, with an `onFeatureReport` handler).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,0)`.
+Offsets are counted from byte 4 of the packet. Transport call — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,0)`.
 
-## Функция 0 — getCapabilities
+## Function 0 — getCapabilities
 
-Выход метода — структура `DeviceCapabilities`.
+The method output is a `DeviceCapabilities` structure.
 
-Запрос: параметров нет (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ (нужен минимум 4 байта):
+Response (at least 4 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | бит 0 — булев признак (`байт0 & 1`); остальные биты не читаются. Имя не установлено [?] | — |
-| 1 | 1 | поле структуры +0x4 (uint). Имя не установлено [?] | — |
-| 2 | 1 | поле структуры +0x8 (uint). Имя не установлено [?] | — |
-| 3 | 1 | поле структуры +0xC (uint). Имя не установлено [?] | — |
+| 0 | 1 | bit 0 — boolean flag (`byte0 & 1`); the remaining bits are not read. Name not established [?] | — |
+| 1 | 1 | structure field +0x4 (uint). Name not established [?] | — |
+| 2 | 1 | structure field +0x8 (uint). Name not established [?] | — |
+| 3 | 1 | structure field +0xC (uint). Name not established [?] | — |
 
-## Функция 1 — requestLightMeasurements
+## Function 1 — requestLightMeasurements
 
-Параметры метода: `int& param_1`, `int& param_2` (вход и выход).
+Method parameters: `int& param_1`, `int& param_2` (input and output).
 
-Запрос (вектор из 2 байт):
+Request (2-byte vector):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | младший байт `param_1` | — |
-| 1 | 1 | младший байт `param_2` | — |
+| 0 | 1 | low byte of `param_1` | — |
+| 1 | 1 | low byte of `param_2` | — |
 
-Ответ (нужен минимум 2 байта):
+Response (at least 2 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | → `param_1` (uint) | — |
 | 1 | 1 | → `param_2` (uint) | — |
 
-## Уведомления — `onFeatureReport(num, data)`
+## Notifications — `onFeatureReport(num, data)`
 
-Обрабатывается только при `num == 0` и непустых данных.
+Handled only when `num == 0` and the data is non-empty.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-битное значение освещённости; байты переставляются (`байт0<<8 \| байт1`) | big-endian |
+| 0 | 2 | 16-bit illuminance value; bytes are swapped (`byte0<<8 \| byte1`) | big-endian |
 
-Порождается событие `IIFeature4303LuxReport::Report`.
+The event `IIFeature4303LuxReport::Report` is generated.

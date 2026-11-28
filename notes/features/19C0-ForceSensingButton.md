@@ -1,117 +1,117 @@
 # 0x19C0 ForceSensingButton
 
-Класс: `devio::Feature19C0ForceSensingButton` (асинхронный).
+Class: `devio::Feature19C0ForceSensingButton` (asynchronous).
 
-Запросы шлются через слот vtable `+0x38` (`&resp, this, <func>, &params, <flag>,...`). Номера
-функций видны прямо в вызовах и совпадают с notes/02. Разбор ответа — в лямбдах.
-Смещения — от байта 4 пакета. Пары байт значений читаются big-endian
-(`CONCAT11(hi,lo)` / сдвиги).
+Requests are sent through vtable slot `+0x38` (`&resp, this, <func>, &params, <flag>,...`). The function
+numbers are visible directly in the calls and match notes/02. Response parsing is in lambdas.
+Offsets — from byte 4 of the packet. Pairs of value bytes are read big-endian
+(`CONCAT11(hi,lo)` / shifts).
 
-## Функция 0 — getCapabilities
+## Function 0 — getCapabilities
 
-Запрос: без параметров (5-й аргумент вызова `+0x38` = 1 [?]).
+Request: no parameters (the 5th argument of the `+0x38` call = 1 [?]).
 
-Ответ (`GetCapabilitiesResponse`, нужно минимум 2 байта, при нехватке дополняется нулями):
+Response (`GetCapabilitiesResponse`, at least 2 bytes needed, padded with zeros if insufficient):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | capabilities [?] | — |
 
-## Функция 1 — getButtonCapabilities
+## Function 1 — getButtonCapabilities
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | buttonId | — |
 
-Ответ (`GetButtonCapabilitiesResponse`, нужно минимум 8 байт; байт 0 не читается):
+Response (`GetButtonCapabilitiesResponse`, at least 8 bytes needed; byte 0 is not read):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 1 | бит 0 | flag0 [?] | — |
-| 1 | бит 1 | flag1 [?] | — |
-| 2 | 2 | value (байты 2–3) [?] | big-endian |
-| 4 | 2 | value (байты 4–5) [?] | big-endian |
-| 6 | 2 | value (байты 6–7) [?] | big-endian |
+| 1 | bit 0 | flag0 [?] | — |
+| 1 | bit 1 | flag1 [?] | — |
+| 2 | 2 | value (bytes 2–3) [?] | big-endian |
+| 4 | 2 | value (bytes 4–5) [?] | big-endian |
+| 6 | 2 | value (bytes 6–7) [?] | big-endian |
 | 8 | 1 | value [?] | — |
-| 9 | 2 | value (байты 9–10) [?] | см. ниже |
+| 9 | 2 | value (bytes 9–10) [?] | see below |
 
-Байты 8–10 упаковываются в отдельное 32-битное поле нетривиально; точная группировка не
-выводится [?]. Есть ещё проверка длины `< 0x40` для связанного списка/вектора.
+Bytes 8–10 are packed into a separate 32-bit field in a non-trivial way; the exact grouping cannot be
+derived [?]. There is also a length check `< 0x40` for a linked list/vector.
 
-## Функция 2 — getButtonConfig
+## Function 2 — getButtonConfig
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | buttonId | — |
 
-Ответ (`GetButtonConfigResponse`, нужно минимум 4 байта, дополняется до 5):
+Response (`GetButtonConfigResponse`, at least 4 bytes needed, padded to 5):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 2 | value0 (байты 0–1) [?] | big-endian |
-| 2 | 2 | value1 (байты 2–3) [?] | big-endian |
+| 0 | 2 | value0 (bytes 0–1) [?] | big-endian |
+| 2 | 2 | value1 (bytes 2–3) [?] | big-endian |
 
-## Функция 3 — setButtonconfig
+## Function 3 — setButtonconfig
 
-Запрос (буфер 5 байт):
+Request (5-byte buffer):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | buttonId | — |
 | 1 | 2 | value0 [?] | big-endian |
 | 3 | 2 | value1 [?] | big-endian |
 
-Ответ (`SetButtonconfigResponse`, нужно минимум 5 байт, дополняется до 6):
+Response (`SetButtonconfigResponse`, at least 5 bytes needed, padded to 6):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | value [?] | — |
-| 1 | 2 | value (байты 1–2) [?] | big-endian |
-| 3 | 2 | value (байты 3–4) [?] | big-endian |
+| 1 | 2 | value (bytes 1–2) [?] | big-endian |
+| 3 | 2 | value (bytes 3–4) [?] | big-endian |
 
-## Функция 4 — resetButtonConfig
+## Function 4 — resetButtonConfig
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | buttonId | — |
 
-Ответ: тот же разбор, что у функции 2 (`GetButtonConfigResponse`: байты 0–1 BE, байты 2–3 BE).
+Response: the same parsing as function 2 (`GetButtonConfigResponse`: bytes 0–1 BE, bytes 2–3 BE).
 
-## Функция 5 — getLayerConfig
+## Function 5 — getLayerConfig
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 1 | index (слой/кнопка) [?] | — |
+| 0 | 1 | index (layer/button) [?] | — |
 
-Ответ (`GetLayerConfigResponse`, нужно минимум 2 байта; читается только байт 0):
+Response (`GetLayerConfigResponse`, at least 2 bytes needed; only byte 0 is read):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | layerConfig [?] | — |
 
-## Функция 6 — setLayerConfig
+## Function 6 — setLayerConfig
 
-Запрос (буфер 2 байта):
+Request (2-byte buffer):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | arg0 [?] | — |
 | 1 | 1 | arg1 [?] | — |
 
-Ответ (`SetLayerConfigResponse`, нужно минимум 2 байта):
+Response (`SetLayerConfigResponse`, at least 2 bytes needed):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 2 | value (копируется как есть) | little-endian |
+| 0 | 2 | value (copied as is) | little-endian |
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` / `onUnexpectedResponse` в этом классе отсутствуют.
+This class has no `onFeatureReport` / `onUnexpectedResponse`.

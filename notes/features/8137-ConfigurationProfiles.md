@@ -1,88 +1,88 @@
 # 0x8137 ConfigurationProfiles
 
-Класс: `devio::Feature8137ConfigurationProfiles` (синхронный, вызовы через vtable `+0x18`).
+Class: `devio::Feature8137ConfigurationProfiles` (synchronous, calls via vtable `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — getInfo
+## Function 0 — getInfo
 
-Синхронный вызов `+0x18`, func 0 (последний аргумент вызова = 1 — кэширование). Параметров нет. Требуется минимум 2 байта ответа.
-Сигнатура: `getInfo(uint8_t* profileCount, uint8_t*, std::vector<ProfileInfo>*)`.
+Synchronous call `+0x18`, func 0 (the call's last argument = 1 — caching). No parameters. At least 2 bytes of response are required.
+Signature: `getInfo(uint8_t* profileCount, uint8_t*, std::vector<ProfileInfo>*)`.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `profileCount` — число профилей (имя из строки трассировки `profileCount is nullptr`) | — |
-| 1 | 1 | байт 1 (во второй `uint8_t*`; по использованию в `setProfileName` — верхняя граница длины имени профиля [?]) | — |
-| 2 + i | 1 | профиль i: бит 0 и бит 1 раскладываются в два поля `ProfileInfo` (имён в коде нет) | — |
+| 0 | 1 | `profileCount` — number of profiles (name from the trace string `profileCount is nullptr`) | — |
+| 1 | 1 | byte 1 (into the second `uint8_t*`; by its use in `setProfileName` — the upper bound on the profile name length [?]) | — |
+| 2 + i | 1 | profile i: bit 0 and bit 1 are unpacked into two `ProfileInfo` fields (no names in the code) | — |
 
-Записей `ProfileInfo` — `profileCount` штук, по одному байту каждая; читаются только бит 0 (поле 0) и бит 1 (поле 1).
+There are `profileCount` `ProfileInfo` records, one byte each; only bit 0 (field 0) and bit 1 (field 1) are read.
 
-## Функция 1 — getStatus
+## Function 1 — getStatus
 
-Синхронный вызов `+0x18`, func 1. Параметров нет. Требуется минимум 2 байта ответа.
-Выход — `IIFeature8137ConfigurationProfiles::Status`.
+Synchronous call `+0x18`, func 1. No parameters. At least 2 bytes of response are required.
+Output — `IIFeature8137ConfigurationProfiles::Status`.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 `Status` (копируется как есть; имени в коде нет) | — |
-| 1 | 1 | булев флаг (`байт 1 != 0`; имени в коде нет) | — |
+| 0 | 1 | byte 0 of `Status` (copied as is; no name in the code) | — |
+| 1 | 1 | boolean flag (`byte 1 != 0`; no name in the code) | — |
 
-## Функция 2 — setProfile
+## Function 2 — setProfile
 
-Синхронный вызов `+0x18`, func 2. Аргумент `uchar` (индекс профиля).
+Synchronous call `+0x18`, func 2. Argument `uchar` (profile index).
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс профиля | — |
+| 0 | 1 | profile index | — |
 
-Ответ с устройства не разбирается. При успехе класс дополнительно публикует локальное событие `IIFeature8137ConfigurationProfiles::Event` (несёт тот же индекс и значение 1) — это не данные от устройства.
+The device response is not decoded. On success the class additionally publishes a local event `IIFeature8137ConfigurationProfiles::Event` (carrying the same index and the value 1) — this is not data from the device.
 
-## Функция 3 — getProfileName
+## Function 3 — getProfileName
 
-Синхронный вызов `+0x18`, func 3. Аргумент `uchar` (индекс профиля).
-Выход — `IIFeature8137ConfigurationProfiles::Profile`.
+Synchronous call `+0x18`, func 3. Argument `uchar` (profile index).
+Output — `IIFeature8137ConfigurationProfiles::Profile`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс профиля | — |
+| 0 | 1 | profile index | — |
 
-Ответ (минимум 2 байта):
+Response (at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс профиля (эхо; в выход кладётся запрошенный индекс, байт ответа не читается) | — |
-| 1 | 1 | `nameLength` — длина имени | — |
-| 2 | nameLength | имя профиля (строка; копируется побайтно) | — |
+| 0 | 1 | profile index (echo; the requested index is placed into the output, the response byte is not read) | — |
+| 1 | 1 | `nameLength` — name length | — |
+| 2 | nameLength | profile name (string; copied byte by byte) | — |
 
-## Функция 4 — setProfileName
+## Function 4 — setProfileName
 
-Синхронный вызов `+0x18`, func 4. Аргументы `uchar` (индекс профиля) и `std::string` (имя).
-Перед отправкой выполняется виртуальный вызов слота `+0xb0` с сигнатурой `getInfo(&profileCount, &byte1, &vector)` (см. функцию 0): индекс должен быть `<= profileCount`, длина имени ограничивается байтом 1 из getInfo.
+Synchronous call `+0x18`, func 4. Arguments `uchar` (profile index) and `std::string` (name).
+Before sending, a virtual call to slot `+0xb0` is made with the signature `getInfo(&profileCount, &byte1, &vector)` (see function 0): the index must be `<= profileCount`, and the name length is limited by byte 1 from getInfo.
 
-Запрос (nameLength + 2 байта, буфер обнулён):
+Request (nameLength + 2 bytes, buffer zeroed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс профиля | — |
-| 1 | 1 | `nameLength` — длина имени (обрезается до границы из getInfo) | — |
-| 2 | nameLength | имя профиля (байты строки) | — |
+| 0 | 1 | profile index | — |
+| 1 | 1 | `nameLength` — name length (truncated to the bound from getInfo) | — |
+| 2 | nameLength | profile name (string bytes) | — |
 
-Ответ не разбирается.
+Response is not decoded.
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 10049f92c
 
-Обрабатывается только событие с номером 0 (при `param_1 != 0` выходит). Требуется минимум 2 байта. Первые 2 байта копируются как есть (без байтсвопа) и публикуется `IIFeature8137ConfigurationProfiles::Event`.
+Only the event with number 0 is handled (when `param_1 != 0` it returns). At least 2 bytes are required. The first 2 bytes are copied as is (without a byte swap) and `IIFeature8137ConfigurationProfiles::Event` is published.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | байт 0–1 (имени поля в коде нет) | little-endian (сырое копирование) |
+| 0 | 2 | bytes 0–1 (no field name in the code) | little-endian (raw copy) |

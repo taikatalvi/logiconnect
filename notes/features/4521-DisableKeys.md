@@ -1,63 +1,63 @@
 # 0x4521 DisableKeys
 
-Класс: `devio::Feature4521DisableKeys` (синхронный, с обработчиком `onUnexpectedResponse`).
+Class: `devio::Feature4521DisableKeys` (synchronous, with an `onUnexpectedResponse` handler).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Offsets are counted from byte 4 of the packet. Transport call — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-Все три метода работают с одним байтом-маской из 5 булевых признаков. Назначение конкретных
-клавиш из кода не видно (имена не установлены [?]); известна лишь раскладка по битам.
+All three methods work with a single mask byte of 5 boolean flags. The specific key
+assignments are not visible in the code (names not established [?]); only the bit layout is known.
 
-## Функция 0 — GetCapabilities
+## Function 0 — GetCapabilities
 
-Выход метода: `bool& p1, bool& p2, bool& p3, bool& p4, bool& p5`. `<cached>=1`.
+Method output: `bool& p1, bool& p2, bool& p3, bool& p4, bool& p5`. `<cached>=1`.
 
-Запрос (`operator_new(1)`):
+Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт, инициализируется нулём; назначение из кода не видно [?] | — |
+| 0 | 1 | byte, initialized to zero; its purpose is not visible in the code [?] | — |
 
-Ответ (нужен минимум 2 байта); читается только байт 0:
+Response (at least 2 bytes required); only byte 0 is read:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0, бит 4 | — | `p1` | — |
-| 0, бит 3 | — | `p2` | — |
-| 0, бит 2 | — | `p3` | — |
-| 0, бит 1 | — | `p4` | — |
-| 0, бит 0 | — | `p5` | — |
+| 0, bit 4 | — | `p1` | — |
+| 0, bit 3 | — | `p2` | — |
+| 0, bit 2 | — | `p3` | — |
+| 0, bit 1 | — | `p4` | — |
+| 0, bit 0 | — | `p5` | — |
 
-## Функция 1 — GetDisabledKeys
+## Function 1 — GetDisabledKeys
 
-Выход метода: `bool& p1..p5`. `<cached>=0`. Запрос и разбор ответа идентичны функции 0
-(`operator_new(1)`, байт 0 = 0; ответ >= 2 байт; биты 4..0 байта 0 → `p1..p5`).
+Method output: `bool& p1..p5`. `<cached>=0`. The request and response decoding are identical to function 0
+(`operator_new(1)`, byte 0 = 0; response >= 2 bytes; bits 4..0 of byte 0 → `p1..p5`).
 
-## Функция 2 — SetDisabledKeys
+## Function 2 — SetDisabledKeys
 
-Перед отправкой вызывается `Feature::set_configured`; при неудаче команда не шлётся.
-Вход метода: `bool& p1..p5`. `<cached>=0`.
+Before sending, `Feature::set_configured` is called; on failure the command is not sent.
+Method input: `bool& p1..p5`. `<cached>=0`.
 
-Запрос (`operator_new(1)`) — байт 0 собирается по тем же битам:
+Request (`operator_new(1)`) — byte 0 is assembled from the same bits:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0, бит 4 | — | `p1` | — |
-| 0, бит 3 | — | `p2` | — |
-| 0, бит 2 | — | `p3` | — |
-| 0, бит 1 | — | `p4` | — |
-| 0, бит 0 | — | `p5` | — |
+| 0, bit 4 | — | `p1` | — |
+| 0, bit 3 | — | `p2` | — |
+| 0, bit 2 | — | `p3` | — |
+| 0, bit 1 | — | `p4` | — |
+| 0, bit 0 | — | `p5` | — |
 
-Ответ: данные не читаются, проверяется лишь длина (> 1 байта, т.е. минимум 2).
+Response: the data is not read, only the length is checked (> 1 byte, i.e. at least 2).
 
-## Уведомления — `onUnexpectedResponse(func, swid, data)`
+## Notifications — `onUnexpectedResponse(func, swid, data)`
 
-Обрабатывается только при `func == 2` и непустых данных.
+Handled only when `func == 2` and the data is non-empty.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт-маска; раскладывается на отдельные булевы поля события | — |
+| 0 | 1 | mask byte; unpacked into separate boolean event fields | — |
 
-Явно видно сохранение `байт0 & 1` в одно поле; остальные биты распределяются по полям
-через векторную (NEON) операцию, точное соответствие бит→поле из кода не
-восстанавливается [?], но отражает ту же 5-битную маску, что и функции 0–2.
-`swid` сохраняется как есть. Порождается событие `IIFeature4521DisableKeys::SettingChange`.
+The storing of `byte0 & 1` into one field is explicitly visible; the remaining bits are distributed into fields
+via a vector (NEON) operation, and the exact bit→field mapping is not recovered from the code
+[?], but it reflects the same 5-bit mask as functions 0–2.
+`swid` is stored as is. The event `IIFeature4521DisableKeys::SettingChange` is generated.

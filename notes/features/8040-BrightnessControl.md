@@ -1,78 +1,78 @@
 # 0x8040 BrightnessControl
 
-Класс: `devio::Feature8040BrightnessControl` (синхронный).
+Class: `devio::Feature8040BrightnessControl` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — getInfo
+## Function 0 — getInfo
 
-Запрос: пустой. `cached = 0`.
+Request: empty. `cached = 0`.
 
-Ответ (нужно минимум 8 байт). Поля структуры `Info` (смещения в структуре, не в пакете):
+Response (requires at least 8 bytes). Fields of the `Info` structure (offsets within the structure, not within the packet):
 
-| Байты пакета | Размер | Поле (Info) | Порядок байт |
+| Packet bytes | Size | Field (Info) | Byte order |
 |---|---|---|---|
 | 0–1 | 2 | Info+0 | big-endian |
 | 3 | 1 | Info+4 | — |
 | 4–5 | 2 | Info+6 | big-endian |
 
-Поле `Info+2` собирается как `(byte6 << 8) | byte2` (CONCAT байта 6 и байта 2) — такое
-смешение байт 2 и 6 из кода однозначно не читается, см. «Не разобрано».
-Имена полей структуры из кода не видны.
+The `Info+2` field is assembled as `(byte6 << 8) | byte2` (CONCAT of byte 6 and byte 2) — this
+mixing of bytes 2 and 6 cannot be read unambiguously from the code, see "Not decoded".
+The structure field names are not visible in the code.
 
-## Функция 1 — getBrightness
+## Function 1 — getBrightness
 
-Запрос: пустой. `cached = 0`.
+Request: empty. `cached = 0`.
 
-Ответ (нужно минимум 2 байта):
+Response (requires at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | brightness | big-endian |
 
-## Функция 2 — setBrightness
+## Function 2 — setBrightness
 
-Запрос (`cached = 0`):
+Request (`cached = 0`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | brightness | big-endian |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 3 — getIllumination
+## Function 3 — getIllumination
 
-Запрос: пустой. `cached = 0`.
+Request: empty. `cached = 0`.
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | illumination — бит 0 (`byte0 & 1`) | — |
+| 0 | 1 | illumination — bit 0 (`byte0 & 1`) | — |
 
-## Функция 4 — setIllumination
+## Function 4 — setIllumination
 
-Запрос (`cached = 0`):
+Request (`cached = 0`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | illumination (bool) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Нотификации
+## Notifications
 
-`onFeatureReport(int, vector)` — требует нагрузку ≥ 2 байт и различает по номеру события:
+`onFeatureReport(int, vector)` — requires a payload ≥ 2 bytes and distinguishes by event number:
 
-| Событие (param_1) | Поле | Размер | Порядок байт | Report |
+| Event (param_1) | Field | Size | Byte order | Report |
 |---|---|---|---|---|
-| 0 | brightness (байты 0–1) | 2 | big-endian | `onBrightnessChanged` |
-| 1 | illumination (бит 0 байта 0) | 1 | — | `onIlluminationChanged` |
+| 0 | brightness (bytes 0–1) | 2 | big-endian | `onBrightnessChanged` |
+| 1 | illumination (bit 0 of byte 0) | 1 | — | `onIlluminationChanged` |
 
-Прочие номера событий игнорируются.
-Отправляются через `Producer<IIFeature8040BrightnessControl::Report>`.
+Other event numbers are ignored.
+Sent via `Producer<IIFeature8040BrightnessControl::Report>`.
 
-## Не разобрано
+## Not decoded
 
-- Поле `Info+2` в `getInfo` (смешение байта 6 и байта 2).
+- The `Info+2` field in `getInfo` (mixing of byte 6 and byte 2).

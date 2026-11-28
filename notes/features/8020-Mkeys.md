@@ -1,37 +1,37 @@
 # 0x8020 Mkeys
 
-Класс: `devio::Feature8020Mkeys` (синхронный).
+Class: `devio::Feature8020Mkeys` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — GetCount
+## Function 0 — GetCount
 
-Запрос: пустой. `cached = 1`.
+Request: empty. `cached = 1`.
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число M-клавиш | — |
+| 0 | 1 | count — number of M-keys | — |
 
-Трассировка: `GetCount(count = %d)`.
+Trace: `GetCount(count = %d)`.
 
-## Функция 1 — SetMkeyLED
+## Function 1 — SetMkeyLED
 
-Запрос (`cached = 0`), 1 байт — битовая маска включённых светодиодов M-клавиш:
+Request (`cached = 0`), 1 byte — bit mask of enabled M-key LEDs:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | маска LED | — |
+| 0 | 1 | LED mask | — |
 
-Параметр `Mkey` (0..3) переводится в маску: `byte = (0x04020100 >> (mkey*8)) & 0xFF`,
-то есть mkey 1 → 0x01, mkey 2 → 0x02, mkey 3 → 0x04 (mkey 0 → 0x00). Метод выполняется
-только при `mkey < 4`. Устанавливается бит только для переданной клавиши.
-Ответ не разбирается.
+The `Mkey` parameter (0..3) is converted to a mask: `byte = (0x04020100 >> (mkey*8)) & 0xFF`,
+that is, mkey 1 → 0x01, mkey 2 → 0x02, mkey 3 → 0x04 (mkey 0 → 0x00). The method executes
+only when `mkey < 4`. Only the bit for the given key is set.
+The response is not decoded.
 
-## Нотификации
+## Notifications
 
-`onFeatureReport(int, vector)` — обрабатывается только событие с номером `param_1 == 0`
-и непустой нагрузкой. Байт 0 нагрузки передаётся в объект `IFeature8020Mkeys::Report`
-(коллбэк `onButtonReport`); это маска нажатых M-клавиш.
+`onFeatureReport(int, vector)` — only the event with number `param_1 == 0`
+and a non-empty payload is handled. Byte 0 of the payload is passed to the `IFeature8020Mkeys::Report`
+object (`onButtonReport` callback); this is the mask of pressed M-keys.

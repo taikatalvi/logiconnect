@@ -1,60 +1,60 @@
 # 0x0020 ConfigChange
 
-Класс: `devio::Feature0020ConfigChange` (есть и асинхронные, и синхронные варианты методов).
+Class: `devio::Feature0020ConfigChange` (there are both asynchronous and synchronous variants of the methods).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — GetCookie / GetConfigurationCookie
+## Function 0 — GetCookie / GetConfigurationCookie
 
-`GetCookie` — асинхронный (слот +0x38, разбор в лямбде), `GetConfigurationCookie` — синхронный
-(слот +0x18). Формат одинаковый.
+`GetCookie` — asynchronous (slot +0x38, parsing in a lambda), `GetConfigurationCookie` — synchronous
+(slot +0x18). The format is the same.
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | cookie | big-endian |
 
-Отличие в проверке длины:
+Difference in the length check:
 
-- `GetCookie` (лямбда): если ответ короче 2 байт, он дополняется нулями до 2 байт.
- Трассировка: `GetCookie -> cookie=0x%04x`.
-- `GetConfigurationCookie`: если ответ короче 2 байт — код ошибки 2 и возврат false.
+- `GetCookie` (lambda): if the response is shorter than 2 bytes, it is padded with zeros to 2 bytes.
+ Trace: `GetCookie -> cookie=0x%04x`.
+- `GetConfigurationCookie`: if the response is shorter than 2 bytes — error code 2 and returns false.
 
-## Функция 1 — SetComplete / SetConfigurationComplete
+## Function 1 — SetComplete / SetConfigurationComplete
 
-`SetComplete` — асинхронный (слот +0x38), `SetConfigurationComplete` — синхронный (слот +0x18).
+`SetComplete` — asynchronous (slot +0x38), `SetConfigurationComplete` — synchronous (slot +0x18).
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | cookie (трассировка: `SetComplete(cookie=0x%04x`) | big-endian |
+| 0 | 2 | cookie (trace: `SetComplete(cookie=0x%04x`) | big-endian |
 
-Ответ: не разбирается. Лямбда `SetComplete` забирает вектор ответа и сразу его освобождает,
-не читая ни одного байта; синхронный вариант возвращает только успех команды.
+Response: not parsed. The `SetComplete` lambda takes the response vector and immediately frees it,
+without reading a single byte; the synchronous variant returns only command success.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет. Есть `onUnexpectedResponse(func, swid, data)`
-(трассировка: `onUnexpectedResponse(func=%d, swid=0x%x)`) — обработчик ответа, которого этот
-экземпляр не ждал (например, ответ на команду другого ПО — это толкование по имени метода и
-полю swid, в коде причина вызова не видна [?]):
+There is no `onFeatureReport` in the class. There is `onUnexpectedResponse(func, swid, data)`
+(trace: `onUnexpectedResponse(func=%d, swid=0x%x)`) — a handler for a response that this
+instance did not expect (for example, a response to a command from other software — this is an interpretation by the method name and
+the swid field, the reason for the call is not visible in the code [?]):
 
-- реагирует только на `func == 1` (ответ на SetComplete);
-- порождает событие `IIFeature0020ConfigChange::ConfigReport` с двумя полями: `swid`
- (32 бита, второй аргумент) и 16-битное значение из данных:
+- reacts only to `func == 1` (the response to SetComplete);
+- generates the event `IIFeature0020ConfigChange::ConfigReport` with two fields: `swid`
+ (32 bits, the second argument) and a 16-bit value from the data:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | cookie [?] — имя по аналогии с запросом функции 1, в самом обработчике поле не названо | big-endian |
+| 0 | 2 | cookie [?] — name by analogy with the function 1 request, the field is not named in the handler itself | big-endian |
 
-Длина данных перед чтением этих двух байт не проверяется.
+The data length is not checked before reading these two bytes.
 
-`onShutdown` только пишет пустую строку в трассировку.
+`onShutdown` only writes an empty string to the trace.
 
-## Не разобрано
+## Not decoded
 
-- Имя 16-битного поля в `ConfigReport` (в обработчике оно не названо).
+- The name of the 16-bit field in `ConfigReport` (it is not named in the handler).

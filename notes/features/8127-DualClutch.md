@@ -1,74 +1,74 @@
 # 0x8127 DualClutch
 
-Класс: `devio::Feature8127DualClutch` (синхронный).
+Class: `devio::Feature8127DualClutch` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — GetInfo
+## Function 0 — GetInfo
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (читается 1 байт):
+Response (1 byte is read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | info (аргумент `int*`) | — |
+| 0 | 1 | info (argument `int*`) | — |
 
-## Функция 1 — GetButtonUsage
+## Function 1 — GetButtonUsage
 
-Запрос (1 байт; аргумент `int param_1`):
+Request (1 byte; argument `int param_1`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | buttonIndex (param_1) | — |
 
-Ответ (вектор дополняется до 4 байт, затем разворачивается 32-битное слово):
+Response (the vector is padded to 4 bytes, then a 32-bit word is byte-swapped):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4 | buttonUsage (аргумент `int*`) | big-endian |
+| 0 | 4 | buttonUsage (argument `int*`) | big-endian |
 
-## Функция 2 — GetSettings
+## Function 2 — GetSettings
 
-Запрос (4 байта, все нули; назначение полей неясно [?]):
+Request (4 bytes, all zeros; the purpose of the fields is unclear [?]):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 4 | 0x00000000 [?] | — |
 
-Ответ (вектор дополняется до 4 байт):
+Response (the vector is padded to 4 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаг (аргумент `bool*`), ≠0 | — |
-| 1 | 1 | значение (аргумент `int*`) | — |
-| 2 | 1 | значение (аргумент `int*`) | — |
-| 3 | 1 | флаг (аргумент `bool*`), ≠0 | — |
+| 0 | 1 | flag (argument `bool*`), ≠0 | — |
+| 1 | 1 | value (argument `int*`) | — |
+| 2 | 1 | value (argument `int*`) | — |
+| 3 | 1 | flag (argument `bool*`), ≠0 | — |
 
-## Функция 3 — SetSettings
+## Function 3 — SetSettings
 
-Запрос (4 байта; аргументы `bool param_1`, `int param_2`, `int param_3`, `bool param_4`):
+Request (4 bytes; arguments `bool param_1`, `int param_2`, `int param_3`, `bool param_4`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаг (param_1) | — |
-| 1 | 1 | значение (param_2) | — |
-| 2 | 1 | значение (param_3) | — |
-| 3 | 1 | флаг (param_4) | — |
+| 0 | 1 | flag (param_1) | — |
+| 1 | 1 | value (param_2) | — |
+| 2 | 1 | value (param_3) | — |
+| 3 | 1 | flag (param_4) | — |
 
-Ответ не читается.
+Response is not read.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` @ 10048da7c — событие `feature8127dualclutch::report` (строка `...report...O`).
-Обрабатывается только при `param_1 == 0` и длине полезной нагрузки ≥ 4 байт, но читается 6 байт
-(смещения 4 и 5 выходят за проверенный минимум [?]).
+`onFeatureReport` @ 10048da7c — event `feature8127dualclutch::report` (string `...report...O`).
+Handled only when `param_1 == 0` and the payload length is ≥ 4 bytes, but 6 bytes are read
+(offsets 4 and 5 go beyond the verified minimum [?]).
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаг (bool), ≠0 | — |
-| 1 | 1 | значение (byte) | — |
-| 2 | 1 | значение (byte) | — |
-| 3 | 1 | флаг (bool), ≠0 | — |
-| 4 | 1 | значение (byte) | — |
-| 5 | 1 | флаг (bool), ≠0 | — |
+| 0 | 1 | flag (bool), ≠0 | — |
+| 1 | 1 | value (byte) | — |
+| 2 | 1 | value (byte) | — |
+| 3 | 1 | flag (bool), ≠0 | — |
+| 4 | 1 | value (byte) | — |
+| 5 | 1 | flag (bool), ≠0 | — |

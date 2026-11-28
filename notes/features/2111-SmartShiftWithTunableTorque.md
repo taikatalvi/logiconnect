@@ -1,55 +1,55 @@
 # 0x2111 SmartShiftWithTunableTorque
 
-Класс: `devio::Feature2111SmartShiftWithTunableTorque` (синхронный).
+Class: `devio::Feature2111SmartShiftWithTunableTorque` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetCapabilities
+## Function 0 — GetCapabilities
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (минимальная длина проверяется как ≥4 байта, но читается и байт 4):
+Response (the minimum length is checked as ≥4 bytes, but byte 4 is also read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | бит 0 → булево (аргумент `bool* param_1 = byte0 & 1`); остальные биты не читаются | — |
-| 1 | 1 | байт 1 (аргумент `Byte&`, имени нет) | — |
-| 2 | 1 | байт 2 (аргумент `Byte&`) | — |
-| 3 | 1 | байт 3 (аргумент `Byte&`) | — |
-| 4 | 1 | байт 4 (аргумент `Byte&`) | — |
+| 0 | 1 | bit 0 → boolean (`bool* param_1 = byte0 & 1` argument); the other bits are not read | — |
+| 1 | 1 | byte 1 (`Byte&` argument, no name) | — |
+| 2 | 1 | byte 2 (`Byte&` argument) | — |
+| 3 | 1 | byte 3 (`Byte&` argument) | — |
+| 4 | 1 | byte 4 (`Byte&` argument) | — |
 
-Примечание: проверка длины `< 4` пропускает только первые 4 байта, тогда как байт 4 (пятый) тоже читается — при ответе ровно в 4 байта пятый байт недостоверен [?].
+Note: the length check `< 4` only skips the first 4 bytes, whereas byte 4 (the fifth) is also read — if the response is exactly 4 bytes, the fifth byte is unreliable [?].
 
-## Функция 1 — GetRatchetControlMode
+## Function 1 — GetRatchetControlMode
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 3 байта):
+Response (needs at least 3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 (аргумент `unsigned int&`, имени нет) | — |
-| 1 | 1 | байт 1 (аргумент `Byte&`) | — |
-| 2 | 1 | байт 2 (аргумент `Byte&`) | — |
+| 0 | 1 | byte 0 (`unsigned int&` argument, no name) | — |
+| 1 | 1 | byte 1 (`Byte&` argument) | — |
+| 2 | 1 | byte 2 (`Byte&` argument) | — |
 
-## Функция 2 — SetRatchetControlMode
+## Function 2 — SetRatchetControlMode
 
-Запрос (3 байта; аргументы `Byte param_2`, `Byte param_3`, `Byte param_4` без имён в коде):
+Request (3 bytes; arguments `Byte param_2`, `Byte param_3`, `Byte param_4`, unnamed in the code):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_2 | — |
 | 1 | 1 | param_3 | — |
 | 2 | 1 | param_4 | — |
 
-Ответ (нужно минимум 3 байта):
+Response (needs at least 3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 (аргумент `unsigned int&`) | — |
-| 1 | 1 | байт 1 (аргумент `Byte&`) | — |
-| 2 | 1 | байт 2 (аргумент `Byte&`) | — |
+| 0 | 1 | byte 0 (`unsigned int&` argument) | — |
+| 1 | 1 | byte 1 (`Byte&` argument) | — |
+| 2 | 1 | byte 2 (`Byte&` argument) | — |
 
-## Уведомления
+## Notifications
 
-В классе нет ни `onFeatureReport`, ни `onUnexpectedResponse` — уведомления отсутствуют.
+The class has neither `onFeatureReport` nor `onUnexpectedResponse` — there are no notifications.

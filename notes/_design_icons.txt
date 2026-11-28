@@ -1,4 +1,4 @@
-# iconfont — 247 именованных глифов (источник: app_asar/assets/ce9ce7ffb54f2159c2cb.svg)
+# iconfont — 247 named glyphs (source: app_asar/assets/ce9ce7ffb54f2159c2cb.svg)
 # name	codepoint
 account	U+E900
 account-connected	U+E901

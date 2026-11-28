@@ -1,68 +1,68 @@
 # 0x0305 BtHostInfo
 
-Класс: `devio::Feature0305BtHostInfo` (асинхронный, вызовы через слот vtable `+0x38`).
+Class: `devio::Feature0305BtHostInfo` (asynchronous, calls through vtable slot `+0x38`).
 
-Смещения считаются от первого байта параметров (байт 4 пакета).
-Строк `xTrace` с именами полей в запросах/ответах нет — имена по смещению, назначение `[?]`.
+Offsets are counted from the first parameter byte (byte 4 of the packet).
+There are no `xTrace` strings with field names in the requests/responses — names are by offset, purpose `[?]`.
 
-## Функция 0 — getConnectedDeviceNum
+## Function 0 — getConnectedDeviceNum
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (читается байт 0; требуется ≥2 байт, иначе результат 0):
+Response (byte 0 is read; ≥2 bytes required, otherwise the result is 0):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | число подключённых устройств [?] | — |
+| 0 | 1 | number of connected devices [?] | — |
 
-## Функция 1 — getConnectedDeviceAddress
+## Function 1 — getConnectedDeviceAddress
 
-Аргумент метода — `unsigned char` (индекс устройства), уходит в запрос.
+The method argument is an `unsigned char` (device index), goes into the request.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс устройства | — |
+| 0 | 1 | device index | — |
 
-Ответ (минимум 7 байт):
+Response (minimum 7 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 6 | Bluetooth-адрес устройства | байты 0,1 и 2–5 переупаковываются SIMD в 6-байтовое поле; итоговый порядок байт неясен [?] |
+| 0 | 6 | device Bluetooth address | bytes 0,1 and 2–5 are repacked by SIMD into a 6-byte field; the resulting byte order is unclear [?] |
 
-Байт 6 присутствует (проверка длины ≥7), но в разборе не используется [?].
+Byte 6 is present (length check ≥7), but it is not used in the parsing [?].
 
-## Функция 2 — getConnectedDeviceName
+## Function 2 — getConnectedDeviceName
 
-Аргумент метода — `unsigned char` (индекс устройства), уходит в запрос.
+The method argument is an `unsigned char` (device index), goes into the request.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс устройства | — |
+| 0 | 1 | device index | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле [?] (сохраняется первым полем структуры ConnectedDeviceName) | — |
-| 1 | 1 | длина имени (N) | — |
-| 2 | N | имя устройства (строка) | — |
+| 0 | 1 | field [?] (stored as the first field of the ConnectedDeviceName structure) | — |
+| 1 | 1 | name length (N) | — |
+| 2 | N | device name (string) | — |
 
-Недостающие до `2 + N` байт дополняются нулями.
+Missing bytes up to `2 + N` are padded with zeros.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport`, событие 0 (`param_1 == 0`) — `BtHostConnectionEvent::onBtHostConnection`.
-Полезная нагрузка копируется целиком; из неё читается байт 0:
+`onFeatureReport`, event 0 (`param_1 == 0`) — `BtHostConnectionEvent::onBtHostConnection`.
+The payload is copied in full; byte 0 is read from it:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле [?] | — |
+| 0 | 1 | field [?] | — |
 
-## Не разобрано
+## Not decoded
 
-- Точное соответствие 6 байт BT-адреса (func 1) исходным байтам ответа после SIMD-переупаковки.
-- Назначение байта 0 в ответе getConnectedDeviceName и байта 6 в ответе getConnectedDeviceAddress.
+- The exact correspondence of the 6 BT-address bytes (func 1) to the original response bytes after the SIMD repack.
+- The purpose of byte 0 in the getConnectedDeviceName response and byte 6 in the getConnectedDeviceAddress response.

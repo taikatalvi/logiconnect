@@ -1,34 +1,34 @@
 # 0x8131 CenterSpring
 
-Класс: `devio::Feature8131CenterSpring` (синхронный).
+Class: `devio::Feature8131CenterSpring` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — getCenterSpring
+## Function 0 — getCenterSpring
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 2 байта; иначе возвращается ошибка):
+Response (at least 2 bytes are required; otherwise an error is returned):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | centerSpring (аргумент `unsigned short*`) | big-endian |
+| 0 | 2 | centerSpring (argument `unsigned short*`) | big-endian |
 
-## Функция 1 — setCenterSpring
+## Function 1 — setCenterSpring
 
-Запрос (аргумент `unsigned short`):
+Request (argument `unsigned short`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | centerSpring | big-endian |
 
-Ответ не читается.
+Response is not read.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` @ 10049387c — событие `feature8131CenterSpring::Event`.
-Обрабатывается только при `param_1 == 0` и длине полезной нагрузки ≥ 2 байт.
+`onFeatureReport` @ 10049387c — event `feature8131CenterSpring::Event`.
+Handled only when `param_1 == 0` and the payload length is ≥ 2 bytes.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | значение (сохраняется со сменой порядка байт) | big-endian |
+| 0 | 2 | value (stored with byte order swapped) | big-endian |

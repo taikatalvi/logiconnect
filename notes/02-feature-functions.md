@@ -1,28 +1,28 @@
-# Номера функций HID++ по фичам
+# HID++ function numbers by feature
 
-Извлечено автоматически из кода агента Options+ 2.9.1013853.
-Номер — значение, которое уходит в старшие 4 бита байта 3 команды.
-`?` — номер автоматически не найден.
-Обработчики событий (`on…`) в таблицу не включены.
+Extracted automatically from the code of the Options+ 2.9.1013853 agent.
+The number is the value that goes into the high 4 bits of byte 3 of the command.
+`?` — the number was not found automatically.
+Event handlers (`on…`) are not included in the table.
 
-По итогам пофичевого разбора (`features/*.md`) строки `| ? |` — это **не пробелы в протоколе**,
-а клиентские сущности, не отправляющие собственной HID++-функции: обёртки над другим методом
-(напр. `SetKeyColors`→func 3, `ResetAllCidReportSettings`→func 5), разборщики ответов и
-форматтеры (`Decode*`, `*FromBytes`, `Format*`), агрегаторы (`GetAll`, `GetIdentifier`
-шлёт две функции подряд) и локальные геттеры кэша (`isLockOpen`). Конкретика по каждой — в
-файле соответствующей фичи. Единственная правка самой таблицы по итогам сверки: `0x6501`
-функция 2 — это `EnableNow`, а `IsEnabled` — функция 1 (ошибка авто-извлечения исправлена).
+Based on the per-feature analysis (`features/*.md`), the `| ? |` rows are **not gaps in the protocol**,
+but client-side entities that do not send a HID++ function of their own: wrappers over another method
+(e.g. `SetKeyColors`→func 3, `ResetAllCidReportSettings`→func 5), response parsers and
+formatters (`Decode*`, `*FromBytes`, `Format*`), aggregators (`GetAll`, `GetIdentifier`
+sends two functions in a row) and local cache getters (`isLockOpen`). Specifics for each are in
+the file of the corresponding feature. The only correction to the table itself after cross-checking: `0x6501`
+function 2 is `EnableNow`, and `IsEnabled` is function 1 (an auto-extraction error, fixed).
 
 ## 0x0000 Root
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetFeature` |
 | 1 | `GetProtocolVersion`, `Ping`, `TargetSw`, `TestPingWithMerge` |
 
 ## 0x0001 FeatureSet
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCount` |
 | 1 | `GetFeatureId` |
@@ -30,13 +30,13 @@
 
 ## 0x0002 EngTest
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `sendTestCommand` |
 
 ## 0x0003 CentPPBridge
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getConnectionInfo` |
 | 1 | `sendFragment` |
@@ -44,7 +44,7 @@
 
 ## 0x0003 FirmwareInfo
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetEntityCount` |
 | 1 | `GetFwInfo` |
@@ -53,7 +53,7 @@
 
 ## 0x0005 DeviceNameType
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCount` |
 | 1 | `GetDeviceName` |
@@ -61,7 +61,7 @@
 
 ## 0x0007 DeviceFriendlyName
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetFriendlyNameLen` |
 | 4 | `ResetFriendlyName` |
@@ -69,7 +69,7 @@
 
 ## 0x0008 SwitchAndKeepAlive
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getTimeoutRange` |
 | 1 | `keepAlive` |
@@ -77,7 +77,7 @@
 
 ## 0x0009 Subdevices
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getInfo` |
 | 1 | `getSubdeviceInfo` |
@@ -86,7 +86,7 @@
 
 ## 0x0011 PropertyAccess
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getPropertyInfo` |
 | 1 | `selectProperty` |
@@ -94,14 +94,14 @@
 
 ## 0x0020 ConfigChange
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetConfigurationCookie`, `GetCookie` |
 | 1 | `SetComplete`, `SetConfigurationComplete` |
 
 ## 0x0021 CryptoIdentifier
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetIdentifier` |
 | 1 | `GetIdentifier` |
@@ -109,27 +109,27 @@
 
 ## 0x00C0 DFUControl
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `SetDFUMode` |
 
 ## 0x00C1 DFUControl
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetDFUControl` |
 | 1 | `SetDFUControl` |
 
 ## 0x00C2 DFUControl
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getDFUStatus` |
 | 1 | `startDFU` |
 
 ## 0x00C3 DFUControl
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getDfuControl` |
 | 1 | `setDfuControl` |
@@ -137,21 +137,21 @@
 
 ## 0x00D0 DFU
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 4 | `DfuStart` |
 | ? | `DFUSendPacket`, `DFUSendPacketAsync`, `DFUSendPacketAsync_WithResult`, `DfuCmdData`, `DfuCmdData0`, `DfuCmdData1`, `DfuCmdData2`, `DfuCmdData3`, `Restart`, `RestartAsync` |
 
 ## 0x00D1 ResumableDFU
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCapabilities` |
 | ? | `ApplyDfu`, `CreateDfuStatusData`, `GetDfuStatus`, `SendStatusCommand`, `StartDfu`, `TransferDfuData` |
 
 ## 0x0100 DeviceInfo
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getHardwareInfo` |
 | 1 | `getFirmwareVersion` |
@@ -161,7 +161,7 @@
 
 ## 0x0101 DeviceName
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getName` |
 | 1 | `setName` |
@@ -170,7 +170,7 @@
 
 ## 0x0102 Root
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetFeature` |
 | 1 | `ProtocolCapabilities` |
@@ -178,7 +178,7 @@
 
 ## 0x0103 FeatureSet
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCount` |
 | 1 | `GetFeatureId` |
@@ -186,21 +186,21 @@
 
 ## 0x0103 Memfault
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getSubmoduleInfo` |
 | 1 | `getMemfaultChunks` |
 
 ## 0x0104 BatterySOC
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getBatteryStatus` |
 | 1 | `getVoltageInfo` |
 
 ## 0x0305 BtHostInfo
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getConnectedDeviceNum` |
 | 1 | `getConnectedDeviceAddress` |
@@ -208,7 +208,7 @@
 
 ## 0x0309 LightSpeedPairing
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `startPairing` |
 | 1 | `stopPairing` |
@@ -217,28 +217,28 @@
 
 ## 0x030A BTGamingMode
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getGamingMode` |
 | 1 | `setGamingMode` |
 
 ## 0x0631 TifaDoNotDisturb
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getDoNotDisturbState` |
 | 1 | `setDoNotDisturbState` |
 
 ## 0x0700 FitsMolding
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `SetMoldingPrepMode`, `StartMolding` |
 | 1 | `GetMoldingPrepMode` |
 
 ## 0x0701 TWBudsTapControl
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `setTapState` |
 | 1 | `getTapState` |
@@ -249,21 +249,21 @@
 
 ## 0x1000 BatteryUnifiedLeveStatus
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetBatteryLevelStatus` |
 | 1 | `GetBatteryCapability` |
 
 ## 0x1001 BatteryVoltage
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getBatteryInfo` |
 | 1 | `showBatteryStatus` |
 
 ## 0x1004 UnifiedBattery
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCapabilities` |
 | 1 | `GetStatus` |
@@ -271,14 +271,14 @@
 
 ## 0x1010 ChargingControl
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetChargingControlMode` |
 | 1 | `SetChargingControlMode` |
 
 ## 0x1300 LEDControl
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetLEDCount` |
 | 1 | `GetLEDInfo` |
@@ -291,14 +291,14 @@
 
 ## 0x1500 ForcePairing
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `setForcePairing` |
 
 ## 0x1701 UserActivityMonitoring
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCapabilities` |
 | 1 | `SetUserIdleThreshold` |
@@ -306,31 +306,31 @@
 
 ## 0x1800 GenericTest
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `sendCommand` |
 
 ## 0x1801 ManufacturingMode
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | ? | `sendCommand` |
 
 ## 0x1802 DeviceReset
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `forceDeviceReset` |
 
 ## 0x1805 OOBState
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `SetOobState` |
 
 ## 0x1806 ConfigurableDeviceProperties
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getDeviceNameMaxCount` |
 | 1 | `setDeviceName` |
@@ -341,7 +341,7 @@
 
 ## 0x1807 ConfigurableProperties
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getPropertyInfo` |
 | 1 | `selectProperty` |
@@ -351,7 +351,7 @@
 
 ## 0x1814 ChangeHost
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetHostInfo` |
 | 1 | `SetCurrentHost` |
@@ -361,7 +361,7 @@
 
 ## 0x1815 HostsInfos
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetFeatureInfos` |
 | 1 | `GetHostInfos` |
@@ -375,7 +375,7 @@
 
 ## 0x1816 BleProPrepairing
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `PrepairingManagement` |
 | 1 | `SetLTK` |
@@ -388,7 +388,7 @@
 
 ## 0x1890 RfTest
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `RFSendPeriodicMsg` |
 | 1 | `RFTxCW` |
@@ -401,7 +401,7 @@
 
 ## 0x1894 LightspeedDevicePairing
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `getReceiverInfo` |
@@ -415,7 +415,7 @@
 
 ## 0x1895 ReceiverNotifications
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `getConnectionState` |
@@ -427,7 +427,7 @@
 
 ## 0x18A1 LEDState
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetLEDList` |
 | 1 | `GetLEDTestMode` |
@@ -435,14 +435,14 @@
 
 ## 0x1981 KeyboardBacklight
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetBacklightDuration` |
 | 1 | `SetBacklightDuration` |
 
 ## 0x1982 Backlight
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetBacklightConfig` |
 | 1 | `SetBacklightConfig` |
@@ -451,7 +451,7 @@
 
 ## 0x1983 KeyboardBacklight
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetBacklightCapabilities` |
 | 1 | `GetBacklightConfig` |
@@ -460,7 +460,7 @@
 
 ## 0x1990 IlluminationLight
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetIllumination` |
 | 1 | `SetIllumination` |
@@ -475,7 +475,7 @@
 
 ## 0x19B0 HapticFeedback
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `getHapticConfig` |
@@ -487,7 +487,7 @@
 
 ## 0x19C0 ForceSensingButton
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `getButtonCapabilities` |
@@ -499,7 +499,7 @@
 
 ## 0x1A00 PresenterControl
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetFeatureInfo` |
 | 1 | `Vibrate` |
@@ -508,7 +508,7 @@
 
 ## 0x1A01 3DSensor
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `SetParameters` |
 | 1 | `GetParameters` |
@@ -518,14 +518,14 @@
 
 ## 0x1B00 SpecialKeys
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCount` |
 | 1 | `GetCtrlIdInfo` |
 
 ## 0x1B03 SpecialKeys
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCount` |
 | 1 | `GetCtrlIdInfo` |
@@ -534,7 +534,7 @@
 
 ## 0x1B04 SpecialKeys
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCount` |
 | 1 | `GetCtrlIdInfo` |
@@ -546,7 +546,7 @@
 
 ## 0x1B06 SpecialKeysAndButtons
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `getCIDReporting` |
@@ -556,7 +556,7 @@
 
 ## 0x1B07 SpecialMouse
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCapabilities` |
 | 1 | `GetSupportedCIDList` |
@@ -565,14 +565,14 @@
 
 ## 0x1B10 ControlList
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCount` |
 | 1 | `getControlList` |
 
 ## 0x1BC0 ReportHIDUsages
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 1 | `reportUsages` |
 | 2 | `resetAllUsages` |
@@ -580,7 +580,7 @@
 
 ## 0x1C00 PersistentRemappableAction
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getFeatureInfo` |
 | 1 | `getCount` |
@@ -592,14 +592,14 @@
 
 ## 0x1E00 EnableHiddenFeatures
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetEnableHiddenFeatures` |
 | 1 | `SetEnableHiddenFeatures` |
 
 ## 0x1F1F FirmwareProperties
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCount` |
 | 1 | `GetInfo` |
@@ -612,13 +612,13 @@
 
 ## 0x1F1F FirmwareProperty
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | ? | `canPersist`, `dataSizeInBytes`, `getCurrFromBuffer`, `getCurrMinMaxFromBuffer`, `index`, `isFloat`, `isInt32`, `isReadOnly`, `maxValueFloat`, `maxValueInt32`, `minValueFloat`, `minValueInt32`, `name`, `sendNotification`, `setCurrToBuffer`, `setInfo`, `setName`, `setValueFloat`, `setValueInt32`, `subscribe`, `subscribed`, `unsubscribe`, `valueFloat`, `valueInt32` |
 
 ## 0x1F20 ADCMeasurement
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetDeviceState` |
 | 1 | `GetNvSleepTimeout` |
@@ -629,28 +629,28 @@
 
 ## 0x2005 ButtonSwapCancel
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetSwapMode` |
 | 1 | `SetSwapMode` |
 
 ## 0x2006 PointerAxesOrientation
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetOrientation` |
 | 1 | `SetOrientation` |
 
 ## 0x2110 SmartShift
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetRatchetControlMode` |
 | ? | `GetCapabilities`, `SetRatchetControlMode` |
 
 ## 0x2111 SmartShiftWithTunableTorque
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCapabilities` |
 | 1 | `GetRatchetControlMode` |
@@ -658,7 +658,7 @@
 
 ## 0x2121 HiResWheel
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetWheelCapability` |
 | 1 | `GetWheelMode` |
@@ -668,14 +668,14 @@
 
 ## 0x2130 RatchetWheel
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetWheelMode` |
 | 1 | `Reset`, `SetWheelMode` |
 
 ## 0x2150 Thumbwheel
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetThumbwheelInfo` |
 | 1 | `GetThumbwheelStatus` |
@@ -683,7 +683,7 @@
 
 ## 0x2201 AdjustableDPI
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetSensorCount` |
 | 1 | `GetSensorDPIList` |
@@ -693,7 +693,7 @@
 
 ## 0x2202 ExtendedAdjustableDPI
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetSensorCount` |
 | 1 | `GetSensorCapabilities` |
@@ -709,21 +709,21 @@
 
 ## 0x2205 PointerMotionScaling
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetPointerScalingValue` |
 | 1 | `SetPointerScalingValue` |
 
 ## 0x2230 AngleSnapping
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetAngleSnapping` |
 | 1 | `SetAngleSnapping` |
 
 ## 0x2240 SurfaceTuning
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCalibrationData` |
 | 1 | `SetCalibrationData` |
@@ -735,7 +735,7 @@
 
 ## 0x2250 AnalysisMode
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getAnalysisMode` |
 | 1 | `setAnalysisMode` |
@@ -743,7 +743,7 @@
 
 ## 0x2400 HybridTracking
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `IsHybridEngineEnabled` |
 | 1 | `EnableHybridEngine` |
@@ -753,41 +753,41 @@
 
 ## 0x40A0 FnInversion
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetGlobalFnInversion` |
 | 1 | `SetGlobalFnInversion` |
 
 ## 0x40A2 FnInversion
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetGlobalFnInversion` |
 | 1 | `SetGlobalFnInversion` |
 
 ## 0x40A3 FnInversion
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetGlobalFnInversion` |
 | 1 | `SetGlobalFnInversion` |
 
 ## 0x4220 LockKeyState
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetLockState` |
 
 ## 0x4303 LuxReport
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `requestLightMeasurements` |
 
 ## 0x4521 DisableKeys
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCapabilities` |
 | 1 | `GetDisabledKeys` |
@@ -795,7 +795,7 @@
 
 ## 0x4522 DisableKeysByUsage
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCapabilities` |
 | 1 | `DisableKeys` |
@@ -804,14 +804,14 @@
 
 ## 0x4530 DualPlatform
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetPlatform` |
 | 1 | `SetPlatform` |
 
 ## 0x4531 MultiPlatform
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetFeatureInfos` |
 | 1 | `GetPlatformDescriptor` |
@@ -820,13 +820,13 @@
 
 ## 0x4540 KBLayout
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetKeyboardLayout` |
 
 ## 0x4600 Crown
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetInfo` |
 | 1 | `GetMode` |
@@ -834,7 +834,7 @@
 
 ## 0x4610 MultiRoller
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `getRollerCapabilities` |
@@ -845,21 +845,21 @@
 
 ## 0x6010 Gestures
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetTouchpadFWItems` |
 | 1 | `SetTouchpadFWItems` |
 
 ## 0x6012 Gestures
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetTouchpadWin8FWItems` |
 | 1 | `SetTouchpadWin8FWItems` |
 
 ## 0x6100 TouchPadRawXY
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetTouchPadInfo` |
 | 1 | `GetRawReportState` |
@@ -870,7 +870,7 @@
 
 ## 0x6500 Gestures
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetGestureCount` |
 | 1 | `GetGestureIDInfo` |
@@ -881,7 +881,7 @@
 
 ## 0x6501 Gestures
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `read_descriptor` |
 | 1 | `IsEnabled` |
@@ -896,7 +896,7 @@
 
 ## 0x8010 Gkey
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCount` |
 | 1 | `GetPhysicalLayout` |
@@ -904,20 +904,20 @@
 
 ## 0x8020 Mkeys
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCount` |
 | 1 | `SetMkeyLED` |
 
 ## 0x8030 MR
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `SetLED` |
 
 ## 0x8040 BrightnessControl
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getInfo` |
 | 1 | `getBrightness` |
@@ -927,7 +927,7 @@
 
 ## 0x8060 ReportRate
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetReportRateList` |
 | 1 | `GetReportRate` |
@@ -935,7 +935,7 @@
 
 ## 0x8061 ExtendedAdjustableReportRate
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetDeviceCapabilities` |
 | 1 | `GetActualReportRateList` |
@@ -944,7 +944,7 @@
 
 ## 0x8070 ColorLEDEffects
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetInfo` |
 | 1 | `GetZoneInfo` |
@@ -965,7 +965,7 @@
 
 ## 0x8071 RGBEffects
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetEffectInfo`, `GetEffectSpecificInfo`, `GetInfo`, `GetRgbClusterInfo` |
 | 1 | `SetEffectByIndex`, `SetEffectByIndex_Async` |
@@ -981,7 +981,7 @@
 
 ## 0x807A RpmIndicator
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetInfo`, `GetModeInfo` |
 | 1 | `GetModeInfo` |
@@ -994,7 +994,7 @@
 
 ## 0x807B RpmLedPattern
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetInfo` |
 | 1 | `GetPatternColors` |
@@ -1004,7 +1004,7 @@
 
 ## 0x8080 PerKeyLighting
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetInfo` |
 | 1 | `GetKeyTypeInfo` |
@@ -1016,7 +1016,7 @@
 
 ## 0x8081 PerKeyLighting
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetInfo` |
 | 1 | `SetIndividualRgbZones`, `SetIndividualRgbZones_Async` |
@@ -1030,7 +1030,7 @@
 
 ## 0x8088 MultiLightbar
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `GetLightbarCapabilities` |
@@ -1038,7 +1038,7 @@
 
 ## 0x8090 ModeStatus
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetModeStatus` |
 | 1 | `SetModeStatus` |
@@ -1046,7 +1046,7 @@
 
 ## 0x80A3 LegacyAxisResponseCurve
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetInfo` |
 | 1 | `GetAxisInfo` |
@@ -1056,7 +1056,7 @@
 
 ## 0x80A4 AxisResponseCurve
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getInfo` |
 | 1 | `getAxisInfo` |
@@ -1071,14 +1071,14 @@
 
 ## 0x80D0 CombinedPedals
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCombinedPedals` |
 | 1 | `setCombinedPedals` |
 
 ## 0x8100 OnboardProfiles
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetOnboardProfilesInfo` |
 | 1 | `SetOnboardMode` |
@@ -1096,7 +1096,7 @@
 
 ## 0x8110 MouseButtonSpy
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetButtonCount` |
 | 1 | `StartSpy` |
@@ -1106,21 +1106,21 @@
 
 ## 0x8111 LatencyMonitoring
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetCapabilities` |
 | 1 | `EnableNotifications` |
 
 ## 0x8120 GamingAttachments
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 2 | `subscribe` |
 | ? | `currentAttachments`, `isValidAttachmentId`, `parseForAttachments`, `supportedAttachments` |
 
 ## 0x8123 ForceFeedback
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getInfo` |
 | 1 | `resetAll` |
@@ -1135,7 +1135,7 @@
 
 ## 0x8127 DualClutch
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetInfo` |
 | 1 | `GetButtonUsage` |
@@ -1144,7 +1144,7 @@
 
 ## 0x812C WheelCenterPosition
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCapabilities` |
 | 1 | `getWheelPosition` |
@@ -1154,7 +1154,7 @@
 
 ## 0x8130 DisplayGameData
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `initialize` |
 | 1 | `initialize` |
@@ -1164,14 +1164,14 @@
 
 ## 0x8131 CenterSpring
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getCenterSpring` |
 | 1 | `setCenterSpring` |
 
 ## 0x8132 AxisMapping
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getInfo` |
 | 1 | `getAxisInfo` |
@@ -1180,14 +1180,14 @@
 
 ## 0x8133 GlobalDamping
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getGlobalDamping` |
 | 1 | `setGlobalDamping` |
 
 ## 0x8134 BrakeForce
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `GetInfo` |
 | 1 | `GetMaxLoadPoint` |
@@ -1195,13 +1195,13 @@
 
 ## 0x8135 PedalStatus
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getPedalStatus` |
 
 ## 0x8136 TorqueLimit
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getInfo` |
 | 1 | `getTorqueLimit` |
@@ -1209,7 +1209,7 @@
 
 ## 0x8137 ConfigurationProfiles
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getInfo` |
 | 1 | `getStatus` |
@@ -1219,7 +1219,7 @@
 
 ## 0x8138 OperatingRange
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getInfo` |
 | 1 | `getOperatingRange` |
@@ -1227,7 +1227,7 @@
 
 ## 0x8139 TrueForce
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getGainKF` |
 | 1 | `setGainKF` |
@@ -1236,7 +1236,7 @@
 
 ## 0x8300 Sidetone
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getSidetoneLevel` |
 | 1 | `setSidetoneLevel` |
@@ -1245,14 +1245,14 @@
 
 ## 0x8305 BassTone
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getBassToneLevel` |
 | 1 | `setBassToneLevel` |
 
 ## 0x8310 Equalizer
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getEQInfo` |
 | 1 | `getFrequencies` |
@@ -1263,13 +1263,13 @@
 
 ## 0x8320 JackDetection
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getJackStatus` |
 
 ## 0x8330 MicrophonePolarPattern
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getInfo` |
 | 1 | `getMicPolarPattern` |
@@ -1278,7 +1278,7 @@
 
 ## 0x8350 MicrophoneBlendAdjust
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getNumberOfSignals` |
 | 1 | `getBlendLevel` |
@@ -1291,7 +1291,7 @@
 
 ## 0x8360 MicrophoneHeadphoneAdjust
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getNumberOfJacks` |
 | 1 | `getJackInfo` |
@@ -1300,7 +1300,7 @@
 
 ## 0x8370 MicrophoneGainAdjust
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `getNumberOfMics` |
 | 1 | `getMicInfo` |
@@ -1309,7 +1309,7 @@
 
 ## 0x9001 TestPMW3816
 
-| Функция | Метод |
+| Function | Method |
 |---|---|
 | 0 | `ReadSensorRegister` |
 | 1 | `WriteSensorRegister` |
@@ -1318,4 +1318,3 @@
 | 4 | `TrackingTest` |
 | 5 | `FrameCapture` |
 | 6 | `ContinuousPower` |
-

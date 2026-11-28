@@ -1,78 +1,78 @@
 # 0x0011 PropertyAccess
 
-Класс: `devio::Feature0011PropertyAccess` (синхронный, все вызовы через слот vtable +0x18).
+Class: `devio::Feature0011PropertyAccess` (synchronous, all calls via vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Строк трассировки с именами полей в классе нет (только сообщения об ошибках), поэтому имена полей
-взяты из сигнатур методов и текстов ошибок; где имени нет — помечено `[?]`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+There are no trace strings with field names in the class (only error messages), so the field names are
+taken from the method signatures and error texts; where there is no name — marked `[?]`.
 
-## Функция 0 — getPropertyInfo
+## Function 0 — getPropertyInfo
 
-Сигнатура: `getPropertyInfo(Byte, bool&, bool&, bool&, unsigned short&)`.
+Signature: `getPropertyInfo(Byte, bool&, bool&, bool&, unsigned short&)`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | идентификатор свойства (первый аргумент `Byte`) | — |
+| 0 | 1 | property identifier (first argument `Byte`) | — |
 
-Ответ (нужно минимум 3 байта, иначе код ошибки 2 и возврат false):
+Response (at least 3 bytes required, otherwise error code 2 and returns false):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаги: бит 2 → 1-й `bool&`, бит 1 → 2-й `bool&`, бит 0 → 3-й `bool&` | — |
-| 1 | 2 | 4-й выходной параметр `unsigned short&` — размер свойства в байтах (так его использует `readProperty(Byte, vector&)`) | big-endian |
+| 0 | 1 | flags: bit 2 → 1st `bool&`, bit 1 → 2nd `bool&`, bit 0 → 3rd `bool&` | — |
+| 1 | 2 | 4th output parameter `unsigned short&` — property size in bytes (this is how `readProperty(Byte, vector&)` uses it) | big-endian |
 
-Имена флагов в самом `getPropertyInfo` не видны. По тому, как их проверяет
-`readProperty(Byte, vector&)` (тексты ошибок), получается [?]:
+The flag names are not visible in `getPropertyInfo` itself. From how
+`readProperty(Byte, vector&)` checks them (error texts), it comes out [?]:
 
-- бит 0 = 0 → «The property is not supported»;
-- бит 1 = 0 → «The property is not present»;
-- бит 2 ≠ 0 → «The property is corrupted».
+- bit 0 = 0 → "The property is not supported";
+- bit 1 = 0 → "The property is not present";
+- bit 2 ≠ 0 → "The property is corrupted".
 
-## Функция 1 — selectProperty
+## Function 1 — selectProperty
 
-Сигнатура: `selectProperty(Byte, unsigned short)`.
+Signature: `selectProperty(Byte, unsigned short)`.
 
-Запрос (5 байт):
+Request (5 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | идентификатор свойства | — |
-| 1 | 2 | второй аргумент `unsigned short`; имени в коде нет, по смыслу — смещение чтения [?] (`readProperty(Byte, …)` всегда передаёт 0) | big-endian |
-| 3 | 2 | всегда 0 | — |
+| 0 | 1 | property identifier | — |
+| 1 | 2 | the second argument `unsigned short`; there is no name in the code, inferred to be the read offset [?] (`readProperty(Byte, …)` always passes 0) | big-endian |
+| 3 | 2 | always 0 | — |
 
-Ответ: не разбирается (проверяется только успех команды).
+Response: not parsed (only command success is checked).
 
-## Функция 2 — readProperty
+## Function 2 — readProperty
 
-Сигнатура: `readProperty(std::vector<Byte>&)`.
+Signature: `readProperty(std::vector<Byte>&)`.
 
-Запрос: без параметров (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ: весь блок параметров ответа копируется в выходной вектор как есть, без проверки длины.
+Response: the whole response parameter block is copied into the output vector as is, without a length check.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | до конца ответа | данные выбранного свойства (очередная порция) | — |
+| 0 | to the end of the response | data of the selected property (the next portion) | — |
 
-## Составной метод readProperty(Byte, vector&)
+## Composite method readProperty(Byte, vector&)
 
-Собственных команд не шлёт, вызывает три метода выше через vtable (+0xb0, +0xb8, +0xc0):
+Does not send its own commands, calls the three methods above via vtable (+0xb0, +0xb8, +0xc0):
 
-1. `getPropertyInfo(id)` → флаги и размер; проверка флагов (см. выше).
+1. `getPropertyInfo(id)` → flags and size; flag check (see above).
 2. `selectProperty(id, 0)`.
-3. Цикл, пока остаток размера не 0: `readProperty(chunk)`; из ответа берётся
- `min(остаток, 16)` первых байт и дописывается в результат, остаток уменьшается на это число.
+3. A loop while the remaining size is not 0: `readProperty(chunk)`; from the response
+ `min(remaining, 16)` of the first bytes are taken and appended to the result, the remaining is reduced by this number.
 
-То есть за один вызов функции 2 используется не больше 16 байт данных, а устройство само
-продвигает позицию чтения между вызовами (в запросе функции 2 позиции нет).
+That is, per single call of function 2 no more than 16 bytes of data are used, and the device itself
+advances the read position between calls (there is no position in the function 2 request).
 
-## Уведомления
+## Notifications
 
-Обработчика `onFeatureReport` в классе нет.
+There is no `onFeatureReport` handler in the class.
 
-## Не разобрано
+## Not decoded
 
-- Точные имена трёх флагов в ответе функции 0 (выведены только из текстов ошибок).
-- Смысл второго аргумента `selectProperty` (в коде встречается только значение 0).
+- The exact names of the three flags in the function 0 response (derived only from the error texts).
+- The meaning of the second argument of `selectProperty` (only the value 0 appears in the code).

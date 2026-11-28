@@ -1,96 +1,96 @@
 # 0x1B03 SpecialKeys
 
-Класс: `devio::Feature1B03SpecialKeys` (синхронный, команды через слот vtable `+0x18`).
+Class: `devio::Feature1B03SpecialKeys` (synchronous, commands via vtable slot `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetCount
+## Function 0 — GetCount
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт, иначе код ошибки 2):
+Response (at least 1 byte needed, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число control ID | — |
+| 0 | 1 | count — number of control IDs | — |
 
-## Функция 1 — GetCtrlIdInfo
+## Function 1 — GetCtrlIdInfo
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | index — порядковый номер control ID | — |
+| 0 | 1 | index — ordinal of the control ID | — |
 
-Ответ (нужен минимум 5 байт, иначе код ошибки 2):
+Response (at least 5 bytes needed, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 | 2 | 2 | taskId (tid) | big-endian |
 | 4 | 1 | flags | — |
 
-Биты flags в коде не разбираются (байт копируется как есть) [?].
+The flags bits are not decoded in the code (the byte is copied as is) [?].
 
-## Функция 4 — GetCtrlIdReporting
+## Function 4 — GetCtrlIdReporting
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 
-Ответ (нужен минимум 3 байта, иначе код ошибки 2):
+Response (at least 3 bytes needed, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | controlId (эхо) [?] | big-endian |
-| 2 | 1 | reportingFlags — байт флагов переотправки | — |
+| 0 | 2 | controlId (echo) [?] | big-endian |
+| 2 | 1 | reportingFlags — reporting flags byte | — |
 
-Читается только байт 2 (reportingFlags); байты 0–1 не вычитываются. Отдельные биты
-reportingFlags в коде не разбираются [?].
+Only byte 2 (reportingFlags) is read; bytes 0–1 are not read. The individual bits of
+reportingFlags are not decoded in the code [?].
 
-## Функция 5 — SetCtrlIdReporting
+## Function 5 — SetCtrlIdReporting
 
-Сначала вызывается `Feature::set_configured`; при неудаче команда не шлётся
-(трассировка `set_configured failed`).
+First `Feature::set_configured` is called; on failure the command is not sent
+(trace `set_configured failed`).
 
-Запрос (3 байта):
+Request (3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 | 2 | 1 | reportingFlags | — |
 
-Ответ: не разбирается (возвращается только успех команды).
+Response: not decoded (only the command's success is returned).
 
-## Уведомления
+## Notifications
 
 ### onUnexpectedResponse(func, swid, data)
 
-Трассировка: `onUnexpectedResponse(func=%d, swid=0x%x)`, затем
+Trace: `onUnexpectedResponse(func=%d, swid=0x%x)`, then
 `sending OnKeyDiverted(swid=0x%x control=%d, diverted=%d)`.
 
-Порождает событие `IIFeature1B03SpecialKeys::KeyReport` (`OnKeyDiverted`) с полями:
-`swid` = аргумент swid (param_2) и из данных:
+Produces the event `IIFeature1B03SpecialKeys::KeyReport` (`OnKeyDiverted`) with fields:
+`swid` = the swid argument (param_2) and from the data:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | control (cid) | big-endian |
-| 2 | 1 | diverted — бит 0 байта по смещению 2 | — |
+| 2 | 1 | diverted — bit 0 of the byte at offset 2 | — |
 
-Длина данных перед чтением не проверяется.
+The data length is not checked before reading.
 
 ### onFeatureReport(int, data)
 
-Порождает событие `IIFeature1B03SpecialKeys::KeyReport` (`onKeyChange`). Номер события в
-обработчике не проверяется [?]. Полезная нагрузка — четыре 16-битных поля (нажатые control ID):
+Produces the event `IIFeature1B03SpecialKeys::KeyReport` (`onKeyChange`). The event number in
+the handler is not checked [?]. The payload is four 16-bit fields (pressed control IDs):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | cid1 [?] | big-endian |
 | 2 | 2 | cid2 [?] | big-endian |
 | 4 | 2 | cid3 [?] | big-endian |
 | 6 | 2 | cid4 [?] | big-endian |
 
-Длина нагрузки перед чтением 8 байт не проверяется. Имена cid1..cid4 даны по смыслу [?].
+The payload length is not checked before reading 8 bytes. The names cid1..cid4 are given by inference [?].

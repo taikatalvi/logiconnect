@@ -1,32 +1,32 @@
 # 0x1300 LEDControl
 
-Класс: `devio::Feature1300LEDControl` (синхронный; `SetLEDState` имеет и асинхронный вариант).
+Class: `devio::Feature1300LEDControl` (synchronous; `SetLEDState` also has an asynchronous variant).
 
-Синхронные методы шлют команду через слот vtable `+0x18` (`this,<func>,&params,&resp,0`).
-Асинхронный `SetLEDState_Async` — через слот `+0x38`.
-Смещения считаются от байта 4 пакета (первый байт параметров).
+Synchronous methods send the command through vtable slot `+0x18` (`this,<func>,&params,&resp,0`).
+The asynchronous `SetLEDState_Async` — through slot `+0x38`.
+Offsets are counted from byte 4 of the packet (the first parameter byte).
 
-## Функция 0 — GetLEDCount
+## Function 0 — GetLEDCount
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужно минимум 1 байт):
+Response (minimum 1 byte required):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 1 | count — число LED | — |
+| 0 | 1 | count — number of LEDs | — |
 
-## Функция 1 — GetLEDInfo
+## Function 1 — GetLEDInfo
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | ledIndex | — |
 
-Ответ (нужно минимум 6 байт):
+Response (minimum 6 bytes required):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | type | — |
 | 1 | 1 | [?] | — |
@@ -34,99 +34,99 @@
 | 3 | 2 | capabilities | big-endian |
 | 5 | 1 | nvCapabilities | — |
 
-Строка трассировки: `LED[%d]: type=%s physicalLEDs=%d capabilities=( %s) nvCapabilities=%s`.
-Поле `physicalLEDs` — это байт 1 или байт 2, из кода однозначно не видно [?].
+Trace string: `LED[%d]: type=%s physicalLEDs=%d capabilities=( %s) nvCapabilities=%s`.
+The `physicalLEDs` field is either byte 1 or byte 2, not unambiguously visible from the code [?].
 
-## Функция 2 — HasSWControl
+## Function 2 — HasSWControl
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужно минимум 1 байт):
+Response (minimum 1 byte required):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 1 | swControl (bool, байт != 0) | — |
+| 0 | 1 | swControl (bool, byte != 0) | — |
 
-## Функция 3 — SetSWControl
+## Function 3 — SetSWControl
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | swControl (bool) | — |
 
-Ответ: не разбирается (проверяется только успех команды).
+Response: not parsed (only the command success is checked).
 
-## Функция 4 — GetLEDState / GetLEDStateAdditionalInfo
+## Function 4 — GetLEDState / GetLEDStateAdditionalInfo
 
-Оба метода шлют функцию 4 и различаются разбором ответа.
+Both methods send function 4 and differ in how the response is parsed.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | ledIndex | — |
 
-`GetLEDState` — ответ (нужно минимум 2 байта):
+`GetLEDState` — response (minimum 2 bytes required):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 1 | 1 | state (LEDCapability) | — |
 
-`GetLEDStateAdditionalInfo` — ответ (если пришло меньше 4 байт, дополняется нулями до 6):
+`GetLEDStateAdditionalInfo` — response (if fewer than 4 bytes arrive, it is padded with zeros to 6):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 1 | 1 | state (LEDCapability) | — |
 | 3 | 1 | param3 [?] | — |
-| 4 | 1 | флаг наличия param5 (== 1) | — |
-| 5 | 1 | param5 (читается только если байт 4 == 1) | — |
+| 4 | 1 | presence flag for param5 (== 1) | — |
+| 5 | 1 | param5 (read only if byte 4 == 1) | — |
 
-## Функция 5 — SetLEDState / SetLEDState_Async
+## Function 5 — SetLEDState / SetLEDState_Async
 
-Запрос (буфер 9 байт; одинаков для синхронного и асинхронного вариантов):
+Request (9-byte buffer; identical for the synchronous and asynchronous variants):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | ledIndex | — |
-| 1 | 2 | LEDCapability (режим) | big-endian |
+| 1 | 2 | LEDCapability (mode) | big-endian |
 | 3 | 2 | param1 [?] | big-endian |
 | 5 | 2 | param2 [?] | big-endian |
 | 7 | 2 | param3 [?] | big-endian |
 
-Сигнатура: `SetLEDState(int index, LEDCapability, int, int, int, bool force)`. Флаг `force` в
-синхронном методе выбирает путь: `false` — слот `+0x18`, `true` — слот `+0x38` (асинхронно).
-Ответ не разбирается.
+Signature: `SetLEDState(int index, LEDCapability, int, int, int, bool force)`. The `force` flag in
+the synchronous method selects the path: `false` — slot `+0x18`, `true` — slot `+0x38` (asynchronously).
+The response is not parsed.
 
-Асинхронный `SetLEDState_Async(int, LEDCapability, int, int, int)` собирает тот же 9-байтовый
-запрос и шлёт функцию 5 через слот `+0x38`. Лямбда (`@ 10032495c`) только резолвит `promise<void>`;
-полезную нагрузку ответа не читает.
+The asynchronous `SetLEDState_Async(int, LEDCapability, int, int, int)` builds the same 9-byte
+request and sends function 5 through slot `+0x38`. The lambda (`@ 10032495c`) only resolves `promise<void>`;
+it does not read the response payload.
 
-## Функция 6 — GetNvConfig
+## Function 6 — GetNvConfig
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | ledIndex | — |
 
-Ответ (нужно минимум 2 байта):
+Response (minimum 2 bytes required):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 1 | 1 | nvConfig | — |
 
-## Функция 7 — SetNvConfig
+## Function 7 — SetNvConfig
 
-Запрос (буфер 2 байта):
+Request (2-byte buffer):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | ledIndex | — |
 | 1 | 1 | nvConfig | — |
 
-Ответ: не разбирается.
+Response: not parsed.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в этом классе отсутствует.
+There is no `onFeatureReport` in this class.

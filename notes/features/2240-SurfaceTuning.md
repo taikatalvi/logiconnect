@@ -1,74 +1,74 @@
 # 0x2240 SurfaceTuning
 
-Класс: `devio::Feature2240SurfaceTuning` (синхронный, с нотификациями через
+Class: `devio::Feature2240SurfaceTuning` (synchronous, with notifications via
 `onFeatureReport`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — GetCalibrationData
+## Function 0 — GetCalibrationData
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 2 байта):
+Response (at least 2 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0.. | ≥3 | `CalibrationData` (блоб, копируется как есть) | little-endian (сырое копирование) |
+| 0.. | ≥3 | `CalibrationData` (blob, copied as is) | little-endian (raw copy) |
 
-Ответ копируется в структуру `CalibrationData` без перестановки байт. Значимая часть
-соответствует запросу `SetCalibrationData` (см. ниже): байт в смещении 0 и 16-бит в
-смещениях 1–2. Точные имена полей из кода не видны [?].
+The response is copied into the `CalibrationData` structure without byte swapping. The meaningful part
+corresponds to the `SetCalibrationData` request (see below): a byte at offset 0 and a 16-bit value at
+offsets 1–2. The exact field names are not visible in the code [?].
 
-## Функция 1 — SetCalibrationData
+## Function 1 — SetCalibrationData
 
-Буфер 4 байта, собирается из структуры `CalibrationData` (аргумент — указатель).
+A 4-byte buffer, assembled from the `CalibrationData` structure (the argument is a pointer).
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле структуры CalibrationData [?] | — |
-| 1 | 2 | поле структуры CalibrationData [?] | little-endian (сырое копирование) |
-| 3 | 1 | константа `0x01` | — |
+| 0 | 1 | CalibrationData structure field [?] | — |
+| 1 | 2 | CalibrationData structure field [?] | little-endian (raw copy) |
+| 3 | 1 | constant `0x01` | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 2 — InitializeCalibration
+## Function 2 — InitializeCalibration
 
-Запрос: пустой. Ответ не разбирается.
+Request: empty. The response is not decoded.
 
-## Функция 3 — CalibrateShutter
+## Function 3 — CalibrateShutter
 
-Запрос: пустой. Ответ не разбирается.
+Request: empty. The response is not decoded.
 
-## Функция 4 — CalibrateSqual
+## Function 4 — CalibrateSqual
 
-Запрос: пустой. Ответ не разбирается.
+Request: empty. The response is not decoded.
 
-## Функция 5 — StopCalibration
+## Function 5 — StopCalibration
 
-Запрос: пустой. Ответ не разбирается.
+Request: empty. The response is not decoded.
 
-## Функция 6 — ExitCalibrationMode
+## Function 6 — ExitCalibrationMode
 
-Запрос: пустой. Ответ не разбирается.
+Request: empty. The response is not decoded.
 
-## Нотификации — onFeatureReport
+## Notifications — onFeatureReport
 
-Событие 1 (`param_1 == 1`): собирает `Report` из трёх байт полезной нагрузки:
+Event 1 (`param_1 == 1`): assembles a `Report` from three payload bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | булев признак, вычисляется как `(байт == 0)` [?] | — |
-| 1 | 1 | поле [?] | — |
-| 2 | 1 | поле [?] | — |
+| 0 | 1 | boolean flag, computed as `(byte == 0)` [?] | — |
+| 1 | 1 | field [?] | — |
+| 2 | 1 | field [?] | — |
 
-Прочие номера событий (ветвь `else`): собирают другой `Report` из двух байт — тот же
-булев признак из смещения 0 и байт из смещения 1 (смещение 2 не читается). Номер события
-и имена полей из кода не выводятся [?].
+Other event numbers (the `else` branch): assemble a different `Report` from two bytes — the same
+boolean flag from offset 0 and the byte at offset 1 (offset 2 is not read). The event number
+and the field names are not inferred from the code [?].
 
-## Не разобрано
+## Not decoded
 
-- Имена полей структуры `CalibrationData`.
-- `onFeatureReport`: имена полей событий и номер события во второй ветви.
+- The field names of the `CalibrationData` structure.
+- `onFeatureReport`: the event field names and the event number in the second branch.

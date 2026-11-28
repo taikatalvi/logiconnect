@@ -1,94 +1,94 @@
 # 0x8310 Equalizer
 
-Класс: `devio::Feature8310Equalizer` (синхронный).
+Class: `devio::Feature8310Equalizer` (synchronous).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта:
+Offsets are counted from byte 4 of the packet. Transport call:
 `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
-`getEQInfo`/`getFrequencies` используют `cached=1`, остальные — 0.
+`getEQInfo`/`getFrequencies` use `cached=1`, the rest use 0.
 
-`getFrequencies` и `getFrequencyGains` сначала вызывают `getEQInfo` через слот
-vtable `+0xb0`, чтобы получить число полос `count`, и по нему ограничивают разбор.
+`getFrequencies` and `getFrequencyGains` first call `getEQInfo` through vtable
+slot `+0xb0` to get the number of bands `count`, and use it to bound the parsing.
 
-## Функция 0 — getEQInfo
+## Function 0 — getEQInfo
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 5 байт):
+Response (at least 5 bytes are required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число полос эквалайзера | — |
+| 0 | 1 | count — number of equalizer bands | — |
 | 1 | 1 | dbRange | — |
 | 2 | 1 | capabilities | — |
 | 3 | 1 | dbMin | — |
 | 4 | 1 | dbMax | — |
 
-Байты 3–4 копируются одним `undefined2` в поле `EQInfo+0xc`, но трасса перечисляет пять значений: `count, dbRange, capabilities, dbMin, dbMax` — то есть байт 3 = dbMin, байт 4 = dbMax.
+Bytes 3–4 are copied as a single `undefined2` into the field `EQInfo+0xc`, but the trace lists five values: `count, dbRange, capabilities, dbMin, dbMax` — that is, byte 3 = dbMin, byte 4 = dbMax.
 
-## Функция 1 — getFrequencies
+## Function 1 — getFrequencies
 
-Запрос (`operator_new(1)`), `param_1` — индекс первой полосы (проверяется `0 <= param_1 < count`):
+Request (`operator_new(1)`), `param_1` — index of the first band (checked `0 <= param_1 < count`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | bandIndex (стартовая полоса) | — |
+| 0 | 1 | bandIndex (start band) | — |
 
-Ответ: байт 0 пропускается (вероятно эхо индекса [?]), далее массив частот начиная со смещения 1, по 2 байта big-endian на частоту (явный 16-битный байтсвоп `(x>>8)|(x<<8)`). Число частот = `(len-1)/2`, ограничено `count - bandIndex`. Каждая частота добавляется как `int` в выходной вектор.
+Response: byte 0 is skipped (probably an echo of the index [?]), then an array of frequencies starting at offset 1, 2 bytes big-endian per frequency (explicit 16-bit byte swap `(x>>8)|(x<<8)`). The number of frequencies = `(len-1)/2`, bounded by `count - bandIndex`. Each frequency is added as an `int` to the output vector.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | эхо индекса [?] | — |
+| 0 | 1 | echo of the index [?] | — |
 | 1 | 2 | frequency[0] | big-endian |
 | 3 | 2 | frequency[1] | big-endian |
 | … | 2 | frequency[n] | big-endian |
 
-Нужно минимум 2 байта ответа.
+At least 2 bytes of response are required.
 
-## Функция 2 — getFrequencyGains
+## Function 2 — getFrequencyGains
 
-Запрос: параметров нет (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ: массив усилений по полосам, по одному **знаковому** байту на полосу, начиная со смещения 0 (`(int)*(char*)` — знаковое расширение). Число = `min(len, count)`. Каждое значение добавляется как `int` в выходной вектор.
+Response: an array of per-band gains, one **signed** byte per band, starting at offset 0 (`(int)*(char*)` — sign extension). The number = `min(len, count)`. Each value is added as an `int` to the output vector.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | gain[0] — усиление полосы 0, signed | — |
+| 0 | 1 | gain[0] — gain of band 0, signed | — |
 | 1 | 1 | gain[1] — signed | — |
 | … | 1 | gain[n] — signed | — |
 
-## Функция 3 — setFrequencyGains
+## Function 3 — setFrequencyGains
 
-Запрос: `param_1` — стартовая полоса, `param_2` — вектор `int` усилений (N штук). Буфер размером `N+1` байт:
+Request: `param_1` — start band, `param_2` — a vector of `int` gains (N of them). Buffer of size `N+1` bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | bandIndex (стартовая полоса) | — |
-| 1 | 1 | gain[0] — усиление, усечение `int`→`char` (signed) | — |
+| 0 | 1 | bandIndex (start band) | — |
+| 1 | 1 | gain[0] — gain, truncation `int`→`char` (signed) | — |
 | 2 | 1 | gain[1] — signed | — |
 | … | 1 | gain[n] — signed | — |
 
-Каждое `int` из вектора усекается до одного знакового байта (SIMD-таблица `a64_TBL` — просто усечение 4→1 байт). Ответ не разбирается.
+Each `int` from the vector is truncated to a single signed byte (SIMD table `a64_TBL` — just a 4→1 byte truncation). Response is not decoded.
 
-## Функция 4 — getMicNoiseReduction
+## Function 4 — getMicNoiseReduction
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 1 байт):
+Response (at least 1 byte is required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | value | — |
 
-## Функция 5 — setMicNoiseReduction
+## Function 5 — setMicNoiseReduction
 
-Запрос (`operator_new(1)`), значение должно быть `< 2` (0 или 1):
+Request (`operator_new(1)`), the value must be `< 2` (0 or 1):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | value (0/1) | — |
 
-Ответ не разбирается.
+Response is not decoded.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.

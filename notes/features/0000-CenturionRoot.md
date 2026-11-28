@@ -1,17 +1,17 @@
 # 0x0000 CenturionRoot
 
-Класс: `devio::Feature0000CenturionRoot`.
+Class: `devio::Feature0000CenturionRoot`.
 
-В коде класса есть только деструкторы (8 штук, включая thunk-варианты). Методов,
-которые собирают запрос или разбирают ответ, в файле нет, поэтому ни одной функции
-протокола отсюда извлечь нельзя. В `notes/02-feature-functions.md` раздела для этого
-класса тоже нет.
+The class code contains only destructors (8 of them, including thunk variants). There are
+no methods in the file that build a request or parse a response, so not a single protocol
+function can be extracted from here. In `notes/02-feature-functions.md` there is no section
+for this class either.
 
-Что видно из деструктора: объект — это `devio::Feature` плюс очередь заданий/executor по
-смещениям `+0xb0`/`+0xb8` (то есть класс устроен как асинхронный) [?].
+What is visible from the destructor: the object is a `devio::Feature` plus a task queue/executor
+at offsets `+0xb0`/`+0xb8` (that is, the class is structured as asynchronous) [?].
 
-## Не разобрано
+## Not decoded
 
-- Все функции фичи: тел методов в доступном коде нет. Возможно, запросы
- наследуются от другого класса или собираются вне класса (например, в
- `DeviceRequest::build_ping_request`, см. `01-transport.md`) [?].
+- All feature functions: there are no method bodies in the available code. It is possible that
+ the requests are inherited from another class or built outside the class (for example, in
+ `DeviceRequest::build_ping_request`, see `01-transport.md`) [?].

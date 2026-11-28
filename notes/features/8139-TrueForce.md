@@ -1,60 +1,60 @@
 # 0x8139 TrueForce
 
-Класс: `devio::Feature8139TrueForce` (синхронный, вызовы через vtable `+0x18`).
+Class: `devio::Feature8139TrueForce` (synchronous, calls via vtable `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — getGainKF
+## Function 0 — getGainKF
 
-Синхронный вызов `+0x18`, func 0. Параметров нет. Требуется минимум 2 байта ответа.
+Synchronous call `+0x18`, func 0. No parameters. At least 2 bytes of response are required.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | `gainKF` (имя из сигнатуры `getGainKF(unsigned short*)`; с байтсвопом) | big-endian |
+| 0 | 2 | `gainKF` (name from the signature `getGainKF(unsigned short*)`; with a byte swap) | big-endian |
 
-## Функция 1 — setGainKF
+## Function 1 — setGainKF
 
-Синхронный вызов `+0x18`, func 1. Аргумент `unsigned short` с байтсвопом.
+Synchronous call `+0x18`, func 1. The `unsigned short` argument with a byte swap.
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | `gainKF` (имя из сигнатуры `setGainKF(unsigned short)`) | big-endian |
+| 0 | 2 | `gainKF` (name from the signature `setGainKF(unsigned short)`) | big-endian |
 
-Ответ не разбирается.
+Response is not decoded.
 
-## Функция 2 — getGainTF
+## Function 2 — getGainTF
 
-Синхронный вызов `+0x18`, func 2. Параметров нет. Требуется минимум 2 байта ответа.
+Synchronous call `+0x18`, func 2. No parameters. At least 2 bytes of response are required.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | `gainTF` (имя из сигнатуры `getGainTF(unsigned short*)`; с байтсвопом) | big-endian |
+| 0 | 2 | `gainTF` (name from the signature `getGainTF(unsigned short*)`; with a byte swap) | big-endian |
 
-## Функция 3 — setGainTF
+## Function 3 — setGainTF
 
-Синхронный вызов `+0x18`, func 3. Аргумент `unsigned short` с байтсвопом.
+Synchronous call `+0x18`, func 3. The `unsigned short` argument with a byte swap.
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | `gainTF` (имя из сигнатуры `setGainTF(unsigned short)`) | big-endian |
+| 0 | 2 | `gainTF` (name from the signature `setGainTF(unsigned short)`) | big-endian |
 
-Ответ не разбирается.
+Response is not decoded.
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 1004a4c88
 
-Обрабатываются два события — с номером 0 и с номером 1 (прочие игнорируются). Оба требуют минимум 2 байта, читают первые 2 байта с байтсвопом и публикуют `IIFeature8139TrueForce::Event`. Строки в коде обрезаны до `feature8139TrueForce::report::on…` (разные для событий 0 и 1); полные имена в коде не видны [?].
+Two events are handled — number 0 and number 1 (the rest are ignored). Both require at least 2 bytes, read the first 2 bytes with a byte swap, and publish `IIFeature8139TrueForce::Event`. The strings in the code are truncated to `feature8139TrueForce::report::on…` (different for events 0 and 1); the full names are not visible in the code [?].
 
-| Событие | Смещение | Размер | Поле | Порядок байт |
+| Event | Offset | Size | Field | Byte order |
 |---|---|---|---|---|
-| 0 | 0 | 2 | байт 0–1 (имени поля в коде нет) | big-endian |
-| 1 | 0 | 2 | байт 0–1 (имени поля в коде нет) | big-endian |
+| 0 | 0 | 2 | bytes 0–1 (no field name in the code) | big-endian |
+| 1 | 0 | 2 | bytes 0–1 (no field name in the code) | big-endian |

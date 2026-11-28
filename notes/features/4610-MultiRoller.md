@@ -1,120 +1,120 @@
 # 0x4610 MultiRoller
 
-Класс: `devio::Feature4610MultiRoller` (асинхронный). Все методы шлют команду через vtable `+0x38`, разбор ответа — в лямбдах.
-Номера функций совпадают с `notes/02-feature-functions.md`.
+Class: `devio::Feature4610MultiRoller` (asynchronous). All methods send the command via vtable `+0x38`, and the response is decoded in lambdas.
+The function numbers match `notes/02-feature-functions.md`.
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Лямбды кидают `DevioExceptionCommandResponseTooShort` при недоборе длины. Имена членов структур (`Roller`, `RollerSettings`, `GetCapabilitiesResponse` и т. д.) в коде отсутствуют; названы только типы-перечисления (`ReportingMode`) и `rollerId` из сигнатур.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+The lambdas throw `DevioExceptionCommandResponseTooShort` on insufficient length. The member names of the structures (`Roller`, `RollerSettings`, `GetCapabilitiesResponse`, etc.) are absent in the code; only the enum types (`ReportingMode`) and `rollerId` from the signatures are named.
 
-## Функция 0 — getCapabilities
+## Function 0 — getCapabilities
 
-Async `+0x38`, func 0. Параметров нет. Промис `GetCapabilitiesResponse`.
-Лямбда @ 10041fc2c — нужно минимум 1 байт.
+Async `+0x38`, func 0. No parameters. Promise `GetCapabilitiesResponse`.
+Lambda @ 10041fc2c — at least 1 byte required.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | биты 0–3 | число (число роликов [?]) | — |
-| 0 | бит 4 | флаг [?] | — |
+| 0 | bits 0–3 | number (number of rollers [?]) | — |
+| 0 | bit 4 | flag [?] | — |
 
-## Функция 1 — getRollerCapabilities
+## Function 1 — getRollerCapabilities
 
-Async `+0x38`, func 1. Аргумент `unsigned char const& rollerId`.
-Запрос (1 байт):
+Async `+0x38`, func 1. Argument `unsigned char const& rollerId`.
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | rollerId (младшие 4 бита) | — |
+| 0 | 1 | rollerId (low 4 bits) | — |
 
-Промис `Roller`. Лямбда @ 100421408 — нужно минимум 5 байт. `rollerId` в событие берётся из аргумента запроса, а не из ответа.
+Promise `Roller`. Lambda @ 100421408 — at least 5 bytes required. `rollerId` in the event is taken from the request argument, not from the response.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт-поле [?] | — |
-| 1 | 1 | байт-поле [?] | — |
-| 2 | биты 0–3 | поле [?] | — |
-| 2 | бит 4 | флаг [?] | — |
-| 3 | 1 | байт-поле [?] | — |
-| 4 | 1 | байт-поле [?] | — |
+| 0 | 1 | byte field [?] | — |
+| 1 | 1 | byte field [?] | — |
+| 2 | bits 0–3 | field [?] | — |
+| 2 | bit 4 | flag [?] | — |
+| 3 | 1 | byte field [?] | — |
+| 4 | 1 | byte field [?] | — |
 
-## Функция 2 — getMode
+## Function 2 — getMode
 
-Async `+0x38`, func 2. Аргумент `unsigned char const& rollerId`.
-Запрос (1 байт):
+Async `+0x38`, func 2. Argument `unsigned char const& rollerId`.
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | rollerId (младшие 4 бита) | — |
+| 0 | 1 | rollerId (low 4 bits) | — |
 
-Промис `ReportingMode`. Лямбда @ 100422c14 — нужно минимум 1 байт.
+Promise `ReportingMode`. Lambda @ 100422c14 — at least 1 byte required.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | бит 0 | ReportingMode (`byte0 & 1`) | — |
+| 0 | bit 0 | ReportingMode (`byte0 & 1`) | — |
 
-## Функция 3 — setMode
+## Function 3 — setMode
 
-Async `+0x38`, func 3. Аргументы `(unsigned char const& rollerId, ReportingMode const&)`.
-Запрос (2 байта):
+Async `+0x38`, func 3. Arguments `(unsigned char const& rollerId, ReportingMode const&)`.
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | rollerId (младшие 4 бита) | — |
-| 1 | бит 0 | ReportingMode (`& 1`) | — |
+| 0 | 1 | rollerId (low 4 bits) | — |
+| 1 | bit 0 | ReportingMode (`& 1`) | — |
 
-Промис `void`. Лямбда @ 100423b00 — ответ не разбирается (только проверка успеха).
+Promise `void`. Lambda @ 100423b00 — the response is not decoded (only a success check).
 
-## Функция 4 — getRollerSettings
+## Function 4 — getRollerSettings
 
-Async `+0x38`, func 4. Аргумент `unsigned char const& rollerId`.
-Запрос (1 байт):
+Async `+0x38`, func 4. Argument `unsigned char const& rollerId`.
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | rollerId (младшие 4 бита) | — |
+| 0 | 1 | rollerId (low 4 bits) | — |
 
-Промис `RollerSettingsResponse`. Лямбда @ 1004251fc — нужно минимум 4 байта.
+Promise `RollerSettingsResponse`. Lambda @ 1004251fc — at least 4 bytes required.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | биты 0–3 | rollerId | — |
-| 1 | бит 0 | флаг [?] | — |
-| 2 | 2 | 16-битное значение [?] | прямое копирование (без перестановки) |
+| 0 | bits 0–3 | rollerId | — |
+| 1 | bit 0 | flag [?] | — |
+| 2 | 2 | 16-bit value [?] | direct copy (no swapping) |
 
-(Байты 2 и 3 кладутся в соседние поля структуры; в запросе `setRollerSettings` эти же два байта копируются одним 16-битным словом.)
+(Bytes 2 and 3 are placed into adjacent structure fields; in the `setRollerSettings` request these same two bytes are copied as a single 16-bit word.)
 
-## Функция 5 — setRollerSettings
+## Function 5 — setRollerSettings
 
-Async `+0x38`, func 5. Аргументы `(unsigned char const& rollerId, RollerSettings const&)`.
-Запрос (4 байта):
+Async `+0x38`, func 5. Arguments `(unsigned char const& rollerId, RollerSettings const&)`.
+Request (4 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | биты 0–3 | rollerId (`& 0xf`) | — |
-| 1 | 1 | флаг (`RollerSettings[0] == 1`) [?] | — |
-| 2 | 2 | 16-битное значение (`RollerSettings[1..2]`) [?] | прямое копирование (без перестановки) |
+| 0 | bits 0–3 | rollerId (`& 0xf`) | — |
+| 1 | 1 | flag (`RollerSettings[0] == 1`) [?] | — |
+| 2 | 2 | 16-bit value (`RollerSettings[1..2]`) [?] | direct copy (no swapping) |
 
-Промис `RollerSettingsResponse`. Лямбда @ 100426130 — разбор идентичен getRollerSettings (минимум 4 байта, те же смещения/поля).
+Promise `RollerSettingsResponse`. Lambda @ 100426130 — decoding is identical to getRollerSettings (at least 4 bytes, same offsets/fields).
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 10041db30
 
-Публикует `IIFeature4610MultiRoller::RotationEvent`. Трассировка: `Event::onRotationEvent, invalid event packet size %d bytes`. Условие: `event == 0` и длина ≥ 2 байт. Байты 2–5 читаются только при длине ≥ 6.
+Publishes `IIFeature4610MultiRoller::RotationEvent`. Trace: `Event::onRotationEvent, invalid event packet size %d bytes`. Condition: `event == 0` and length ≥ 2 bytes. Bytes 2–5 are read only when the length is ≥ 6.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | биты 0–3 | rollerId [?] | — |
-| 1 | 1 | байт-поле [?] | — |
-| 2 | 4 | 32-битное значение (дельта поворота [?]), только если длина пакета ≥ 6 | big-endian (полная перестановка байт) |
+| 0 | bits 0–3 | rollerId [?] | — |
+| 1 | 1 | byte field [?] | — |
+| 2 | 4 | 32-bit value (rotation delta [?]), only if the packet length is ≥ 6 | big-endian (full byte swap) |
 
-## Не разобрано
+## Not decoded
 
-- Соответствие прочитанных байт именам членов структур `Roller`, `RollerSettings`, `GetCapabilitiesResponse`, `RollerSettingsResponse`, `RotationEvent` — имена в коде отсутствуют.
+- The mapping of the read bytes to the member names of the `Roller`, `RollerSettings`, `GetCapabilitiesResponse`, `RollerSettingsResponse`, `RotationEvent` structures — the names are absent in the code.

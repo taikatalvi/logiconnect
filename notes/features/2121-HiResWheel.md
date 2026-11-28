@@ -1,117 +1,117 @@
 # 0x2121 HiResWheel
 
-Класс: `devio::Feature2121HiResWheel` (смешанный: большинство методов синхронные через vtable `+0x18`, `Reset` — асинхронный через `+0x38`).
+Class: `devio::Feature2121HiResWheel` (mixed: most methods are synchronous through vtable `+0x18`, `Reset` is asynchronous through `+0x38`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Номера функций 0–4 подтверждены в `notes/02-feature-functions.md` и совпадают с кодом.
-Имена полей в коде отсутствуют (аргументы безымянные); названия битов публично известны, но в коде не подтверждены, поэтому здесь не приводятся.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Function numbers 0–4 are confirmed in `notes/02-feature-functions.md` and match the code.
+Field names are absent in the code (the arguments are unnamed); the bit names are publicly known, but are not confirmed by the code, so they are not given here.
 
-## Функция 0 — GetWheelCapability
+## Function 0 — GetWheelCapability
 
-Синхронный вызов `+0x18`, func 0, кэш-аргумент = 1. Параметров нет.
+Synchronous call `+0x18`, func 0, cache argument = 1. No parameters.
 
-Ответ (минимальная длина проверяется как ≥2 байта; дальше буфер дополняется до 16 байт, читаются байты 0–3):
+Response (the minimum length is checked as ≥2 bytes; then the buffer is padded to 16 bytes, bytes 0–3 are read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 (аргумент `unsigned int&`) | — |
-| 1 | 1 бит (бит 0) | флаг (аргумент `bool&`) | — |
-| 1 | 1 бит (бит 1) | флаг (аргумент `bool&`) | — |
-| 1 | 1 бит (бит 2) | флаг (аргумент `bool&`) | — |
-| 1 | 1 бит (бит 3) | флаг (аргумент `bool&`) | — |
-| 1 | 1 бит (бит 4) | флаг (аргумент `bool&`) | — |
-| 2 | 1 | байт 2 (аргумент `unsigned int&`) | — |
-| 3 | 1 | байт 3 (аргумент `unsigned int&`) | — |
+| 0 | 1 | byte 0 (`unsigned int&` argument) | — |
+| 1 | 1 bit (bit 0) | flag (`bool&` argument) | — |
+| 1 | 1 bit (bit 1) | flag (`bool&` argument) | — |
+| 1 | 1 bit (bit 2) | flag (`bool&` argument) | — |
+| 1 | 1 bit (bit 3) | flag (`bool&` argument) | — |
+| 1 | 1 bit (bit 4) | flag (`bool&` argument) | — |
+| 2 | 1 | byte 2 (`unsigned int&` argument) | — |
+| 3 | 1 | byte 3 (`unsigned int&` argument) | — |
 
-## Функция 1 — GetWheelMode
+## Function 1 — GetWheelMode
 
-Синхронный вызов `+0x18`, func 1. Параметров нет.
+Synchronous call `+0x18`, func 1. No parameters.
 
-Ответ (нужно минимум 3 байта):
+Response (needs at least 3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 бит (бит 0) | флаг-байт, бит 0 (`bool&`) | — |
-| 0 | 1 бит (бит 1) | флаг-байт, бит 1 (`bool&`) | — |
-| 0 | 1 бит (бит 2) | флаг-байт, бит 2 (`bool&`) | — |
-| 0 | 1 бит (бит 3) | флаг-байт, бит 3 (`bool&`) | — |
-| 1 | 1 | байт 1 (`unsigned int&`) | — |
-| 2 | 1 | байт 2 (`unsigned int&`) | — |
+| 0 | 1 bit (bit 0) | flag byte, bit 0 (`bool&`) | — |
+| 0 | 1 bit (bit 1) | flag byte, bit 1 (`bool&`) | — |
+| 0 | 1 bit (bit 2) | flag byte, bit 2 (`bool&`) | — |
+| 0 | 1 bit (bit 3) | flag byte, bit 3 (`bool&`) | — |
+| 1 | 1 | byte 1 (`unsigned int&`) | — |
+| 2 | 1 | byte 2 (`unsigned int&`) | — |
 
-## Функция 2 — SetWheelMode
+## Function 2 — SetWheelMode
 
-Синхронный вызов `+0x18`, func 2. Перед отправкой логируется трассировка.
+Synchronous call `+0x18`, func 2. A trace is logged before sending.
 
-Запрос (3 байта). Флаг-байт собирается побитово из булевых аргументов:
-`бит0 = param_1`, `бит1 = param_2 (|2)`, `бит2 = param_3 (|4)`, `бит3 = param_6 (|8)`.
+Request (3 bytes). The flag byte is assembled bit by bit from the boolean arguments:
+`bit0 = param_1`, `bit1 = param_2 (|2)`, `bit2 = param_3 (|4)`, `bit3 = param_6 (|8)`.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаг-байт (биты 0–3, см. выше) | — |
-| 1 | 1 | байт 1 (`unsigned int param_4`, младший байт) | — |
-| 2 | 1 | байт 2 (`unsigned int param_5`, младший байт) | — |
+| 0 | 1 | flag byte (bits 0–3, see above) | — |
+| 1 | 1 | byte 1 (`unsigned int param_4`, low byte) | — |
+| 2 | 1 | byte 2 (`unsigned int param_5`, low byte) | — |
 
-Ответ (эхо, тот же разбор, что у функции 1):
+Response (echo, parsed the same way as function 1):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 бит (биты 0–3) | флаг-байт (`bool&` ×4) | — |
-| 1 | 1 | байт 1 (`unsigned int&`) | — |
-| 2 | 1 | байт 2 (`unsigned int&`) | — |
+| 0 | 1 bit (bits 0–3) | flag byte (`bool&` ×4) | — |
+| 1 | 1 | byte 1 (`unsigned int&`) | — |
+| 2 | 1 | byte 2 (`unsigned int&`) | — |
 
-## Функция 2 — Reset
+## Function 2 — Reset
 
-Асинхронный вызов `+0x38`, func 2 (тот же номер, что `SetWheelMode`). Возвращает `future<void>`.
+Asynchronous call `+0x38`, func 2 (the same number as `SetWheelMode`). Returns `future<void>`.
 
-Запрос (3 байта, все нули): `00 00 00`.
+Request (3 bytes, all zeros): `00 00 00`.
 
-Ответ: тело лямбды (`Reset lambda body @ 1003ea4e0`) только разрешает future результатом-вектором; разбор полей отсутствует.
+Response: the lambda body (`Reset lambda body @ 1003ea4e0`) only resolves the future with a vector result; no field parsing.
 
-## Функция 3 — GetRatchetSwitchState
+## Function 3 — GetRatchetSwitchState
 
-Синхронный вызов `+0x18`, func 3. Параметров нет.
+Synchronous call `+0x18`, func 3. No parameters.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 бит (бит 0) | состояние переключателя трещотки (`bool&`) | — |
+| 0 | 1 bit (bit 0) | ratchet switch state (`bool&`) | — |
 
-## Функция 4 — GetAnalyticsData
+## Function 4 — GetAnalyticsData
 
-Синхронный вызов `+0x18`, func 4. Параметров нет.
+Synchronous call `+0x18`, func 4. No parameters.
 
-Ответ: весь буфер копируется в `std::vector<Byte>` целиком, без перестановки байт (сырой little-endian-подобный raw-копи).
+Response: the entire buffer is copied into `std::vector<Byte>` as a whole, without byte swapping (a raw copy, little-endian-like).
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 1003e7b8c
 
-Событие 0 — отчёт о движении колеса, публикуется `IIFeature2121HiResWheel::Report`:
+Event 0 — wheel movement report, published as `IIFeature2121HiResWheel::Report`:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 бит (бит 4) | булев флаг (`byte0 >> 4 & 1`) | — |
-| 0 | ниббл (биты 0–3) | счётчик/значение (`byte0 & 0xf`, uint) | — |
-| 1 | 2 | знаковое 16-битное (`(short)(b1<<8) \| b2`) | big-endian |
-| 3 | 2 | знаковое 16-битное (`(short)(b3<<8) \| b4`) | big-endian |
+| 0 | 1 bit (bit 4) | boolean flag (`byte0 >> 4 & 1`) | — |
+| 0 | nibble (bits 0–3) | count/value (`byte0 & 0xf`, uint) | — |
+| 1 | 2 | signed 16-bit (`(short)(b1<<8) \| b2`) | big-endian |
+| 3 | 2 | signed 16-bit (`(short)(b3<<8) \| b4`) | big-endian |
 
-Событие 1 — переключатель трещотки, публикуется `IIFeature2121HiResWheel::RatchetSwitch`:
+Event 1 — ratchet switch, published as `IIFeature2121HiResWheel::RatchetSwitch`:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 бит (бит 0) | состояние переключателя (`byte0 & 1`) | — |
+| 0 | 1 bit (bit 0) | switch state (`byte0 & 1`) | — |
 
 ### onUnexpectedResponse(func, swid, data) @ 1003e6c08
 
-- `func == 4` → публикуется `IIFeature2121HiResWheel::Report` (разбор как у analytics/report).
-- иначе (функции режима колеса) → публикуется `IIFeature2121HiResWheel::SettingChange`:
+- `func == 4` → publishes `IIFeature2121HiResWheel::Report` (parsed as analytics/report).
+- otherwise (wheel mode functions) → publishes `IIFeature2121HiResWheel::SettingChange`:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 бит (бит 0) | флаг (`byte0 & 1`) | — |
-| 0 | 1 бит (бит 1) | флаг (`byte0 >> 1 & 1`) | — |
-| 0 | 1 бит (бит 2) | флаг (`byte0 >> 2 & 1`) | — |
-| 0 | 1 бит (бит 3) | флаг (`byte0 >> 3 & 1`) | — |
-| 1 | 1 | байт 1 (uint) | — |
-| 2 | 1 | байт 2 (uint) | — |
+| 0 | 1 bit (bit 0) | flag (`byte0 & 1`) | — |
+| 0 | 1 bit (bit 1) | flag (`byte0 >> 1 & 1`) | — |
+| 0 | 1 bit (bit 2) | flag (`byte0 >> 2 & 1`) | — |
+| 0 | 1 bit (bit 3) | flag (`byte0 >> 3 & 1`) | — |
+| 1 | 1 | byte 1 (uint) | — |
+| 2 | 1 | byte 2 (uint) | — |

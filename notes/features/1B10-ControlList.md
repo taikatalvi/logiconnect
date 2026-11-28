@@ -1,30 +1,30 @@
 # 0x1B10 ControlList
 
-Класс: `devio::Feature1B10ControlList` (синхронный, команды через слот vtable `+0x18`).
+Class: `devio::Feature1B10ControlList` (synchronous, commands through vtable slot `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — getCount
+## Function 0 — getCount
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт, иначе код ошибки 2):
+Response (needs at least 1 byte, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число control ID | — |
+| 0 | 1 | count — number of control IDs | — |
 
-## Функция 1 — getControlList
+## Function 1 — getControlList
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | index — стартовый индекс в списке | — |
+| 0 | 1 | index — start index in the list | — |
 
-Ответ (нужен минимум 16 байт, иначе код ошибки 2) — массив из восьми control ID:
+Response (needs at least 16 bytes, otherwise error code 2) — an array of eight control IDs:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId[0] | big-endian |
 | 2 | 2 | controlId[1] | big-endian |
@@ -35,8 +35,8 @@
 | 12 | 2 | controlId[6] | big-endian |
 | 14 | 2 | controlId[7] | big-endian |
 
-Результат отдаётся как `std::array<unsigned short, 8>`.
+The result is returned as `std::array<unsigned short, 8>`.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.

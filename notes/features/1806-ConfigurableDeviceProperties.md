@@ -1,106 +1,106 @@
 # 0x1806 ConfigurableDeviceProperties
 
-Класс: `devio::Feature1806ConfigurableDeviceProperties` (синхронный; команды через слот vtable +0x18).
+Class: `devio::Feature1806ConfigurableDeviceProperties` (synchronous; commands via vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Строк трассировки с именами полей в классе нет; имена взяты из сигнатур методов,
-где смысл поля из кода не виден — помечено `[?]`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+There are no trace strings with field names in the class; names are taken from method signatures,
+and where a field's meaning is not visible in the code it is marked `[?]`.
 
-## Функция 0 — getDeviceNameMaxCount
+## Function 0 — getDeviceNameMaxCount
 
-Сигнатура: `getDeviceNameMaxCount(unsigned int& out)`. Вызов с cached=1.
+Signature: `getDeviceNameMaxCount(unsigned int& out)`. Called with cached=1.
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт):
+Response (at least 1 byte needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | максимальное число символов имени → `out` | — |
+| 0 | 1 | maximum number of name characters → `out` | — |
 
-## Функция 1 — setDeviceName
+## Function 1 — setDeviceName
 
-Сигнатура: `setDeviceName(unsigned int charOffset, std::vector<Byte> data, unsigned int param4)`.
-Метод отправляет имя кусками: в один пакет влезает байт смещения + не более 15 байт имени.
+Signature: `setDeviceName(unsigned int charOffset, std::vector<Byte> data, unsigned int param4)`.
+The method sends the name in chunks: one packet holds the offset byte + at most 15 name bytes.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | charOffset — индекс первого символа в этом куске (младший байт `charOffset`) | — |
-| 1 | до 15 | байты имени (`min(len(data), 15)` штук) | — |
+| 0 | 1 | charOffset — index of the first character in this chunk (low byte of `charOffset`) | — |
+| 1 | up to 15 | name bytes (`min(len(data), 15)` of them) | — |
 
-Ответ: не разбирается (проверяется только успех). Остаток данных (если длиннее 15) отправляется
-рекурсивно через слот +0xb8 со смещением `(param4+1)*15` [?].
+Response: not decoded (only success is checked). The remaining data (if longer than 15) is sent
+recursively through slot +0xb8 at offset `(param4+1)*15` [?].
 
-## Функция 2 — setDeviceNameCommit
+## Function 2 — setDeviceNameCommit
 
-Сигнатура: `setDeviceNameCommit(unsigned int length)`.
-Перед отправкой читает максимум через +0xb0 (getDeviceNameMaxCount) и ограничивает `length` им.
+Signature: `setDeviceNameCommit(unsigned int length)`.
+Before sending it reads the maximum via +0xb0 (getDeviceNameMaxCount) and clamps `length` to it.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | length — число записанных символов, не больше максимума (младший байт) | — |
+| 0 | 1 | length — number of written characters, not more than the maximum (low byte) | — |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 3 — setDeviceProperties
+## Function 3 — setDeviceProperties
 
-Сигнатура: `setDeviceProperties(unsigned int param1)`.
+Signature: `setDeviceProperties(unsigned int param1)`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | идентификатор/селектор свойства [?] (младший байт `param1`) | — |
+| 0 | 1 | property identifier/selector [?] (low byte of `param1`) | — |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 4 — setDevicePropertiesV5
+## Function 4 — setDevicePropertiesV5
 
-Сигнатура: `setDevicePropertiesV5(unsigned int param1, bool flag, unsigned int param3, std::vector<Byte> data)`.
-Буфер ровно 16 байт.
+Signature: `setDevicePropertiesV5(unsigned int param1, bool flag, unsigned int param3, std::vector<Byte> data)`.
+Buffer is exactly 16 bytes.
 
-Запрос (16 байт):
+Request (16 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | идентификатор/селектор свойства [?] (младший байт `param1`) | — |
-| 1 | 1 | бит 7 = `flag` [?]; биты 0–6 = `param3 & 0x7f` [?] | — |
-| 2 | 14 | данные — первые 14 байт `data` | — |
+| 0 | 1 | property identifier/selector [?] (low byte of `param1`) | — |
+| 1 | 1 | bit 7 = `flag` [?]; bits 0–6 = `param3 & 0x7f` [?] | — |
+| 2 | 14 | data — first 14 bytes of `data` | — |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 5 — getDeviceProperties
+## Function 5 — getDeviceProperties
 
-Сигнатура: `getDeviceProperties(unsigned int& io1, bool& io2, unsigned int& io3, std::vector<Byte>& outData)`.
+Signature: `getDeviceProperties(unsigned int& io1, bool& io2, unsigned int& io3, std::vector<Byte>& outData)`.
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | идентификатор/селектор свойства [?] (младший байт `io1`) | — |
-| 1 | 1 | бит 7 = `io2` [?]; биты 0–6 = `io3 & 0x7f` [?] | — |
+| 0 | 1 | property identifier/selector [?] (low byte of `io1`) | — |
+| 1 | 1 | bit 7 = `io2` [?]; bits 0–6 = `io3 & 0x7f` [?] | — |
 
-Ответ (читаются первые 16 байт; проверки длины в компактном виде не видно [?]):
+Response (the first 16 bytes are read; no length check is visible in compact form [?]):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | идентификатор/селектор свойства → `io1` [?] | — |
-| 1 | 1 | бит 7 → `io2` [?]; биты 0–6 → `io3` [?] | — |
-| 2 | 14 | данные → `outData` (14 байт) | — |
+| 0 | 1 | property identifier/selector → `io1` [?] | — |
+| 1 | 1 | bit 7 → `io2` [?]; bits 0–6 → `io3` [?] | — |
+| 2 | 14 | data → `outData` (14 bytes) | — |
 
-Структура байтов 0–1 запроса и ответа совпадает с функцией 4.
+The byte 0–1 layout of the request and response matches function 4.
 
-## Уведомления
+## Notifications
 
-Обработчика `onFeatureReport` в классе нет.
+The class has no `onFeatureReport` handler.
 
-## Не разобрано
+## Not decoded
 
-- Имена и точный смысл полей свойств (селектор, флаг бита 7, 7-битное поле) — трассировки с
- именами нет; выведено только из раскладки бит.
-- Назначение аргумента `param4` в `setDeviceName` (используется как множитель смещения
- при рекурсивной отправке).
+- Names and exact meaning of the property fields (selector, bit 7 flag, 7-bit field) — there is no
+ trace with names; derived only from the bit layout.
+- Purpose of the `param4` argument in `setDeviceName` (used as an offset multiplier
+ during recursive sending).

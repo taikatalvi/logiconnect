@@ -1,36 +1,36 @@
 # 0x8305 BassTone
 
-Класс: `devio::Feature8305BassTone` (синхронный).
+Class: `devio::Feature8305BassTone` (synchronous).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта:
+Offsets are counted from byte 4 of the packet. Transport call:
 `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,0)`.
 
-## Функция 0 — getBassToneLevel
+## Function 0 — getBassToneLevel
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (читается байт 0):
+Response (byte 0 is read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | level | — |
 
-Трасса: `getBassToneLevel(level = %d)`.
+Trace: `getBassToneLevel(level = %d)`.
 
-## Функция 1 — setBassToneLevel
+## Function 1 — setBassToneLevel
 
-Запрос (`operator_new(1)`):
+Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | level | — |
 
-Ответ не разбирается. Трасса: `setBassToneLevel(level = %d)`.
+Response is not decoded. Trace: `setBassToneLevel(level = %d)`.
 
-## Уведомления (onFeatureReport)
+## Notifications (onFeatureReport)
 
-Событие 0 (`param_1 != 0` отбрасывает прочие). Проверка длины — минимум 3 байта, но читается только байт 0 (`bVar1`), расширяется до `ushort` в объект `Report` (строка `Feature8305BassTone::Report::onB...`, вероятно onBassTone).
+Event 0 (`param_1 != 0` discards the rest). The length check requires at least 3 bytes, but only byte 0 (`bVar1`) is read and extended to `ushort` into a `Report` object (string `Feature8305BassTone::Report::onB...`, probably onBassTone).
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | level [?] | — |

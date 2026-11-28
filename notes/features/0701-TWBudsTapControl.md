@@ -1,103 +1,103 @@
 # 0x0701 TWBudsTapControl
 
-Класс: `devio::Feature0701TWBudsTapControl` (асинхронный, вызовы через слот vtable `+0x38`).
+Class: `devio::Feature0701TWBudsTapControl` (asynchronous, calls through vtable slot `+0x38`).
 
-Смещения считаются от первого байта параметров (байт 4 пакета).
-Типы аргументов взяты из сигнатур: `TapType`, `TapState`, `Bud`, `Action`, `SensitivityLevel`
-(однобайтовые перечисления; числовые значения из кода не видны `[?]`).
+Offsets are counted from the first parameter byte (byte 4 of the packet).
+Argument types are taken from the signatures: `TapType`, `TapState`, `Bud`, `Action`, `SensitivityLevel`
+(single-byte enumerations; the numeric values are not visible in the code `[?]`).
 
-## Функция 0 — setTapState
+## Function 0 — setTapState
 
-Сигнатура: `setTapState(TapType, TapState)`.
+Signature: `setTapState(TapType, TapState)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | TapType | — |
 | 1 | 1 | TapState | — |
 
-Ответ: не разбирается (промис `void`).
+Response: not parsed (`void` promise).
 
-## Функция 1 — getTapState
+## Function 1 — getTapState
 
-Сигнатура: `getTapState(TapType)`.
+Signature: `getTapState(TapType)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | TapType | — |
 
-Ответ (читается байт 0 без проверки длины):
+Response (byte 0 is read without a length check):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | TapState | — |
 
-## Функция 2 — setTapUserAction
+## Function 2 — setTapUserAction
 
-Сигнатура: `setTapUserAction(Bud, TapType, Action)`.
-Перед отправкой есть проверка `(Action < 8) || (версия фичи > 1)`; иначе уходит в другую ветку
-(не отправляет этот запрос) `[?]`.
+Signature: `setTapUserAction(Bud, TapType, Action)`.
+Before sending there is a check `(Action < 8) || (feature version > 1)`; otherwise it goes down another branch
+(does not send this request) `[?]`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | Bud | — |
 | 1 | 1 | TapType | — |
 | 2 | 1 | Action | — |
 
-Ответ: не разбирается (промис `void`).
+Response: not parsed (`void` promise).
 
-## Функция 3 — getTapUserAction
+## Function 3 — getTapUserAction
 
-Сигнатура: `getTapUserAction(Bud, TapType)`.
+Signature: `getTapUserAction(Bud, TapType)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | Bud | — |
 | 1 | 1 | TapType | — |
 
-Ответ (читается байт 0 без проверки длины):
+Response (byte 0 is read without a length check):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | Action | — |
 
-## Функция 4 — setTapSensitivity
+## Function 4 — setTapSensitivity
 
-Сигнатура: `setTapSensitivity(SensitivityLevel)`.
+Signature: `setTapSensitivity(SensitivityLevel)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | SensitivityLevel | — |
 
-Ответ: не разбирается (промис `void`).
+Response: not parsed (`void` promise).
 
-## Функция 5 — getTapSensitivity
+## Function 5 — getTapSensitivity
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (читается байт 0 без проверки длины):
+Response (byte 0 is read without a length check):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | SensitivityLevel | — |
 
-## Уведомления
+## Notifications
 
-`onFeatureReport`, событие 0 (`param_1 == 0`, требуется ≥2 байт) —
-`TapDetected::onTap`. Читаются 2 байта нагрузки:
+`onFeatureReport`, event 0 (`param_1 == 0`, ≥2 bytes required) —
+`TapDetected::onTap`. 2 bytes of payload are read:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле [?] (вероятно Bud) | — |
-| 1 | 1 | поле [?] (вероятно TapType/Action) | — |
+| 0 | 1 | field [?] (likely Bud) | — |
+| 1 | 1 | field [?] (likely TapType/Action) | — |
 
-Разбивка 2 байт на поля по коду однозначно не видна `[?]`.
+The split of the 2 bytes into fields is not unambiguously visible from the code `[?]`.

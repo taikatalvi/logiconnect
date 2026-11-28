@@ -1,30 +1,30 @@
 # 0x2230 AngleSnapping
 
-Класс: `devio::Feature2230AngleSnapping` (синхронный).
+Class: `devio::Feature2230AngleSnapping` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — GetAngleSnapping
+## Function 0 — GetAngleSnapping
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (needs at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | angleSnapping включён (`1` → true, иначе false) | — |
+| 0 | 1 | angleSnapping enabled (`1` → true, otherwise false) | — |
 
-## Функция 1 — SetAngleSnapping
+## Function 1 — SetAngleSnapping
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | angleSnapping (bool) | — |
 
-Ответ не разбирается.
+The response is not parsed.
 
-## Нотификации
+## Notifications
 
-В этом классе не обнаружено.
+None found in this class.

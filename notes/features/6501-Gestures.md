@@ -1,22 +1,22 @@
 # 0x6501 Gestures
 
-Класс: `devio::Feature6501Gestures` (синхронный — все вызовы идут через слот vtable
-`+0x18`; async-вариантов в коде нет). С уведомлениями.
+Class: `devio::Feature6501Gestures` (synchronous — all calls go through the vtable slot
+`+0x18`; there are no async variants in the code). With notifications.
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Имена полей взяты из трассировочных строк `xTrace2a`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Field names are taken from the `xTrace2a` trace strings.
 
-Фича описывает жесты через «дескриптор»: устройство отдаёт список полей дескриптора,
-из которого библиотека строит массив `GestureInfo` (кэш в this+0x168, шаг 0x90 байт).
-У каждого жеста есть битовая позиция поля разрешения (GestureInfo+0x64) и поля
-перенаправления/divert (GestureInfo+0x68). Запросы enable/divert адресуют один бит:
-`байт0 = позиция >> 3` (индекс байта), `байт2 = 1 << (позиция & 7)` (маска бита).
+The feature describes gestures via a "descriptor": the device returns a list of descriptor fields,
+from which the library builds an array of `GestureInfo` (cache in this+0x168, stride 0x90 bytes).
+Each gesture has a bit position of the enable field (GestureInfo+0x64) and a field of the
+redirection/divert (GestureInfo+0x68). enable/divert requests address a single bit:
+`byte0 = position >> 3` (byte index), `byte2 = 1 << (position & 7)` (bit mask).
 
-## Соответствие методов и номеров функций (по коду)
+## Mapping of methods to function numbers (from the code)
 
-Ровно 9 wire-вызовов, по одному на функцию 0–8:
+Exactly 9 wire calls, one per function 0–8:
 
-| Функция | Метод (sync) |
+| Function | Method (sync) |
 |---|---|
 | 0 | read_descriptor |
 | 1 | IsEnabled |
@@ -28,302 +28,302 @@
 | 7 | GetParam |
 | 8 | SetParamNow |
 
-## Функция 0 — read_descriptor
+## Function 0 — read_descriptor
 
-Читает дескриптор жестов порциями. Запрос (2 байта, `operator_new(2)`), где
-`idx` — число уже прочитанных полей дескриптора:
+Reads the gesture descriptor in chunks. Request (2 bytes, `operator_new(2)`), where
+`idx` is the number of descriptor fields already read:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | индекс поля дескриптора (`idx`: байт0 = idx>>8, байт1 = idx&0xff) | big-endian |
+| 0 | 2 | descriptor field index (`idx`: byte0 = idx>>8, byte1 = idx&0xff) | big-endian |
 
-Ответ: поток байт полей дескриптора. Первый байт 0 → данных нет
-(«Device returned no data for a descriptor request»). Каждое поле начинается с
-байта-типа (значение 1 — маркер жеста, 2 и 3 — другие типы полей). Байты-слова
-дескриптора накапливаются в буфере this+0x130; если полей слишком много (>0x7ce),
-возвращается ошибка 0x38. Детальный разбор полей — см. «Не разобрано».
+Response: a stream of descriptor field bytes. A first byte of 0 → no data
+("Device returned no data for a descriptor request"). Each field starts with a
+type byte (value 1 — gesture marker, 2 and 3 — other field types). The descriptor
+word bytes accumulate in the buffer this+0x130; if there are too many fields (>0x7ce),
+error 0x38 is returned. For detailed field decoding — see "Not decoded".
 
-## Функция 1 — IsEnabled
+## Function 1 — IsEnabled
 
-Аргументы: `(gesture_index, bool* out, group)`. Запрос (3 байта), где `off` —
-позиция поля enable (GestureInfo+0x64):
+Arguments: `(gesture_index, bool* out, group)`. Request (3 bytes), where `off` is
+the position of the enable field (GestureInfo+0x64):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | off >> 3 — индекс байта в карте полей | — |
-| 1 | 1 | 1 — число байт (константа) | — |
-| 2 | 1 | 1 << (off & 7) — маска бита | — |
+| 0 | 1 | off >> 3 — byte index in the field map | — |
+| 1 | 1 | 1 — number of bytes (constant) | — |
+| 2 | 1 | 1 << (off & 7) — bit mask | — |
 
-Ответ (нужен минимум 1 байт): `enabled = (маска & ответ[0]) != 0` — смещение 0.
+Response (at least 1 byte required): `enabled = (mask & response[0]) != 0` — offset 0.
 
-## Функция 2 — EnableNow
+## Function 2 — EnableNow
 
-(`Enable` — обёртка над `EnableNow`.) Перед отправкой — `Feature::set_configured`.
-Аргументы `(gesture_index, bool enable)`. Запрос (4 байта), `off` = позиция enable:
+(`Enable` — a wrapper over `EnableNow`.) Before sending — `Feature::set_configured`.
+Arguments `(gesture_index, bool enable)`. Request (4 bytes), `off` = enable position:
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 1 | off >> 3 | — |
-| 1 | 1 | 1 — число байт (константа) | — |
-| 2 | 1 | 1 << (off & 7) — маска бита | — |
-| 3 | 1 | значение: маска бита если enable, иначе 0 | — |
-
-Ответ: не разбирается (только признак успеха).
-
-## Функция 3 — IsDiverted
-
-Аргументы `(gesture_index, bool* out, group)`. Сначала вызывает
-`GetDivertFieldWidths`. Запрос (3 байта), `off` = позиция divert (GestureInfo+0x68):
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | off >> 3 | — |
-| 1 | 1 | 1 — число байт (константа) | — |
-| 2 | 1 | 1 << (off & 7) — маска бита | — |
+| 1 | 1 | 1 — number of bytes (constant) | — |
+| 2 | 1 | 1 << (off & 7) — bit mask | — |
+| 3 | 1 | value: the bit mask if enable, otherwise 0 | — |
 
-Ответ (нужен минимум 1 байт): `diverted = (маска & ответ[0]) != 0` — смещение 0.
+Response: not decoded (only a success flag).
 
-## Функция 4 — DivertNow
+## Function 3 — IsDiverted
 
-(`Divert` — обёртка над `DivertNow`.) Перед отправкой — `Feature::set_configured`
-и `GetDivertFieldWidths`. Аргументы `(gesture_index, bool divert)`. Запрос (4 байта),
-`off` = позиция divert:
+Arguments `(gesture_index, bool* out, group)`. First it calls
+`GetDivertFieldWidths`. Request (3 bytes), `off` = divert position (GestureInfo+0x68):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | off >> 3 | — |
-| 1 | 1 | 1 — число байт (константа) | — |
-| 2 | 1 | 1 << (off & 7) — маска бита | — |
-| 3 | 1 | значение: маска бита если divert, иначе 0 | — |
+| 1 | 1 | 1 — number of bytes (constant) | — |
+| 2 | 1 | 1 << (off & 7) — bit mask | — |
 
-Ответ: не разбирается (только признак успеха).
+Response (at least 1 byte required): `diverted = (mask & response[0]) != 0` — offset 0.
 
-## Функция 5 — GetSpec
+## Function 4 — DivertNow
 
-Аргументы `(spec_index, vector* out, group)`. Запрос (2 байта):
+(`Divert` — a wrapper over `DivertNow`.) Before sending — `Feature::set_configured`
+and `GetDivertFieldWidths`. Arguments `(gesture_index, bool divert)`. Request (4 bytes),
+`off` = divert position:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 1 | off >> 3 | — |
+| 1 | 1 | 1 — number of bytes (constant) | — |
+| 2 | 1 | 1 << (off & 7) — bit mask | — |
+| 3 | 1 | value: the bit mask if divert, otherwise 0 | — |
+
+Response: not decoded (only a success flag).
+
+## Function 5 — GetSpec
+
+Arguments `(spec_index, vector* out, group)`. Request (2 bytes):
+
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | spec_index | — |
-| 1 | 1 | 0xFF — константа | — |
+| 1 | 1 | 0xFF — constant | — |
 
-Ответ: непрозрачный блоб; возвращаемый вектор усекается/дополняется до ожидаемой
-длины спецификации (кэш this+0x188, слово на spec_index). Поля не интерпретируются.
+Response: an opaque blob; the returned vector is truncated/padded to the expected
+length of the spec (cache this+0x188, a word per spec_index). The fields are not interpreted.
 
-## Функция 6 — ParamDefault
+## Function 6 — ParamDefault
 
-Аргументы `(param_index, vector* out, group)`. Запрос (2 байта):
+Arguments `(param_index, vector* out, group)`. Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_index | — |
-| 1 | 1 | 0xFF — константа | — |
+| 1 | 1 | 0xFF — constant | — |
 
-Ответ: непрозрачный блоб значений по умолчанию; усекается/дополняется до ожидаемой
-длины параметра (кэш this+0x1a0, слово на param_index).
+Response: an opaque blob of default values; truncated/padded to the expected
+length of the parameter (cache this+0x1a0, a word per param_index).
 
-## Функция 7 — GetParam
+## Function 7 — GetParam
 
-Аргументы `(param_index, vector* out, group)`. Запрос (2 байта):
+Arguments `(param_index, vector* out, group)`. Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_index | — |
-| 1 | 1 | 0xFF — константа | — |
+| 1 | 1 | 0xFF — constant | — |
 
-Ответ: непрозрачный блоб текущего значения параметра; усекается/дополняется до
-ожидаемой длины (кэш this+0x1a0, слово на param_index).
+Response: an opaque blob of the current parameter value; truncated/padded to
+the expected length (cache this+0x1a0, a word per param_index).
 
-## Функция 8 — SetParamNow
+## Function 8 — SetParamNow
 
-(`SetParam` — обёртка над `SetParamNow`.) Перед отправкой — `Feature::set_configured`.
-Проверяет, что длина входного вектора равна ожидаемой длине параметра (иначе ошибка
-0x3b). Запрос:
+(`SetParam` — a wrapper over `SetParamNow`.) Before sending — `Feature::set_configured`.
+Checks that the length of the input vector equals the expected length of the parameter (otherwise error
+0x3b). Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_index | — |
-| 1 | 1 | 0xFF — константа | — |
-| 2 | N | значение параметра (из входного вектора) | — |
+| 1 | 1 | 0xFF — constant | — |
+| 2 | N | parameter value (from the input vector) | — |
 
-Ответ: не разбирается (только признак успеха).
+Response: not decoded (only a success flag).
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
-Аргумент `event_id` (param_1) **не используется**: разбирается сама полезная нагрузка,
-которая содержит несколько записей подряд. Формат записи:
+The `event_id` argument (param_1) **is not used**: the payload itself is decoded,
+which contains several consecutive records. Record format:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | старший нибл = EventType, младший нибл = длина payload (N) | — |
+| 0 | 1 | high nibble = EventType, low nibble = payload length (N) | — |
 | 1 | N | payload | — |
 
-Байт 0 → конец. При N==0 или нехватке байт — лог «device sent 6501 packet with bad
-length». Для каждой записи вызывается `SendReport(EventType, payload)`.
+A byte of 0 → end. When N==0 or there are not enough bytes — the log "device sent 6501 packet with bad
+length". For each record `SendReport(EventType, payload)` is called.
 
-`SendReport` декодирует из payload индекс перенаправленного жеста (`dvi`, ширина поля
-кэширована в this+0x1e8, через `decode_field`), находит соответствующий `GestureInfo`
-и в зависимости от типа отчёта жеста (GestureInfo+0x60: case 1, 2, …) формирует
-разные `GestureReport`. Детальный разбор полей — см. «Не разобрано».
+`SendReport` decodes from the payload the index of the diverted gesture (`dvi`, the field width is
+cached in this+0x1e8, via `decode_field`), finds the corresponding `GestureInfo`
+and, depending on the gesture's report type (GestureInfo+0x60: case 1, 2, …), forms
+different `GestureReport`s. For detailed field decoding — see "Not decoded".
 
 ## onUnexpectedResponse(func, swid, data)
 
-Обрабатывает незапрошенные ответы с `func == 2` (enable) и `func == 4` (divert) как
-уведомления об изменении состояния. Разбор:
+Handles unsolicited responses with `func == 2` (enable) and `func == 4` (divert) as
+state-change notifications. Decoding:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | базовый индекс байта (bitBase = байт0 << 3) | — |
-| 1 | 1 | count — число пар байт далее | — |
-| 2 | 2×count | пары (маска, …): для каждого установленного бита маски вычисляется gesture_index = bitBase + позиция бита, формируется отчёт об изменении enable/divert | — |
+| 0 | 1 | base byte index (bitBase = byte0 << 3) | — |
+| 1 | 1 | count — number of byte pairs that follow | — |
+| 2 | 2×count | pairs (mask, …): for each set bit of the mask, gesture_index = bitBase + bit position is computed, and an enable/divert change report is formed | — |
 
-## Внутренние функции (без собственных номеров)
+## Internal functions (without their own numbers)
 
 `GroupOpen/GroupClose/GroupIsEnabled/GroupIsDiverted/GroupGetSpec/GroupParamDefault/
-GroupGetParam` — управление «группами» жестов (кэш this+0x118, объединяют
-IsEnabled/IsDiverted/GetParam и т.п.), wire-команд не шлют. `GetDivertFieldWidths`,
+GroupGetParam` — management of gesture "groups" (cache this+0x118, combining
+IsEnabled/IsDiverted/GetParam, etc.), they send no wire commands. `GetDivertFieldWidths`,
 `decode_field`, `width_of_field`, `copy_modifiers`, `clear_modifiers`,
 `process_group_field`, `save_gesture`, `validate_group`, `GetRawDescriptor`,
-`GetGestureInfo` читают кэш дескриптора (и/или вызывают `read_descriptor`), но сами
-новые функции устройству не отправляют. `GetDivertFieldWidths` читает ширины полей
-дескриптора через отдельный слот vtable `+0xe0` (внутренний механизм чтения полей, не
-номер функции фичи).
+`GetGestureInfo` read the descriptor cache (and/or call `read_descriptor`), but themselves
+send no new functions to the device. `GetDivertFieldWidths` reads the descriptor field
+widths via a separate vtable slot `+0xe0` (an internal field-reading mechanism, not a
+feature function number).
 
-## Структура дескриптора и GestureInfo (`read_descriptor` @ 100433314)
+## The descriptor structure and GestureInfo (`read_descriptor` @ 100433314)
 
-Дескриптор — поток полей; каждое поле начинается с байта-типа `T`. Разбор идёт по
-старшему ниблу `T>>4` (для `T<0x10` — по самому значению). Текущий строящийся жест
-копится в скретч-буфере `this+0x148` (`operator_new(0x90)`), поля сохраняются в его
-векторы, а поле-терминатор (`T>>4 ∈ {1,5}` либо `T>=0x80`) фиксирует жест через
-`save_gesture` (push в вектор `this+0x168`, шаг 0x90).
+The descriptor is a stream of fields; each field starts with a type byte `T`. Decoding goes by
+the high nibble `T>>4` (for `T<0x10` — by the value itself). The gesture currently being built
+accumulates in the scratch buffer `this+0x148` (`operator_new(0x90)`), the fields are saved into its
+vectors, and a terminator field (`T>>4 ∈ {1,5}` or `T>=0x80`) commits the gesture via
+`save_gesture` (push into the vector `this+0x168`, stride 0x90).
 
-| Байт-тип `T` | Назначение |
+| Type byte `T` | Purpose |
 |---|---|
-| `0x00` | continuation ID (пропуск, «continuation ID…») |
-| `0x01` | маркер конца списка жестов → `this[0x180]=1`, дескриптор полон |
-| `0x02` | старший байт gesture-ID: `accA` (скретч+0x00), идёт `<<8` в ID след. записи |
-| `0x03` | второй аккумулятор `accB` (скретч+0x04) |
-| `0x04` | групповое поле → `process_group_field` |
-| `0x1x` / `0x5x` / `≥0x80` | **запись жеста**: usage-ID, report-type, enable/divert; вызывает `save_gesture` |
-| `0x2x` / `0x3x` | элемент `ParamInfo` (+ nibble в `this+0x1a0`); `0x3x` ставит bool |
-| `0x4x` | элемент `SpecInfo` (+ nibble в `this+0x188`) |
-| `0x6x` / `0x7x` | элемент `button_usage` (`0x6x`→kind `0x100`, `0x7x`→kind `1`) |
+| `0x00` | continuation ID (skip, "continuation ID…") |
+| `0x01` | end-of-gesture-list marker → `this[0x180]=1`, the descriptor is complete |
+| `0x02` | high byte of gesture-ID: `accA` (scratch+0x00), goes `<<8` into the ID of the next record |
+| `0x03` | second accumulator `accB` (scratch+0x04) |
+| `0x04` | group field → `process_group_field` |
+| `0x1x` / `0x5x` / `≥0x80` | **gesture record**: usage-ID, report-type, enable/divert; calls `save_gesture` |
+| `0x2x` / `0x3x` | `ParamInfo` element (+ nibble in `this+0x1a0`); `0x3x` sets a bool |
+| `0x4x` | `SpecInfo` element (+ nibble in `this+0x188`) |
+| `0x6x` / `0x7x` | `button_usage` element (`0x6x`→kind `0x100`, `0x7x`→kind `1`) |
 
-Байт-слово поля (`T<<8 | data`) накапливается в буфере `this+0x130` (лимит `0x7ce`,
-иначе ошибка `0x38`). Поле с типом из `{0,1}` разрешено быть неполным, остальные — нет.
+The field word byte (`T<<8 | data`) accumulates in the buffer `this+0x130` (limit `0x7ce`,
+otherwise error `0x38`). A field with a type from `{0,1}` is allowed to be incomplete, the rest — not.
 
-### GestureInfo (0x90 байт)
+### GestureInfo (0x90 bytes)
 
-Смещения подтверждены копированием в `GetGestureInfo` @ 100434988 и записями
-скретча в `read_descriptor`.
+Offsets confirmed by the copying in `GetGestureInfo` @ 100434988 and the scratch
+writes in `read_descriptor`.
 
-| Смещение | Размер | Поле | Источник |
+| Offset | Size | Field | Source |
 |---|---|---|---|
-| 0x00 | 4 | `[?]` аккумулятор A | байт-тип `0x02`; сбрасывается в 0 при записи жеста |
-| 0x04 | 4 | `[?]` аккумулятор B | байт-тип `0x03` |
-| 0x08 | 2 | gesture usage ID | `(accA<<8) | data` записи жеста |
-| 0x0c | 1 | флаг «есть enable-поле» | bit0 байта-типа записи жеста |
-| 0x0d | 1 | флаг «есть divert-поле» | bit1 байта-типа (битовый разворот, см. NEON) |
-| 0x0e–0x10 | 3 | `[?]` булевы флаги | bits2..4 байта-типа |
-| 0x11 | 1 | `[?]` флаг | bit5 байта-типа |
-| 0x18 | 0x18 | `vector<SpecInfo>` (элем 0xc) | поля `0x4x` |
-| 0x30 | 0x18 | `vector<ParamInfo>` (элем 0x10) | поля `0x2x`/`0x3x` |
-| 0x48 | 0x18 | `vector<button_usage>` (элем 8) | поля `0x6x`/`0x7x` |
-| 0x60 | 4 | report type (тип отчёта жеста) | usage-ID → таблица `DAT_1029923e8`, иначе `7` |
-| 0x64 | 4 | индекс позиции enable-поля | при флаге +0x0c; индекс в список `this+0x1b8` |
-| 0x68 | 4 | индекс позиции divert-поля | при флаге +0x0d; индекс в список `this+0x1d0` |
-| 0x70 | 0x18 | `vector<Byte>` — ширины полей (битовые) / модификаторы | `SpecInfo` типа 2 (заполняется в `GetDivertFieldWidths`) |
-| 0x88 | 1 | флаг «ширины divert посчитаны» | `GetDivertFieldWidths` |
-| 0x8c | 4 | divert report index (16-битное слово, **big-endian**) | `SpecInfo` типа 3 |
+| 0x00 | 4 | `[?]` accumulator A | type byte `0x02`; reset to 0 on committing the gesture |
+| 0x04 | 4 | `[?]` accumulator B | type byte `0x03` |
+| 0x08 | 2 | gesture usage ID | `(accA<<8) | data` of the gesture record |
+| 0x0c | 1 | "has enable field" flag | bit0 of the gesture record type byte |
+| 0x0d | 1 | "has divert field" flag | bit1 of the type byte (bit reversal, see NEON) |
+| 0x0e–0x10 | 3 | `[?]` boolean flags | bits2..4 of the type byte |
+| 0x11 | 1 | `[?]` flag | bit5 of the type byte |
+| 0x18 | 0x18 | `vector<SpecInfo>` (elem 0xc) | `0x4x` fields |
+| 0x30 | 0x18 | `vector<ParamInfo>` (elem 0x10) | `0x2x`/`0x3x` fields |
+| 0x48 | 0x18 | `vector<button_usage>` (elem 8) | `0x6x`/`0x7x` fields |
+| 0x60 | 4 | report type (gesture report type) | usage-ID → table `DAT_1029923e8`, otherwise `7` |
+| 0x64 | 4 | enable field position index | when the +0x0c flag is set; index in the list `this+0x1b8` |
+| 0x68 | 4 | divert field position index | when the +0x0d flag is set; index in the list `this+0x1d0` |
+| 0x70 | 0x18 | `vector<Byte>` — field widths (in bits) / modifiers | `SpecInfo` of type 2 (filled in `GetDivertFieldWidths`) |
+| 0x88 | 1 | "divert widths computed" flag | `GetDivertFieldWidths` |
+| 0x8c | 4 | divert report index (16-bit word, **big-endian**) | `SpecInfo` of type 3 |
 
-Report type (+0x60) по умолчанию `7`; для известных usage-ID берётся из таблицы
-`DAT_1029923e8` (пары `{report_type, usage_id}`), значения `1..6`. Соответствие
-report-type → класс отчёта — см. раздел SendReport ниже.
+Report type (+0x60) defaults to `7`; for known usage-IDs it is taken from the table
+`DAT_1029923e8` (pairs `{report_type, usage_id}`), values `1..6`. The mapping of
+report-type → report class — see the SendReport section below.
 
-### Под-структуры
+### Sub-structures
 
-- **SpecInfo (0xc, 3×int):** `[0]` = тип под-поля `1/2/3`, `[1]` = `[?]` младший нибл
- байта-типа, `[2]` = id поля для чтения ширин через vtable `+0xe0`.
-- **ParamInfo (0x10, 4×int):** `[0]` = значение, `[1]` = `[?]` нибл подтипа,
- `[2]` = `[?]` индекс, `[3]` = bool (`1` для `0x3x`, `0` для `0x2x`).
-- **button_usage (8):** младшие 32 бита = kind (`0x100` для `0x6x`, `1` для `0x7x`),
- старшие 32 бита = 12-битное usage-значение (`data & 0xfff | accA<<12`).
+- **SpecInfo (0xc, 3×int):** `[0]` = sub-field type `1/2/3`, `[1]` = `[?]` low nibble
+ of the type byte, `[2]` = field id for reading widths via vtable `+0xe0`.
+- **ParamInfo (0x10, 4×int):** `[0]` = value, `[1]` = `[?]` subtype nibble,
+ `[2]` = `[?]` index, `[3]` = bool (`1` for `0x3x`, `0` for `0x2x`).
+- **button_usage (8):** the low 32 bits = kind (`0x100` for `0x6x`, `1` for `0x7x`),
+ the high 32 bits = 12-bit usage value (`data & 0xfff | accA<<12`).
 
-### Типы под-полей SpecInfo (1/2/3)
+### SpecInfo sub-field types (1/2/3)
 
-Интерпретируются в `GetDivertFieldWidths` @ 100435540 по `SpecInfo[0]`:
+Interpreted in `GetDivertFieldWidths` @ 100435540 by `SpecInfo[0]`:
 
-| Тип | Что кодирует | Куда пишется |
+| Type | What it encodes | Where it is written |
 |---|---|---|
-| 1 | ширина enable/divert-битового поля («dvi_width») | первый байт → `this+0x1e8` |
-| 2 | байты-ширины полей отчёта (модификаторы) | в `GestureInfo+0x70` |
-| 3 | divert report index | 16-битный байт-своп (big-endian) → `GestureInfo+0x8c` |
+| 1 | width of the enable/divert bit field ("dvi_width") | first byte → `this+0x1e8` |
+| 2 | report field width bytes (modifiers) | into `GestureInfo+0x70` |
+| 3 | divert report index | 16-bit byte swap (big-endian) → `GestureInfo+0x8c` |
 
-Упаковка +0x8c (строка 2594):
-`*(uint*)(gi+0x8c) = (ushort)(*p >> 8) | ((ushort)*p & 0xff00) << 8` — перестановка
-двух байт прочитанного значения, т.е. чтение 16-битного слова как big-endian.
+Packing of +0x8c (line 2594):
+`*(uint*)(gi+0x8c) = (ushort)(*p >> 8) | ((ushort)*p & 0xff00) << 8` — a swap of
+the two bytes of the read value, i.e. reading the 16-bit word as big-endian.
 
-### NEON / векторный код
+### NEON / vector code
 
-Прецедент `0x8123` подтверждается: в `read_descriptor` «NEON»-операции не несут
-смысла перестановки.
-- `NEON_ushl(...)` на строке 1400 — это разворот отдельных битов байта-типа жеста в
- булевы байты +0x0c..+0x11 (проверено по скалярным ветвям: +0x0c=bit0 читается как
- «есть enable», +0x0d читается как «есть divert»).
-- Длинные циклы с `puVar11[-3]/[-4]…` — это обычный reallocate+move элементов
- `std::vector` (libc++), не перестановка данных.
+The precedent `0x8123` is confirmed: in `read_descriptor` the "NEON" operations carry
+no swap meaning.
+- `NEON_ushl(...)` on line 1400 is the unpacking of individual bits of the gesture type byte into
+ boolean bytes +0x0c..+0x11 (verified against the scalar branches: +0x0c=bit0 is read as
+ "has enable", +0x0d is read as "has divert").
+- The long loops with `puVar11[-3]/[-4]…` are an ordinary reallocate+move of elements of a
+ `std::vector` (libc++), not a data swap.
 
 ## SendReport / GestureReport (`SendReport` @ 100438998)
 
-`onFeatureReport` нарезает payload на записи `(старший нибл = EventType,
-младший нибл = длина)` и на каждую зовёт `SendReport(EventType, payload)`.
+`onFeatureReport` slices the payload into records `(high nibble = EventType,
+low nibble = length)` and calls `SendReport(EventType, payload)` on each.
 
-Общий пролог (для всех типов):
+Common prologue (for all types):
 1. `dvi = decode_field(payload, &bitpos, width=this+0x1e8 (dvi_width), signed=true)` —
- индекс перенаправленного жеста (трасса «decoding dvi_width %d val=%d»).
-2. Проверка `dvi < размер(this+0x1d0)`, иначе лог «device sent dvi %d which doesn't
- exist…» и выход.
-3. `uVar5 = (this+0x1d0)[dvi]` — индекс жеста в массиве `this+0x168`;
- `gi = this+0x168 + uVar5*0x90`; `usage_id = gi+0x8` (→ в отчёт).
-4. Ветвление по `gi+0x60` (report type).
+ the index of the diverted gesture (trace "decoding dvi_width %d val=%d").
+2. Check `dvi < size(this+0x1d0)`, otherwise the log "device sent dvi %d which doesn't
+ exist…" and exit.
+3. `uVar5 = (this+0x1d0)[dvi]` — the gesture index in the array `this+0x168`;
+ `gi = this+0x168 + uVar5*0x90`; `usage_id = gi+0x8` (→ into the report).
+4. Branch by `gi+0x60` (report type).
 
-Декодирование значений: ширины берутся из `GestureInfo+0x70` (по одному байту на
-поле, с клампом как в `width_of_field`); `width==0` переключает `decode_field` в
-режим переменной длины. Когда `gi+0x8c != 0` (есть divert report index), типы 3(else)
-/4/5/6 декодируют дополнительное ведущее беззнаковое поле и сдвигают индекс ширин на 1.
+Decoding of values: the widths are taken from `GestureInfo+0x70` (one byte per
+field, with clamping as in `width_of_field`); `width==0` switches `decode_field` into
+variable-length mode. When `gi+0x8c != 0` (there is a divert report index), types 3(else)
+/4/5/6 decode an additional leading unsigned field and shift the width index by 1.
 
 `decode_field` @ 100439940:
-- `width>0`: читает `width` бит big-endian (MSB-first), при `signed` — знаковое
- расширение.
-- `width==0`: переменная длина — группы по 4 бита, bit3 = продолжение, младшие 3 бита
- = payload; при `signed` в конце zig-zag (`-(x&1) ^ (x>>1)`).
+- `width>0`: reads `width` bits big-endian (MSB-first), on `signed` — sign
+ extension.
+- `width==0`: variable length — groups of 4 bits, bit3 = continuation, the low 3 bits
+ = payload; on `signed` a zig-zag at the end (`-(x&1) ^ (x>>1)`).
 
-Общая шапка объекта GestureReport: `+0x18` = индекс жеста `uVar5`, `+0x1c` =
-usage-ID, `+0x20` = EventType (в типе 3/start — константа `1`).
+Common header of the GestureReport object: `+0x18` = gesture index `uVar5`, `+0x1c` =
+usage-ID, `+0x20` = EventType (in type 3/start — the constant `1`).
 
-| `gi+0x60` | Класс отчёта | Декодируемые поля (после шапки) |
+| `gi+0x60` | Report class | Decoded fields (after the header) |
 |---|---|---|
-| 1 | `GestureReport::OnGesture` | нет (только индекс/ID/EventType) |
-| 2 | `GestureReport::OnGestureTriggerXY` | 2 беззнаковых: X (+0x24), Y (+0x28); ширины = байты[0],[1] |
-| 3, EventType==1 | `GestureReport::OnGestureFingerStart` | 4 знаковых (+0x24,+0x28,+0x2c,+0x30); ширины = байты[0..3] |
-| 3, иначе | `GestureReport::OnGestureFingerProgress` | опц. divert-поле (+0x24) + 4 знаковых (+0x28,+0x2c,+0x30,+0x34) |
-| 4 | `GestureReport::OnGestureDxDy` | опц. divert-поле (+0x24), dx (+0x28), dy (+0x2c), байт +0x30=0 |
-| 5 | `GestureReport::OnGestureDxDy` | опц. divert-поле (+0x24), dx (+0x28), +0x2c=0, dy (+0x30), +0x34=0 |
-| 6 | `GestureReport::OnGestureDxDy` | опц. divert-поле (+0x24), dx (+0x28), +0x2c=+0x30=0, dy (+0x34) |
-| иначе (вкл. 7) | `GestureReport::OnGestureUnknown` | сырой остаток payload копируется как `vector<Byte>` |
+| 1 | `GestureReport::OnGesture` | none (only index/ID/EventType) |
+| 2 | `GestureReport::OnGestureTriggerXY` | 2 unsigned: X (+0x24), Y (+0x28); widths = bytes[0],[1] |
+| 3, EventType==1 | `GestureReport::OnGestureFingerStart` | 4 signed (+0x24,+0x28,+0x2c,+0x30); widths = bytes[0..3] |
+| 3, otherwise | `GestureReport::OnGestureFingerProgress` | opt. divert field (+0x24) + 4 signed (+0x28,+0x2c,+0x30,+0x34) |
+| 4 | `GestureReport::OnGestureDxDy` | opt. divert field (+0x24), dx (+0x28), dy (+0x2c), byte +0x30=0 |
+| 5 | `GestureReport::OnGestureDxDy` | opt. divert field (+0x24), dx (+0x28), +0x2c=0, dy (+0x30), +0x34=0 |
+| 6 | `GestureReport::OnGestureDxDy` | opt. divert field (+0x24), dx (+0x28), +0x2c=+0x30=0, dy (+0x34) |
+| otherwise (incl. 7) | `GestureReport::OnGestureUnknown` | the raw remainder of the payload is copied as `vector<Byte>` |
 
-Имена классов — из строк `s_Feature6501Gestures__GestureRepo_*` (прочитаны из `__DATA`).
-Типы 4/5/6 дают один и тот же класс `OnGestureDxDy`, но раскладывают dx/dy в разные
-слоты объекта (видимо, конфигурации «обе оси / только одна ось»); точные имена членов
-dx/dy/«divert-поле» в коде отсутствуют — `[?]`.
+The class names are from the strings `s_Feature6501Gestures__GestureRepo_*` (read from `__DATA`).
+Types 4/5/6 give the same class `OnGestureDxDy`, but lay dx/dy into different
+slots of the object (apparently the "both axes / single axis" configurations); the exact member names
+dx/dy/"divert field" are absent in the code — `[?]`.
 
-## Не разобрано
+## Not decoded
 
-- Точные имена членов `GestureReport` (X/Y, dx/dy, ведущее поле при `+0x8c != 0`) —
- в коде только смещения, имён нет. Назначение булевых флагов `GestureInfo+0x0e..0x11`
- (bits2..5 байта-типа) по коду не используется дальше — `[?]`.
-- Поля `SpecInfo[1]` / `ParamInfo[1],[2]` (нибл/индекс) — назначение не трассируется.
-- **Противоречие с `notes/02-feature-functions.md`:**
- таблица относит `IsEnabled` к функции 2 (и помечает её
- асинхронной). В коде синхронный `IsEnabled` использует функцию **1**,
- а функция 2 — это `EnableNow` (set). Асинхронного `IsEnabled` в классе нет.
+- The exact member names of `GestureReport` (X/Y, dx/dy, the leading field when `+0x8c != 0`) —
+ the code has only offsets, no names. The purpose of the boolean flags `GestureInfo+0x0e..0x11`
+ (bits2..5 of the type byte) is not used further in the code — `[?]`.
+- The fields `SpecInfo[1]` / `ParamInfo[1],[2]` (nibble/index) — the purpose is not traced.
+- **Contradiction with `notes/02-feature-functions.md`:**
+ the table assigns `IsEnabled` to function 2 (and marks it
+ asynchronous). In the code the synchronous `IsEnabled` uses function **1**,
+ and function 2 is `EnableNow` (set). There is no asynchronous `IsEnabled` in the class.

@@ -1,85 +1,85 @@
 # 0x4600 Crown
 
-Класс: `devio::Feature4600Crown` (синхронные методы через vtable `+0x18`; `onUnexpectedResponse` и `onFeatureReport` публикуют событие `CrownEvent`).
+Class: `devio::Feature4600Crown` (synchronous methods via vtable `+0x18`; `onUnexpectedResponse` and `onFeatureReport` publish the event `CrownEvent`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Поля заполняют поля структур `IIFeature4600Crown::CrownInfo` / `CrownMode` / `CrownEvent`, но имена членов в коде отсутствуют. Короткие ответы дополняются нулями до требуемой длины.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+The fields populate members of the `IIFeature4600Crown::CrownInfo` / `CrownMode` / `CrownEvent` structures, but the member names are absent in the code. Short responses are zero-padded to the required length.
 
-## Функция 0 — GetInfo
+## Function 0 — GetInfo
 
-Синхронный вызов `+0x18`, func 0. Параметров нет. Последний аргумент вызова = 1 (кэшируется).
-Заполняет `CrownInfo*`. Нужно минимум 6 байт (недостающие дополняются нулями).
+Synchronous call `+0x18`, func 0. No parameters. The last call argument is 1 (cached).
+Populates `CrownInfo*`. At least 6 bytes required (missing ones are zero-padded).
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | бит 0 | флаг [?] | — |
-| 0 | бит 1 | флаг [?] | — |
-| 0 | бит 2 | флаг [?] | — |
-| 0 | бит 3 | флаг [?] | — |
-| 0 | бит 4 | флаг [?] | — |
-| 0 | бит 5 | флаг [?] | — |
-| 1 | бит 0 | флаг [?] | — |
-| 1 | бит 1 | флаг [?] | — |
-| 1 | бит 2 | флаг [?] | — |
-| 1 | бит 3 | флаг [?] | — |
-| 2 | 2 | 16-битное значение [?] | big-endian (`>>8 \| <<8`) |
-| 4 | 2 | 16-битное значение [?] | big-endian |
+| 0 | bit 0 | flag [?] | — |
+| 0 | bit 1 | flag [?] | — |
+| 0 | bit 2 | flag [?] | — |
+| 0 | bit 3 | flag [?] | — |
+| 0 | bit 4 | flag [?] | — |
+| 0 | bit 5 | flag [?] | — |
+| 1 | bit 0 | flag [?] | — |
+| 1 | bit 1 | flag [?] | — |
+| 1 | bit 2 | flag [?] | — |
+| 1 | bit 3 | flag [?] | — |
+| 2 | 2 | 16-bit value [?] | big-endian (`>>8 \| <<8`) |
+| 4 | 2 | 16-bit value [?] | big-endian |
 
-## Функция 1 — GetMode
+## Function 1 — GetMode
 
-Синхронный вызов `+0x18`, func 1. Параметров нет. Заполняет `CrownMode*`. Нужно минимум 5 байт (дополняется нулями).
+Synchronous call `+0x18`, func 1. No parameters. Populates `CrownMode*`. At least 5 bytes required (zero-padded).
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-битное значение [?] | прямое копирование (без перестановки) |
-| 2 | 1 | байт-поле [?] | — |
-| 3 | 1 | байт-поле [?] | — |
-| 4 | 1 | байт-поле [?] | — |
+| 0 | 2 | 16-bit value [?] | direct copy (no swapping) |
+| 2 | 1 | byte field [?] | — |
+| 3 | 1 | byte field [?] | — |
+| 4 | 1 | byte field [?] | — |
 
-## Функция 2 — SetMode
+## Function 2 — SetMode
 
-Синхронный вызов `+0x18`, func 2. Перед отправкой вызывается `Feature::set_configured` (при неудаче — трассировка `set_configured failed`). Аргумент `CrownMode*`; формируется запрос 5 байт из тех же полей, что читает GetMode, и в ответе читается та же структура (минимум 5 байт).
+Synchronous call `+0x18`, func 2. Before sending, `Feature::set_configured` is called (on failure — trace `set_configured failed`). Argument `CrownMode*`; a 5-byte request is built from the same fields that GetMode reads, and the response reads the same structure (at least 5 bytes).
 
-Запрос (5 байт):
+Request (5 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-битное значение (из `CrownMode`, offset 0) [?] | прямое копирование |
-| 2 | 1 | байт-поле (из `CrownMode` offset 4) [?] | — |
-| 3 | 1 | байт-поле (из `CrownMode` offset 8) [?] | — |
-| 4 | 1 | байт-поле (из `CrownMode` offset 0xc) [?] | — |
+| 0 | 2 | 16-bit value (from `CrownMode`, offset 0) [?] | direct copy |
+| 2 | 1 | byte field (from `CrownMode` offset 4) [?] | — |
+| 3 | 1 | byte field (from `CrownMode` offset 8) [?] | — |
+| 4 | 1 | byte field (from `CrownMode` offset 0xc) [?] | — |
 
-Ответ: как у GetMode (минимум 5 байт, те же смещения/поля).
+Response: same as GetMode (at least 5 bytes, same offsets/fields).
 
-## Уведомления
+## Notifications
 
 ### onUnexpectedResponse(func, swid, data) @ 100417880
 
-Публикует `IIFeature4600Crown::CrownEvent`. (Строка трассировки ошибочно скопирована от `Feature1B04SpecialKeys`: `onUnexpectedResponse(func=%d, swid=0x%x)`.) В событие кладётся `swid` и байты данных в той же раскладке, что и ответ GetMode:
+Publishes `IIFeature4600Crown::CrownEvent`. (The trace string was erroneously copied from `Feature1B04SpecialKeys`: `onUnexpectedResponse(func=%d, swid=0x%x)`.) `swid` and the data bytes are placed into the event in the same layout as the GetMode response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-битное значение [?] | прямое копирование |
-| 2 | 1 | байт-поле [?] | — |
-| 3 | 1 | байт-поле [?] | — |
-| 4 | 1 | байт-поле [?] | — |
+| 0 | 2 | 16-bit value [?] | direct copy |
+| 2 | 1 | byte field [?] | — |
+| 3 | 1 | byte field [?] | — |
+| 4 | 1 | byte field [?] | — |
 
 ### onFeatureReport(event, data) @ 100418078
 
-Публикует `IIFeature4600Crown::CrownEvent`. Условие: `event == 0` и длина данных ≥ 15 байт, иначе событие не формируется. Читаются:
+Publishes `IIFeature4600Crown::CrownEvent`. Condition: `event == 0` and data length ≥ 15 bytes, otherwise the event is not formed. Read:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт-поле [?] | — |
-| 1 | 1 | байт-поле [?] | — |
-| 2 | 1 | байт-поле [?] | — |
-| 3 | 4 | 32-битное значение [?] | прямое копирование (без перестановки) |
-| 14 | 2 | 16-битное значение [?] | big-endian (`>>8 \| <<8`) |
+| 0 | 1 | byte field [?] | — |
+| 1 | 1 | byte field [?] | — |
+| 2 | 1 | byte field [?] | — |
+| 3 | 4 | 32-bit value [?] | direct copy (no swapping) |
+| 14 | 2 | 16-bit value [?] | big-endian (`>>8 \| <<8`) |
 
-## Не разобрано
+## Not decoded
 
-- Соответствие прочитанных байт именам членов структур `CrownInfo`/`CrownMode`/`CrownEvent` — имена в коде отсутствуют.
+- The mapping of the read bytes to the member names of the `CrownInfo`/`CrownMode`/`CrownEvent` structures — the names are absent in the code.

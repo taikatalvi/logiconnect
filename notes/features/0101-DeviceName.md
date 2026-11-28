@@ -1,66 +1,66 @@
 # 0x0101 DeviceName
 
-Класс: `devio::Feature0101DeviceName` (асинхронный, вызовы через слот vtable `+0x38`).
+Class: `devio::Feature0101DeviceName` (asynchronous, calls through vtable slot `+0x38`).
 
-Смещения считаются от первого байта параметров (байт 4 пакета).
-Строк `xTrace` в этом классе нет — имена полей по смещению, назначение `[?]`.
+Offsets are counted from the first parameter byte (byte 4 of the packet).
+There are no `xTrace` strings in this class — field names are by offset, purpose `[?]`.
 
-## Функция 0 — getName
+## Function 0 — getName
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (минимум 2 байта):
+Response (minimum 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле [?] (сохраняется как отдельное число в ответе) | — |
-| 1 | 1 | длина строки имени | — |
-| 2 | N | имя, ASCII (N = байт по смещению 1) | — |
+| 0 | 1 | field [?] (stored as a separate number in the response) | — |
+| 1 | 1 | length of the name string | — |
+| 2 | N | name, ASCII (N = byte at offset 1) | — |
 
-Примечание: по смещению 0 и 1 стоят два разных байта; байт 1 используется кодом как длина
-строки, назначение байта 0 из кода не ясно [?].
+Note: offsets 0 and 1 hold two different bytes; byte 1 is used by the code as the string
+length, while the purpose of byte 0 is not clear from the code [?].
 
-## Функция 1 — setName
+## Function 1 — setName
 
-Запрос: байты строки-имени, которую передаёт вызывающий (`setName(std::string)`); в буфер
-дописывается завершающий нулевой байт.
+Request: the bytes of the name string passed by the caller (`setName(std::string)`); a
+terminating null byte is appended to the buffer.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | N | имя (строка-аргумент) | — |
+| 0 | N | name (string argument) | — |
 
-Отдельного байта индекса/смещения в запросе нет.
+There is no separate index/offset byte in the request.
 
-Ответ: отсутствует (лямбда вызывает `promise<void>::set_value`).
+Response: none (the lambda calls `promise<void>::set_value`).
 
-## Функция 2 — getDefaultName
+## Function 2 — getDefaultName
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (минимум 1 байт):
+Response (minimum 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | N | имя по умолчанию, ASCII (вся полезная нагрузка целиком, без префикса длины) | — |
+| 0 | N | default name, ASCII (the entire payload, with no length prefix) | — |
 
-## Функция 3 — getMaxLength
+## Function 3 — getMaxLength
 
-Запрос: пустой.
+Request: empty.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | максимальная длина имени | — |
+| 0 | 1 | maximum name length | — |
 
-## Уведомления
+## Notifications
 
-`onFeatureReport`, событие 0 (`param_1 == 0`) — изменение имени.
-Производит событие `Feature0101DeviceName::Event::on…`. Полезная нагрузка:
+`onFeatureReport`, event 0 (`param_1 == 0`) — name change.
+Produces the event `Feature0101DeviceName::Event::on…`. Payload:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | длина имени | — |
-| 1 | N | имя, ASCII (N = байт по смещению 0) | — |
+| 0 | 1 | name length | — |
+| 1 | N | name, ASCII (N = byte at offset 0) | — |
 
-Если длина полезной нагрузки ≤ значения в байте 0, бросается `CommandResponseTooShort`.
+If the payload length is ≤ the value in byte 0, `CommandResponseTooShort` is thrown.

@@ -1,106 +1,106 @@
 # 0x1816 BleProPrepairing
 
-Класс: `devio::Feature1816BleProPrepairing` (асинхронный).
+Class: `devio::Feature1816BleProPrepairing` (asynchronous).
 .
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Команды уходят через слот vtable `+0x38` (номер функции — первый числовой аргумент
-вызова), разбор ответа — в lambda-телах. У всех Set-функций lambda только
-`promise<void>::set_value` — тело ответа не разбирается.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Commands go out through vtable slot `+0x38` (the function number is the first numeric argument
+of the call), response parsing is in lambda bodies. For all Set functions the lambda only does
+`promise<void>::set_value` — the response body is not decoded.
 
-## Функция 0 — PrepairingManagement
+## Function 0 — PrepairingManagement
 
-Запрос (буфер 2 байта):
+Request (2-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | аргумент 1 (`int`; имя не установлено) [?] | — |
-| 1 | 1 | control — значение `PrepairingManagementControl` | — |
+| 0 | 1 | argument 1 (`int`; name not established) [?] | — |
+| 1 | 1 | control — a `PrepairingManagementControl` value | — |
 
-Ответ: `future<void>`, тело не разбирается.
+Response: `future<void>`, the body is not decoded.
 
-## Функция 1 — SetLTK
+## Function 1 — SetLTK
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | весь вектор | payload — байтовый вектор от вызывающего (ключ LTK); в методе не формируется | — |
+| 0 | whole vector | payload — byte vector from the caller (LTK key); not formed in the method | — |
 
-Ответ: `future<void>`.
+Response: `future<void>`.
 
-## Функция 2 — SetIRKRemote
+## Function 2 — SetIRKRemote
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | весь вектор | payload — байтовый вектор от вызывающего (IRK remote) | — |
+| 0 | whole vector | payload — byte vector from the caller (IRK remote) | — |
 
-Ответ: `future<void>`.
+Response: `future<void>`.
 
-## Функция 3 — SetIRKLocal
+## Function 3 — SetIRKLocal
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | весь вектор | payload — байтовый вектор от вызывающего (IRK local) | — |
+| 0 | whole vector | payload — byte vector from the caller (IRK local) | — |
 
-Ответ: `future<void>`.
+Response: `future<void>`.
 
-## Функция 4 — SetCSRKRemote
+## Function 4 — SetCSRKRemote
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | весь вектор | payload — байтовый вектор от вызывающего (CSRK remote) | — |
+| 0 | whole vector | payload — byte vector from the caller (CSRK remote) | — |
 
-Ответ: `future<void>`.
+Response: `future<void>`.
 
-## Функция 5 — SetCSRKLocal
+## Function 5 — SetCSRKLocal
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | весь вектор | payload — байтовый вектор от вызывающего (CSRK local) | — |
+| 0 | whole vector | payload — byte vector from the caller (CSRK local) | — |
 
-Ответ: `future<void>`.
+Response: `future<void>`.
 
-## Функция 6 — SetPrepairingData
+## Function 6 — SetPrepairingData
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | весь вектор | payload — байтовый вектор от вызывающего (копируется memcpy) | — |
+| 0 | whole vector | payload — byte vector from the caller (copied via memcpy) | — |
 
-Ответ: `future<void>`.
+Response: `future<void>`.
 
-## Функция 7 — GetPrepairingData
+## Function 7 — GetPrepairingData
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | dataType — значение `PrepairingDataType` (аргумент метода) | — |
+| 0 | 1 | dataType — a `PrepairingDataType` value (method argument) | — |
 
-Ответ (lambda @ 10034e1c0): возвращает `PrepairingData`. Байты ответа нормализуются до
-16 байт (дополняются/сдвигаются до длины 0x10); внутренняя разбивка полей
-`PrepairingData` в lambda не вскрывается — блок непрозрачный [?].
+Response (lambda @ 10034e1c0): returns `PrepairingData`. The response bytes are normalized to
+16 bytes (padded/shifted to length 0x10); the internal field breakdown of
+`PrepairingData` is not exposed in the lambda — the block is opaque [?].
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+The class has no `onFeatureReport`.
 
-## Расхождения с notes/02
+## Discrepancies with notes/02
 
-Нет. Номера функций 0–7 (PrepairingManagement, SetLTK, SetIRKRemote, SetIRKLocal,
-SetCSRKRemote, SetCSRKLocal, SetPrepairingData, GetPrepairingData) совпадают с таблицей.
+None. Function numbers 0–7 (PrepairingManagement, SetLTK, SetIRKRemote, SetIRKLocal,
+SetCSRKRemote, SetCSRKLocal, SetPrepairingData, GetPrepairingData) match the table.
 
-## Не разобрано
+## Not decoded
 
-- Имя аргумента 1 PrepairingManagement и состав payload ключей (формируются вне класса).
-- Разбивка полей структуры `PrepairingData`.
+- The name of PrepairingManagement argument 1 and the composition of the key payloads (formed outside the class).
+- The field breakdown of the `PrepairingData` structure.

@@ -1,34 +1,34 @@
 # 0x8133 GlobalDamping
 
-Класс: `devio::Feature8133GlobalDamping` (синхронный).
+Class: `devio::Feature8133GlobalDamping` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — getGlobalDamping
+## Function 0 — getGlobalDamping
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 2 байта):
+Response (at least 2 bytes are required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | damping (аргумент `unsigned short*`) | big-endian |
+| 0 | 2 | damping (argument `unsigned short*`) | big-endian |
 
-## Функция 1 — setGlobalDamping
+## Function 1 — setGlobalDamping
 
-Запрос (аргумент `unsigned short`):
+Request (argument `unsigned short`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | damping | big-endian |
 
-Ответ не читается.
+Response is not read.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` @ 1004981c0 — событие `IFeature8133GlobalDamping::Event`.
-Обрабатывается только при `param_1 == 0` и длине полезной нагрузки ≥ 2 байт.
+`onFeatureReport` @ 1004981c0 — event `IFeature8133GlobalDamping::Event`.
+Handled only when `param_1 == 0` and the payload length is ≥ 2 bytes.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | damping (значение сохраняется со сменой порядка байт) | big-endian |
+| 0 | 2 | damping (value stored with byte order swapped) | big-endian |

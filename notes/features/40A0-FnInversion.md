@@ -1,31 +1,31 @@
 # 0x40A0 FnInversion
 
-Класс: `devio::Feature40A0FnInversion` (синхронный). Источник:.
-Лямбда-файла нет — разбор ответа идёт прямо в методах.
+Class: `devio::Feature40A0FnInversion` (synchronous). Source:.
+There is no lambda file — the response is decoded directly in the methods.
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов транспорта — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,<cached>)`; `<cached>=0` в обоих методах.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Transport call — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,<cached>)`; `<cached>=0` in both methods.
 
-## Функция 0 — GetGlobalFnInversion
+## Function 0 — GetGlobalFnInversion
 
-Запрос: параметров нет (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ (нужен минимум 1 байт):
+Response (at least 1 byte required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | состояние инверсии Fn; `inverted = (байт0 & 0x0F) == 1` (признак — только младший полубайт) | — |
+| 0 | 1 | Fn inversion state; `inverted = (byte0 & 0x0F) == 1` (the flag is only the low nibble) | — |
 
-## Функция 1 — SetGlobalFnInversion
+## Function 1 — SetGlobalFnInversion
 
-Запрос (`operator_new(1)`):
+Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | bool: новое состояние инверсии Fn (0/1) | — |
+| 0 | 1 | bool: new Fn inversion state (0/1) | — |
 
-Ответ: данные не читаются, проверяется лишь непустая длина (>= 1 байт).
+Response: the data is not read, only a non-empty length is checked (>= 1 byte).
 
-## Уведомления
+## Notifications
 
-Нет (`onFeatureReport`/`onUnexpectedResponse` в классе отсутствуют).
+None (`onFeatureReport`/`onUnexpectedResponse` are absent from the class).

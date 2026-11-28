@@ -1,47 +1,47 @@
 # 0x8134 BrakeForce
 
-Класс: `devio::Feature8134BrakeForce` (синхронный, вызовы через vtable `+0x18`).
+Class: `devio::Feature8134BrakeForce` (synchronous, calls via vtable `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — GetInfo
+## Function 0 — GetInfo
 
-Синхронный вызов `+0x18`, func 0. Параметров нет (вектор запроса пуст). Буфер ответа заранее выделен на 1 байт.
+Synchronous call `+0x18`, func 0. No parameters (the request vector is empty). The response buffer is pre-allocated to 1 byte.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 (копируется как есть; имени в коде нет) | — |
+| 0 | 1 | byte 0 (copied as is; no name in the code) | — |
 
-## Функция 1 — GetMaxLoadPoint
+## Function 1 — GetMaxLoadPoint
 
-Синхронный вызов `+0x18`, func 1. Параметров нет. Буфер ответа заранее выделен на 2 байта.
+Synchronous call `+0x18`, func 1. No parameters. The response buffer is pre-allocated to 2 bytes.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | `maxLoadPoint` (имя из сигнатуры метода `GetMaxLoadPoint(unsigned short*)`; читается с байтсвопом) | big-endian |
+| 0 | 2 | `maxLoadPoint` (name from the method signature `GetMaxLoadPoint(unsigned short*)`; read with a byte swap) | big-endian |
 
-## Функция 2 — SetMaxLoadPoint
+## Function 2 — SetMaxLoadPoint
 
-Синхронный вызов `+0x18`, func 2. Аргумент `unsigned short` пишется в запрос с байтсвопом.
+Synchronous call `+0x18`, func 2. The `unsigned short` argument is written into the request with a byte swap.
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | `maxLoadPoint` (имя из сигнатуры метода `SetMaxLoadPoint(unsigned short)`) | big-endian |
+| 0 | 2 | `maxLoadPoint` (name from the method signature `SetMaxLoadPoint(unsigned short)`) | big-endian |
 
-Ответ не разбирается.
+Response is not decoded.
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 10049a55c
 
-Обрабатывается только событие с номером 0 (при `param_1 != 0` выходит). Требуется минимум 2 байта. Читаются первые 2 байта с байтсвопом и публикуется `IFeature8134BrakeForce::Report`.
+Only the event with number 0 is handled (when `param_1 != 0` it returns). At least 2 bytes are required. The first 2 bytes are read with a byte swap and `IFeature8134BrakeForce::Report` is published.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | байт 0–1 (имени в коде нет, строка отчёта — `IFeature8134BrakeForce::Report`) | big-endian |
+| 0 | 2 | bytes 0–1 (no name in the code, the report string is `IFeature8134BrakeForce::Report`) | big-endian |

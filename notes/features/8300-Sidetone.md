@@ -1,60 +1,60 @@
 # 0x8300 Sidetone
 
-Класс: `devio::Feature8300Sidetone` (синхронный).
+Class: `devio::Feature8300Sidetone` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов транспорта: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,0)`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Transport call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,0)`.
 
-## Функция 0 — getSidetoneLevel
+## Function 0 — getSidetoneLevel
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (читается байт 0):
+Response (byte 0 is read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | level | — |
 
-Трасса: `getSidetoneLevel(level = %d)`.
+Trace: `getSidetoneLevel(level = %d)`.
 
-## Функция 1 — setSidetoneLevel
+## Function 1 — setSidetoneLevel
 
-Запрос (`operator_new(1)`):
+Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | level | — |
 
-Ответ не разбирается. Трасса: `setSidetoneLevel(level = %d)`.
+Response is not decoded. Trace: `setSidetoneLevel(level = %d)`.
 
-## Функция 2 — getSidetoneMute
+## Function 2 — getSidetoneMute
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (читается байт 0):
+Response (byte 0 is read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | statuses | — |
 
-Трасса: `getSidetoneMute(statuses = %d)`.
+Trace: `getSidetoneMute(statuses = %d)`.
 
-## Функция 3 — setSidetoneMute
+## Function 3 — setSidetoneMute
 
-Запрос (`operator_new(2)`), два отдельных параметра `(int, int)`:
+Request (`operator_new(2)`), two separate parameters `(int, int)`:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 [?] | — |
 | 1 | 1 | param_2 [?] | — |
 
-Имена двух байтов из кода не видны (сигнатура `setSidetoneMute(const int&, const int&)`), трассы нет [?]. По аналогии с get, байт 0 — вероятно statuses [?].
+The names of the two bytes are not visible in the code (signature `setSidetoneMute(const int&, const int&)`), there is no trace [?]. By analogy with get, byte 0 is probably statuses [?].
 
-## Уведомления (onFeatureReport)
+## Notifications (onFeatureReport)
 
-Событие 0 (проверка `param_1 != 0` отбрасывает прочие). Полезная нагрузка — минимум 3 байта, читаются байты 0, 1, 2, каждый расширяется до `ushort` в объект `Report` (строка `Feature8300Sidetone::Report::onS...`). Имена трёх полей из кода не видны [?].
+Event 0 (the check `param_1 != 0` discards the rest). The payload is at least 3 bytes; bytes 0, 1, 2 are read, each extended to `ushort` into a `Report` object (string `Feature8300Sidetone::Report::onS...`). The names of the three fields are not visible in the code [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | [?] | — |
 | 1 | 1 | [?] | — |

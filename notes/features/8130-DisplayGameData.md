@@ -1,112 +1,112 @@
 # 0x8130 DisplayGameData
 
-Класс: `devio::Feature8130DisplayGameData` (синхронный).
+Class: `devio::Feature8130DisplayGameData` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
-Строк трассировки нет.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+No trace strings.
 
-Общая схема: `initialize` опрашивает устройство о доступных «раскладках» (layouts) и
-кэширует для каждой её командный байт и размеры полей данных. Методы `setLayoutA..J`
-затем шлют функцию 3 с этим кэшированным командным байтом и данными раскладки.
-`layout?Supported` — клиентские проверки (вызывают `initialize` и смотрят кэш-флаг),
-не отдельные функции провода.
+General scheme: `initialize` queries the device about the available layouts and
+caches, for each one, its command byte and the data-field sizes. The `setLayoutA..J`
+methods then send function 3 with that cached command byte and the layout data.
+`layout?Supported` are client-side checks (they call `initialize` and look at a cache flag),
+not separate wire functions.
 
-## Функция 0 — initialize (число раскладок)
+## Function 0 — initialize (number of layouts)
 
-Запрос (`cached=1`):
+Request (`cached=1`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `0` (константа) | — |
+| 0 | 1 | `0` (constant) | — |
 
-Ответ (нужно минимум 1 байт):
+Response (at least 1 byte is required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число раскладок | — |
+| 0 | 1 | count — number of layouts | — |
 
-## Функция 1 — initialize (описание раскладки по индексу)
+## Function 1 — initialize (layout description by index)
 
-Для каждого индекса `0..count-1` клиент шлёт функцию 1.
+For each index `0..count-1` the client sends function 1.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс раскладки | — |
+| 0 | 1 | layout index | — |
 
-Ответ (нужно минимум 6 байт):
+Response (at least 6 bytes are required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | командный байт раскладки (кэшируется, уходит байтом 0 в `setLayout?`) | — |
-| 1 | 1 | тип раскладки (0..10 → A..J; индекс в таблице переходов) | — |
-| 2 | 4 | параметры раскладки — размеры полей данных, кэшируются [?] | — |
+| 0 | 1 | layout command byte (cached, sent as byte 0 in `setLayout?`) | — |
+| 1 | 1 | layout type (0..10 → A..J; index into the jump table) | — |
+| 2 | 4 | layout parameters — data-field sizes, cached [?] | — |
 
-Обработчик по типу (байт 1) раскладывает командный байт и размеры в кэш
-(`this+0xF8` и далее). Точное соответствие остальных байт размерам полей для каждой
-раскладки из кода вычленяется плохо — см. «Не разобрано».
+The handler by type (byte 1) unpacks the command byte and the sizes into the cache
+(`this+0xF8` and onward). The exact correspondence of the remaining bytes to the field sizes for each
+layout is poorly extracted from the code — see "Not decoded".
 
-## Функция 2 — setIdle
+## Function 2 — setIdle
 
-Запрос: пустой. Ответ не разбирается.
+Request: empty. Response is not decoded.
 
-## Функция 3 — setLayoutA..J
+## Function 3 — setLayoutA..J
 
-Все `setLayout?` шлют функцию 3. Перед отправкой проверяется поддержка раскладки
-виртуальным вызовом (свой слот vtable на раскладку: A=+0xB8, B=+0xC8, C=+0xD8,
-D=+0xE8, E=+0xF8, F=+0x108, G=+0x118, H=+0x128, I=+0x138). Байт 0 запроса — командный
-байт этой раскладки, закэшированный при `initialize`.
+All `setLayout?` send function 3. Before sending, layout support is checked
+with a virtual call (its own vtable slot per layout: A=+0xB8, B=+0xC8, C=+0xD8,
+D=+0xE8, E=+0xF8, F=+0x108, G=+0x118, H=+0x128, I=+0x138). Byte 0 of the request is the command
+byte of that layout, cached during `initialize`.
 
-### setLayoutA — запрос 1 байт
+### setLayoutA — request 1 byte
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | командный байт раскладки A (кэш `this+0xF8`) | — |
+| 0 | 1 | command byte of layout A (cache `this+0xF8`) | — |
 
-### setLayoutB — запрос 1 байт
+### setLayoutB — request 1 byte
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | командный байт раскладки B (кэш `this+0xFA`) | — |
+| 0 | 1 | command byte of layout B (cache `this+0xFA`) | — |
 
-### setLayoutC — запрос 2 байта
+### setLayoutC — request 2 bytes
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | командный байт раскладки C (кэш `this+0xFC`) | — |
-| 1 | 1 | параметр (uint8) | — |
+| 0 | 1 | command byte of layout C (cache `this+0xFC`) | — |
+| 1 | 1 | parameter (uint8) | — |
 
-### setLayoutD..J — переменная длина
+### setLayoutD..J — variable length
 
-Общий префикс запроса:
+Common request prefix:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | командный байт раскладки (кэш) | — |
-| 1 | 2 | 16-бит значение из структуры `Layout?` (копируется сырьём) | little-endian |
-| 3.. | переменно | данные зон раскладки (см. «Не разобрано») | — |
+| 0 | 1 | layout command byte (cache) | — |
+| 1 | 2 | 16-bit value from the `Layout?` structure (copied raw) | little-endian |
+| 3.. | variable | layout zone data (see "Not decoded") | — |
 
-Ответ ни у одной `setLayout?` не разбирается.
+None of the `setLayout?` responses are decoded.
 
-## Клиентские помощники (не функции провода)
+## Client-side helpers (not wire functions)
 
-- `layoutASupported..layoutJSupported` — вызывают `initialize` и возвращают кэш-признак
- поддержки соответствующей раскладки.
+- `layoutASupported..layoutJSupported` — call `initialize` and return the cached flag indicating
+ support for the corresponding layout.
 
-## Нотификации
+## Notifications
 
-В этом классе не обнаружено (`onFeatureReport`/`onUnexpectedResponse` отсутствуют).
+Not found in this class (`onFeatureReport`/`onUnexpectedResponse` are absent).
 
-## Не разобрано
+## Not decoded
 
-- Полная раскладка данных зон в запросах `setLayoutD..J` (функция 3). Тело запроса
- собирается переменной длины: после префикса (командный байт + 16-бит значение) идёт
- одна или несколько групп байт, длины которых берутся из размеров, закэшированных при
- `initialize` (`this+0xFF` для D; `this+0x102`/`0x103` для E; `this+0x112..0x115` для I
- и т. п.). Каждая группа копируется из структуры `Layout?` (вектор или скалярное поле,
- выбор по знаковому биту флага в структуре), тип элементов —
- `IFeature8081PerKeyLighting::RgbIndividualZones`. Конкретные смещения и семантика
- полей надёжно не восстанавливаются.
-- Точное соответствие байт 2–5 ответа функции 1 размерам полей каждой раскладки.
+- The full layout of zone data in the `setLayoutD..J` requests (function 3). The request body
+ is assembled with variable length: after the prefix (command byte + 16-bit value) come
+ one or more groups of bytes whose lengths are taken from the sizes cached during
+ `initialize` (`this+0xFF` for D; `this+0x102`/`0x103` for E; `this+0x112..0x115` for I
+ and so on). Each group is copied from the `Layout?` structure (a vector or scalar field,
+ chosen by the sign bit of a flag in the structure), the element type being
+ `IFeature8081PerKeyLighting::RgbIndividualZones`. The specific offsets and the semantics of the
+ fields cannot be reliably reconstructed.
+- The exact correspondence of bytes 2–5 of the function 1 response to the field sizes of each layout.

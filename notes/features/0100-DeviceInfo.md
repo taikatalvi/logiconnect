@@ -1,79 +1,79 @@
 # 0x0100 DeviceInfo
 
-Класс: `devio::Feature0100DeviceInfo` (асинхронный, вызовы через слот vtable `+0x38`).
+Class: `devio::Feature0100DeviceInfo` (asynchronous, calls via vtable slot `+0x38`).
 
-Смещения параметров и ответа считаются от первого байта параметров (байт 4 пакета).
-Строк `xTrace` в этом классе нет, поэтому имена полей ответа из кода не восстанавливаются —
-поля описаны по смещению, назначение помечено `[?]`.
+Parameter and response offsets are counted from the first byte of the parameters (byte 4 of the packet).
+There are no `xTrace` strings in this class, so the response field names are not recoverable from the code —
+the fields are described by offset, the purpose is marked `[?]`.
 
-## Функция 0 — getHardwareInfo
+## Function 0 — getHardwareInfo
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 9 байт, недостающие дополняются нулями):
+Response (at least 9 bytes required, missing ones are padded with zeros):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле [?] | — |
-| 1 | 1 | поле [?] | — |
-| 2 | 2 | поле [?] | big-endian (`resp[2]<<8 \| resp[3]`) |
-| 7 | 1 | флаги: бит 0, бит 1 — два отдельных признака [?] | — |
-| 8 | 1 | поле [?] | — |
+| 0 | 1 | field [?] | — |
+| 1 | 1 | field [?] | — |
+| 2 | 2 | field [?] | big-endian (`resp[2]<<8 \| resp[3]`) |
+| 7 | 1 | flags: bit 0, bit 1 — two separate attributes [?] | — |
+| 8 | 1 | field [?] | — |
 
-## Функция 1 — getFirmwareVersion
+## Function 1 — getFirmwareVersion
 
-Запрос: пустой, если версия фичи ≤ 5. Если версия фичи ≥ 6 — один байт:
+Request: empty if the feature version ≤ 5. If the feature version ≥ 6 — one byte:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс сущности/прошивки (аргумент `unsigned char`) [?] | — |
+| 0 | 1 | entity/firmware index (argument `unsigned char`) [?] | — |
 
-Ответ (минимум 5 байт при версии ≥ 3; иначе 4/5 с дополнением нулями):
+Response (at least 5 bytes with version ≥ 3; otherwise 4/5 with zero padding):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле [?] | — |
-| 1 | 1 | поле [?] | — |
-| 2 | 2 | поле [?] | big-endian (полный разворот) |
-| 4 | 1 | длина строки, следующей дальше | — |
-| 5 | N | строка (N = байт по смещению 4) [?] | — |
-| 5+N | 1 | только при версии фичи ≥ 6: биты 6–7 (поле [?]), бит 5 (поле [?]), биты 0–4 (поле [?]) | — |
+| 0 | 1 | field [?] | — |
+| 1 | 1 | field [?] | — |
+| 2 | 2 | field [?] | big-endian (full expansion) |
+| 4 | 1 | length of the string that follows | — |
+| 5 | N | string (N = byte at offset 4) [?] | — |
+| 5+N | 1 | only with feature version ≥ 6: bits 6–7 (field [?]), bit 5 (field [?]), bits 0–4 (field [?]) | — |
 
-## Функция 2 — getSerialNumber
+## Function 2 — getSerialNumber
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (минимум 2 байта):
+Response (at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | длина серийного номера | — |
-| 1 | N | серийный номер, ASCII (N = байт по смещению 0) | — |
+| 0 | 1 | serial number length | — |
+| 1 | N | serial number, ASCII (N = byte at offset 0) | — |
 
-При наличии не-ASCII символа бросается `DevioExceptionUnexpectedResponse`
-(«Serial number contains non-ASCII characters»).
+If a non-ASCII character is present, `DevioExceptionUnexpectedResponse` is thrown
+("Serial number contains non-ASCII characters").
 
-## Функция 3 — getUpTime
+## Function 3 — getUpTime
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (минимум 4 байта):
+Response (at least 4 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 4 | uptime [?] | big-endian (`resp[0]<<24 \| resp[1]<<16 \| resp[2]<<8 \| resp[3]`) |
 
-## Функция 4 — factoryReset
+## Function 4 — factoryReset
 
-Запрос: байты строки, которую передаёт вызывающий (`factoryReset(std::string)`) — видимо
-подтверждающая фраза/ключ [?].
+Request: the bytes of the string passed by the caller (`factoryReset(std::string)`) — apparently
+a confirmation phrase/key [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | N | строка-аргумент | — |
+| 0 | N | the argument string | — |
 
-Ответ: отсутствует (лямбда вызывает `promise<void>::set_value`).
+Response: absent (the lambda calls `promise<void>::set_value`).
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.

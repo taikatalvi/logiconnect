@@ -1,51 +1,51 @@
 # 0x1B00 SpecialKeys
 
-Класс: `devio::Feature1B00SpecialKeys` (синхронный, команды через слот vtable `+0x18`).
+Class: `devio::Feature1B00SpecialKeys` (synchronous, commands via vtable slot `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetCount
+## Function 0 — GetCount
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт, иначе код ошибки 2):
+Response (at least 1 byte needed, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число control ID | — |
+| 0 | 1 | count — number of control IDs | — |
 
-## Функция 1 — GetCtrlIdInfo
+## Function 1 — GetCtrlIdInfo
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | index — порядковый номер control ID (0..count-1) | — |
+| 0 | 1 | index — ordinal of the control ID (0..count-1) | — |
 
-Ответ (нужен минимум 5 байт, иначе код ошибки 2):
+Response (at least 5 bytes needed, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 | 2 | 2 | taskId (tid) | big-endian |
 | 4 | 1 | flags | — |
 
-Биты поля flags в коде не разбираются (байт просто копируется в выходной параметр) [?].
+The bits of the flags field are not decoded in the code (the byte is simply copied into the output parameter) [?].
 
-## Уведомления
+## Notifications
 
-`onFeatureReport(int, vector<Byte>)` — порождает событие
-`IIFeature1B00SpecialKeys::KeyReport` (трассировка `Feature1B00SpecialKeys::KeyReport::onKeyChange`).
-Номер события в обработчике не проверяется (аргумент-функция игнорируется) [?].
+`onFeatureReport(int, vector<Byte>)` — produces the event
+`IIFeature1B00SpecialKeys::KeyReport` (trace `Feature1B00SpecialKeys::KeyReport::onKeyChange`).
+The event number is not checked in the handler (the function argument is ignored) [?].
 
-Полезная нагрузка — четыре 16-битных поля подряд (список текущих нажатых control ID):
+The payload is four 16-bit fields in a row (list of currently pressed control IDs):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | cid1 [?] | big-endian |
 | 2 | 2 | cid2 [?] | big-endian |
 | 4 | 2 | cid3 [?] | big-endian |
 | 6 | 2 | cid4 [?] | big-endian |
 
-Длина нагрузки перед чтением 8 байт не проверяется. Имена полей cid1..cid4 даны по смыслу
-(в трассировке отдельные поля не названы) [?].
+The payload length is not checked before reading 8 bytes. The names cid1..cid4 are given by inference
+(the trace does not name the individual fields) [?].

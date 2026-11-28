@@ -1,51 +1,51 @@
 # 0x40A3 FnInversion
 
-Класс: `devio::Feature40A3FnInversion` (синхронный, с обработчиком `onFeatureReport`).
+Class: `devio::Feature40A3FnInversion` (synchronous, with an `onFeatureReport` handler).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,0)`.
+Offsets are counted from byte 4 of the packet. Transport call — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,0)`.
 
-## Функция 0 — GetGlobalFnInversion
+## Function 0 — GetGlobalFnInversion
 
-Параметры метода: `Byte& param_1` (одновременно вход и выход), `bool& param_2`, `bool& param_3`, `int* param_4` (необязательный).
+Method parameters: `Byte& param_1` (both input and output), `bool& param_2`, `bool& param_3`, `int* param_4` (optional).
 
-Запрос (`operator_new(1)`):
+Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | входной Byte (`*param_1`); назначение из кода не видно [?] | — |
+| 0 | 1 | input Byte (`*param_1`); its purpose is not visible in the code [?] | — |
 
-Ответ (нужен минимум 4 байта):
+Response (at least 4 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | Byte → `param_1` | — |
 | 1 | 1 | bool → `param_2` (`!= 0`) | — |
 | 2 | 1 | bool → `param_3` (`!= 0`) | — |
-| 3 | 1 | → `param_4` (uint), читается только если указатель не нулевой | — |
+| 3 | 1 | → `param_4` (uint), read only if the pointer is non-null | — |
 
-## Функция 1 — SetGlobalFnInversion
+## Function 1 — SetGlobalFnInversion
 
-Параметры метода: `Byte param_2`, `bool param_3`.
+Method parameters: `Byte param_2`, `bool param_3`.
 
-Запрос (`operator_new(2)`):
+Request (`operator_new(2)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | Byte (`param_2`) | — |
 | 1 | 1 | bool (`param_3`) | — |
 
-Ответ: данные не читаются, проверяется лишь длина (> 3 байт, т.е. минимум 4).
+Response: the data is not read, only the length is checked (> 3 bytes, i.e. at least 4).
 
-## Уведомления — `onFeatureReport(num, data)`
+## Notifications — `onFeatureReport(num, data)`
 
-`num` (int) — номер события; в коде со значением не сверяется [?]. Нужен минимум 4 байта.
-Раскладка совпадает с ответом функции 0:
+`num` (int) — the event number; it is not checked against a value in the code [?]. At least 4 bytes required.
+The layout matches the response of function 0:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | Byte | — |
 | 1 | 1 | bool (`!= 0`) | — |
 | 2 | 1 | bool (`!= 0`) | — |
 | 3 | 1 | uint | — |
 
-Порождается событие `IIFeature40A3FnInversion::Report`.
+The event `IIFeature40A3FnInversion::Report` is generated.

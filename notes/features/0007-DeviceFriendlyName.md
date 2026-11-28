@@ -1,80 +1,80 @@
 # 0x0007 DeviceFriendlyName
 
-Класс: `devio::Feature0007DeviceFriendlyName` (синхронный).
+Class: `devio::Feature0007DeviceFriendlyName` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-В `notes/02-feature-functions.md` у `GetFriendlyName`, `GetDefaultFriendlyName`,
-`SetFriendlyName` стоит `?`. В коде номера видны: 1, 2 и 3 соответственно (см. ниже).
+In `notes/02-feature-functions.md`, `GetFriendlyName`, `GetDefaultFriendlyName`,
+`SetFriendlyName` are marked `?`. In the code the numbers are visible: 1, 2 and 3 respectively (see below).
 
-## Функция 0 — GetFriendlyNameLen
+## Function 0 — GetFriendlyNameLen
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 3 байта):
+Response (at least 3 bytes required):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
 | 0 | 1 | nameLen |
 | 1 | 1 | nameMaxLen |
 | 2 | 1 | defaultNameLen |
 
-Строка трассировки: `GetFriendlyNameLen(*nameLen, *nameMaxLen, *defaultNameLen)`.
+Trace string: `GetFriendlyNameLen(*nameLen, *nameMaxLen, *defaultNameLen)`.
 
-## Функция 1 — GetFriendlyName, функция 2 — GetDefaultFriendlyName
+## Function 1 — GetFriendlyName, function 2 — GetDefaultFriendlyName
 
-Обе идут через `GetNameHelper(charIndex, vector*, int func, string name)`: номер функции
-передаётся аргументом — `GetFriendlyName` передаёт 1, `GetDefaultFriendlyName` передаёт 2.
-Формат одинаковый.
+Both go through `GetNameHelper(charIndex, vector*, int func, string name)`: the function number
+is passed as an argument — `GetFriendlyName` passes 1, `GetDefaultFriendlyName` passes 2.
+The format is the same.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | charIndex — смещение первого символа куска (младший байт `unsigned short`) |
+| 0 | 1 | charIndex — offset of the first character of the chunk (low byte of `unsigned short`) |
 
-Ответ (нужно минимум 16 байт, иначе `response too short`):
+Response (at least 16 bytes required, otherwise `response too short`):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | charIndex — эхо запроса; несовпадение только пишется в лог, ошибкой не считается |
-| 1 | до конца ответа | кусок имени |
+| 0 | 1 | charIndex — echo of the request; a mismatch is only written to the log, not treated as an error |
+| 1 | to the end of the response | a chunk of the name |
 
-Перегрузки со `std::string*` собирают имя целиком: берут длину функцией 0
-(`GetFriendlyName` — nameLen, `GetDefaultFriendlyName` — defaultNameLen: видно по тому,
-какой из трёх выходных указателей передан), затем в цикле запрашивают куски, увеличивая charIndex на длину
-полученного куска, пока charIndex меньше длины. Если кусок начинается с байта 0, цикл
-заканчивается успешно.
+The overloads with `std::string*` assemble the whole name: they take the length with function 0
+(`GetFriendlyName` — nameLen, `GetDefaultFriendlyName` — defaultNameLen: visible from
+which of the three output pointers is passed), then in a loop request chunks, increasing charIndex by the length
+of the received chunk, while charIndex is less than the length. If a chunk begins with byte 0, the loop
+ends successfully.
 
-## Функция 3 — SetFriendlyName
+## Function 3 — SetFriendlyName
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | charIndex — смещение, с которого пишется кусок |
-| 1 | длина куска | кусок имени |
+| 0 | 1 | charIndex — the offset from which the chunk is written |
+| 1 | chunk length | a chunk of the name |
 
-Ответ (нужен минимум 1 байт):
+Response (at least 1 byte required):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | charIndex — эхо; несовпадение только пишется в лог |
+| 0 | 1 | charIndex — echo; a mismatch is only written to the log |
 
-Перегрузка `SetFriendlyName(const std::string&)`: читает nameMaxLen функцией 0, обрезает
-строку до этой длины (с дополнительным циклом по хвостовым байтам ≥ 0x80 и таблице масок —
-похоже на защиту от разрыва многобайтного символа UTF-8 [?], подробно не разбирал), затем
-шлёт куски по 15 байт с charIndex = 0, 15, 30, …; последний кусок дополняется нулями
-до 15 байт.
+The overload `SetFriendlyName(const std::string&)`: reads nameMaxLen with function 0, truncates
+the string to that length (with an additional loop over trailing bytes ≥ 0x80 and a mask table —
+looks like protection against breaking a multibyte UTF-8 character [?], not analyzed in detail), then
+sends chunks of 15 bytes with charIndex = 0, 15, 30, …; the last chunk is padded with zeros
+to 15 bytes.
 
-## Функция 4 — ResetFriendlyName
+## Function 4 — ResetFriendlyName
 
-Запрос: параметров нет. Ответ не разбирается (проверяется только успех команды).
+Request: no parameters. The response is not parsed (only command success is checked).
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.
 
-## Не разобрано
+## Not decoded
 
-- Логика обрезки строки по границе символа в `SetFriendlyName(const std::string&)`.
+- The logic of truncating the string at a character boundary in `SetFriendlyName(const std::string&)`.

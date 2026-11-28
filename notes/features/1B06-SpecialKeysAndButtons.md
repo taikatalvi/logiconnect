@@ -1,89 +1,89 @@
 # 0x1B06 SpecialKeysAndButtons
 
-Класс: `devio::Feature1B06SpecialKeysAndButtons` (синхронный, команды через слот vtable `+0x18`).
+Class: `devio::Feature1B06SpecialKeysAndButtons` (synchronous, commands through vtable slot `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Методы принимают/возвращают структуры (`Capabilities`, `CIDReporting`, `Remap`); имена
-отдельных флагов в трассировке не названы и помечены [?].
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+The methods accept/return structures (`Capabilities`, `CIDReporting`, `Remap`); the names of the
+individual flags are not given in the trace and are marked [?].
 
-## Функция 0 — getCapabilities
+## Function 0 — getCapabilities
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт, иначе код ошибки 2) — два флага из байта 0:
+Response (needs at least 1 byte, otherwise error code 2) — two flags from byte 0:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 бит (бит 0) | cap0 [?] | — |
-| 0 | 1 бит (бит 1) | cap1 [?] | — |
+| 0 | 1 bit (bit 0) | cap0 [?] | — |
+| 0 | 1 bit (bit 1) | cap1 [?] | — |
 
-## Функция 1 — getCIDReporting
+## Function 1 — getCIDReporting
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 2 | controlId (cid) | big-endian |
-
-Ответ (нужен минимум 3 байта, иначе код ошибки 2):
-
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 2 | controlId (cid, эхо) | big-endian |
-| 2 | 1 бит (бит 0) | flag0 [?] (divert) | — |
-| 2 | 1 бит (бит 1) | flag1 [?] | — |
-| 2 | 1 бит (бит 2) | flag2 [?] | — |
-| 2 | 1 бит (бит 3) | flag3 [?] | — |
-
-## Функция 2 — setCIDReporting
-
-Запрос (3 байта):
-
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 2 | controlId (cid) | big-endian |
-| 2 | 1 | флаги: бит 0=flag0, бит 1=flag1, бит 2=flag2, бит 3=flag3 [?] | — |
-
-Ответ разбирается так же, как у функции 1 (cid + 4 бита флагов).
-
-## Функция 3 — getRemap
-
-Запрос:
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 
-Ответ (нужен минимум 4 байта, иначе код ошибки 2):
+Response (needs at least 3 bytes, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | controlId (cid, эхо) | big-endian |
-| 2 | 2 | remap — переназначенный cid | big-endian |
+| 0 | 2 | controlId (cid, echo) | big-endian |
+| 2 | 1 bit (bit 0) | flag0 [?] (divert) | — |
+| 2 | 1 bit (bit 1) | flag1 [?] | — |
+| 2 | 1 bit (bit 2) | flag2 [?] | — |
+| 2 | 1 bit (bit 3) | flag3 [?] | — |
 
-## Функция 4 — setRemap
+## Function 2 — setCIDReporting
 
-Запрос (4 байта):
+Request (3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 2 | controlId (cid) | big-endian |
+| 2 | 1 | flags: bit 0=flag0, bit 1=flag1, bit 2=flag2, bit 3=flag3 [?] | — |
+
+The response is parsed the same way as function 1 (cid + 4 flag bits).
+
+## Function 3 — getRemap
+
+Request:
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 2 | controlId (cid) | big-endian |
+
+Response (needs at least 4 bytes, otherwise error code 2):
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 2 | controlId (cid, echo) | big-endian |
+| 2 | 2 | remap — remapped cid | big-endian |
+
+## Function 4 — setRemap
+
+Request (4 bytes):
+
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 | 2 | 2 | remap | big-endian |
 
-Ответ разбирается так же, как у функции 3 (cid + remap).
+The response is parsed the same way as function 3 (cid + remap).
 
-## Уведомления
+## Notifications
 
-`onFeatureReport(int event, data)` обрабатывает два номера события; оба требуют минимум
-16 байт нагрузки и читают восемь 16-битных control ID (big-endian), результат — событие
-`IIFeature1B06SpecialKeysAndButtons::Report` с `vector<unsigned short>`.
+`onFeatureReport(int event, data)` handles two event numbers; both require at least
+16 bytes of payload and read eight 16-bit control IDs (big-endian), producing the event
+`IIFeature1B06SpecialKeysAndButtons::Report` with a `vector<unsigned short>`.
 
 - event 0 → `onButtonReport`
 - event 1 → `onFnLayerCIDReport`
 
-Нагрузка в обоих случаях:
+The payload in both cases:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | cid[0] | big-endian |
 | 2 | 2 | cid[1] | big-endian |
@@ -94,4 +94,4 @@
 | 12 | 2 | cid[6] | big-endian |
 | 14 | 2 | cid[7] | big-endian |
 
-Если нагрузка короче 16 байт, событие не порождается.
+If the payload is shorter than 16 bytes, no event is produced.

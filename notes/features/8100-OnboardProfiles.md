@@ -1,177 +1,177 @@
 # 0x8100 OnboardProfiles
 
-Класс: `devio::Feature8100OnboardProfiles` (синхронный, есть `onFeatureReport`).
+Class: `devio::Feature8100OnboardProfiles` (synchronous, has `onFeatureReport`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
-Имена методов и части полей — из строк `xTrace2a`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Method names and some field names are from the `xTrace2a` strings.
 
-Фича читает/пишет онбордовую память секторами постранично (функции 5–8).
+The feature reads/writes the onboard memory page by page in sectors (functions 5–8).
 
-## Функция 0 — GetOnboardProfilesInfo
+## Function 0 — GetOnboardProfilesInfo
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 10 байт; структура `OnboardProfilesInfo`, имена полей в коде
-не заданы — байты перечислены как есть):
+Response (requires at least 10 bytes; the `OnboardProfilesInfo` structure, field names are not
+given in the code — the bytes are listed as is):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 [?] | — |
-| 1 | 1 | байт 1 [?] | — |
-| 2 | 1 | байт 2 [?] | — |
-| 3 | 1 | байт 3 [?] | — |
-| 4 | 1 | байт 4 [?] | — |
-| 5 | 1 | байт 5 [?] | — |
-| 6 | 1 | байт 6 [?] | — |
-| 7 | 2 | поле (16-бит) [?] | big-endian |
-| 9 | 1 | флаги: `(b&3)==2`, `(b&0xC)==8`, биты 4–5 — три отдельных признака [?] | — |
+| 0 | 1 | byte 0 [?] | — |
+| 1 | 1 | byte 1 [?] | — |
+| 2 | 1 | byte 2 [?] | — |
+| 3 | 1 | byte 3 [?] | — |
+| 4 | 1 | byte 4 [?] | — |
+| 5 | 1 | byte 5 [?] | — |
+| 6 | 1 | byte 6 [?] | — |
+| 7 | 2 | field (16-bit) [?] | big-endian |
+| 9 | 1 | flags: `(b&3)==2`, `(b&0xC)==8`, bits 4–5 — three separate indicators [?] | — |
 
-## Функция 1 — SetOnboardMode
+## Function 1 — SetOnboardMode
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | режим: `1` если аргумент true, иначе `2` | — |
+| 0 | 1 | mode: `1` if the argument is true, otherwise `2` | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 2 — IsOnboardMode
+## Function 2 — IsOnboardMode
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | режим (`== 1` → onboard) | — |
+| 0 | 1 | mode (`== 1` → onboard) | — |
 
-## Функция 3 — SetActiveProfile
+## Function 3 — SetActiveProfile
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 2 | profileId | big-endian |
-
-Ответ не разбирается.
-
-## Функция 4 — GetActiveProfile
-
-Запрос: пустой.
-
-Ответ (нужно минимум 2 байта):
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | profileId | big-endian |
 
-## Функция 5 — ReadData (чтение страницы)
+The response is not decoded.
 
-Две перегрузки шлют одну и ту же функцию 5.
+## Function 4 — GetActiveProfile
 
-Перегрузка A `(sector, sectorAddr)` — запрос 4 байта:
+Request: empty.
 
-| Смещение | Размер | Поле | Порядок байт |
+Response (requires at least 2 bytes):
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 2 | profileId | big-endian |
+
+## Function 5 — ReadData (reading a page)
+
+Two overloads send the same function 5.
+
+Overload A `(sector, sectorAddr)` — request 4 bytes:
+
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | sector | big-endian |
-| 2 | 2 | sectorAddr (смещение внутри сектора) | big-endian |
+| 2 | 2 | sectorAddr (offset within the sector) | big-endian |
 
-Ответ: нужно минимум 16 байт; всё тело ответа копируется в выходной вектор
-(трассировка: «read %d bytes from sector %d sectorAddr %d»).
+Response: requires at least 16 bytes; the whole response body is copied into the output vector
+(trace: "read %d bytes from sector %d sectorAddr %d").
 
-Перегрузка B `(sector, sectorAddr, count)` — запрос 5 байт:
+Overload B `(sector, sectorAddr, count)` — request 5 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | sector | big-endian |
 | 2 | 2 | sectorAddr | big-endian |
-| 4 | 1 | count (ожидаемое число байт) | — |
+| 4 | 1 | count (expected number of bytes) | — |
 
-Ответ: нужно минимум `count` байт; тело копируется в выходной вектор.
+Response: requires at least `count` bytes; the body is copied into the output vector.
 
-## Функция 6 — BeginWrite (открыть запись страницы)
+## Function 6 — BeginWrite (open a page write)
 
-Запрос (6 байт):
+Request (6 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | sector | big-endian |
 | 2 | 2 | sectorAddr | big-endian |
-| 4 | 2 | длина записи (count) | big-endian |
+| 4 | 2 | write length (count) | big-endian |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 7 — WriteData (запись блока данных)
+## Function 7 — WriteData (writing a block of data)
 
-Запрос: ровно 16 байт данных. Входной вектор дополняется нулями до 16 байт, если он
-короче (если ровно 16 — без дополнения); больше 16 байт в одном вызове не отправляется.
+Request: exactly 16 bytes of data. The input vector is padded with zeros to 16 bytes if it is
+shorter (if exactly 16 — no padding); no more than 16 bytes are sent in one call.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 16 | данные (дополняются нулями до 16) | — |
+| 0 | 16 | data (padded with zeros to 16) | — |
 
-Ответ (нужно минимум 2 байта):
+Response (requires at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | значение (выходной параметр; счётчик/смещение записи) [?] | big-endian |
+| 0 | 2 | value (out-parameter; write counter/offset) [?] | big-endian |
 
-## Функция 8 — EndWrite (завершить запись)
+## Function 8 — EndWrite (finish the write)
 
-Запрос: пустой. Ответ не разбирается.
+Request: empty. The response is not decoded.
 
-## Функция 9 — ExecuteMacro
+## Function 9 — ExecuteMacro
 
-Запрос (4 байта):
+Request (4 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | sector [?] | big-endian |
 | 2 | 2 | sectorAddr [?] | big-endian |
 
-Ответ не разбирается. (Параметры в коде — `(int, int)`; имена по аналогии с ReadData.)
+The response is not decoded. (The parameters in the code are `(int, int)`; names are by analogy with ReadData.)
 
-## Функция 10 — GetCRC
+## Function 10 — GetCRC
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | sector | big-endian |
 
-В коде буфер выделен на 2 байта и значение пишется 16-битной перестановкой (big-endian),
-но указатель конца вектора стоит на +1 байт — вероятно артефакт кода [?].
-Ответ целиком копируется в выходной вектор (байты CRC).
+In the code the buffer is allocated for 2 bytes and the value is written with a 16-bit reorder (big-endian),
+but the vector's end pointer is at +1 byte — probably a code artifact [?].
+The entire response is copied into the output vector (CRC bytes).
 
-## Функция 11 — GetActiveProfileResolution
+## Function 11 — GetActiveProfileResolution
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс разрешения (resolution) | — |
+| 0 | 1 | resolution index | — |
 
-## Функция 12 — SetActiveProfileResolution
+## Function 12 — SetActiveProfileResolution
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс разрешения | — |
+| 0 | 1 | resolution index | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Нотификации — `onFeatureReport(event, data)`
+## Notifications — `onFeatureReport(event, data)`
 
-| Номер события | Payload | Событие |
+| Event number | Payload | Event |
 |---|---|---|
-| 1 | смещение 0, 1 байт | `Report::onActiveProfileResolutionChanged` (значение разрешения) [?] |
-| иное (ветка else) | смещение 0, 2 байта, big-endian | `Report::onProfileActivated` (profileId) [?] |
+| 1 | offset 0, 1 byte | `Report::onActiveProfileResolutionChanged` (resolution value) [?] |
+| other (else branch) | offset 0, 2 bytes, big-endian | `Report::onProfileActivated` (profileId) [?] |
 
-Сопоставление строк: отчёт для события 1 собирается из строки с суффиксом
-`...nged` (→ `onActiveProfileResolutionChanged`), ветка else — `onProfileActivated`;
-привязка номера к имени выведена по размеру поля и строке [?].
+String mapping: the report for event 1 is assembled from the string with the suffix
+`...nged` (→ `onActiveProfileResolutionChanged`), the else branch — `onProfileActivated`;
+the binding of number to name is inferred from the field size and the string [?].

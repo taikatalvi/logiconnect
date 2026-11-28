@@ -1,96 +1,96 @@
 # 0x8070 ColorLEDEffects
 
-Класс: `devio::Feature8070ColorLEDEffects`. В основном синхронный (vtable `+0x18`); есть
-асинхронные варианты `SetZoneEffectByIndexAsync`/`SetZoneEffectAsync` (vtable `+0x38`, лямбда
-отбрасывает ответ). Источники:,
+Class: `devio::Feature8070ColorLEDEffects`. Mostly synchronous (vtable `+0x18`); there are
+asynchronous variants `SetZoneEffectByIndexAsync`/`SetZoneEffectAsync` (vtable `+0x38`, the lambda
+discards the response). Sources:,
 .
 
-Смещения считаются от байта 4 пакета. Многобайтовые числовые поля — big-endian (виден байтсвоп).
-Цвета — сырые байты r, g, b (без байтсвопа).
+Offsets are counted from byte 4 of the packet. Multi-byte numeric fields are big-endian (a byteswap is visible).
+Colors are raw bytes r, g, b (without byteswap).
 
-Многие методы перед запросом вызывают vtable `+0xf8` (проверка версии/условия, вероятно
-`isVersion1OrLater`/наличие SW-control) и `enumerateZones` (кэш зон в `this+0x110..0x118`,
-элемент 0x20 байт). `enumerateZones` сам по себе не отдельная команда: он вызывает кэшированный
-GetInfo (vtable `+0xb0`) и в цикле GetZoneInfo (функция 1) по каждой зоне.
+Many methods, before the request, call vtable `+0xf8` (a version/condition check, probably
+`isVersion1OrLater`/presence of SW-control) and `enumerateZones` (a zone cache in `this+0x110..0x118`,
+element 0x20 bytes). `enumerateZones` is not itself a separate command: it calls the cached
+GetInfo (vtable `+0xb0`) and, in a loop, GetZoneInfo (function 1) for each zone.
 
-## Функция 0 — GetInfo
+## Function 0 — GetInfo
 
-Сигнатура: `GetInfo(int& zoneCount, NvCapability&, ExtCapability&)`. Запрос пустой.
+Signature: `GetInfo(int& zoneCount, NvCapability&, ExtCapability&)`. Request empty.
 
-Ответ (ненулевой, иначе errcode=2):
+Response (non-zero, otherwise errcode=2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneCount [?] | — |
 | 1 | 2 | nvCapability | big-endian |
 | 3 | 2 | extCapability | big-endian |
 
-## Функция 1 — GetZoneInfo
+## Function 1 — GetZoneInfo
 
-Сигнатура: `GetZoneInfo(int zoneIndex, ZoneInfo&)`. Требует enumerateZones. Запрос, 2 байта:
+Signature: `GetZoneInfo(int zoneIndex, ZoneInfo&)`. Requires enumerateZones. Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex | — |
 | 1 | 1 | 0 | — |
 
-Ответ (нужно минимум 5 байт; resp[0] должен совпасть с zoneIndex, иначе errcode=0x38):
+Response (requires at least 5 bytes; resp[0] must match zoneIndex, otherwise errcode=0x38):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | zoneIndex (эхо) | — |
+| 0 | 1 | zoneIndex (echo) | — |
 | 1 | 2 | fieldA [?] | big-endian |
 | 3 | 1 | fieldB [?] | — |
 | 4 | 1 | fieldC [?] | — |
 
-## Функция 2 — GetZoneEffectInfo
+## Function 2 — GetZoneEffectInfo
 
-Сигнатура: `GetZoneEffectInfo(int zoneIndex, int effectIndex, EffectInfo&)`. Запрос, 4 байта:
+Signature: `GetZoneEffectInfo(int zoneIndex, int effectIndex, EffectInfo&)`. Request, 4 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex | — |
 | 1 | 1 | effectIndex | — |
 | 2 | 2 | 0 | — |
 
-Ответ (нужно минимум 4 байта):
+Response (requires at least 4 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 2 | 2 | effectId [?] | big-endian |
 | 4 | 2 | fieldB [?] | big-endian |
 | 6 | 2 | fieldC [?] | big-endian |
 
-## Функция 3 — SetZoneEffectByIndex (+Async), SetZoneEffect, SetEffect
+## Function 3 — SetZoneEffectByIndex (+Async), SetZoneEffect, SetEffect
 
-Сигнатура: `SetZoneEffectByIndex(int zoneIndex, int effectIndex, std::vector<Byte> const&, bool async)`.
-При `async==true` — отправка через vtable `+0x38` (лямбда отбрасывает ответ), иначе `+0x18`.
+Signature: `SetZoneEffectByIndex(int zoneIndex, int effectIndex, std::vector<Byte> const&, bool async)`.
+When `async==true` — sent via vtable `+0x38` (the lambda discards the response), otherwise `+0x18`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex | — |
 | 1 | 1 | effectIndex | — |
-| 2 | N | blob параметров эффекта (копируется как есть) [?] | — |
+| 2 | N | effect parameter blob (copied as is) [?] | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-`SetZoneEffect(ZoneLocation, EffectId, vector, bool)` и `SetEffect(EffectId, vector, bool)` —
-вспомогательные: находят zoneIndex/effectIndex в кэше enumerateZones и вызывают
-SetZoneEffectByIndex (vtable `+0xd0`). Отдельной команды на проводе не добавляют.
+`SetZoneEffect(ZoneLocation, EffectId, vector, bool)` and `SetEffect(EffectId, vector, bool)` —
+helpers: they locate zoneIndex/effectIndex in the enumerateZones cache and call
+SetZoneEffectByIndex (vtable `+0xd0`). They do not add a separate command on the wire.
 
-## Функция 4 — GetNvConfig
+## Function 4 — GetNvConfig
 
-Сигнатура: `GetNvConfig(NvCapability, 5×unsigned char*)`. Запрос, 2 байта:
+Signature: `GetNvConfig(NvCapability, 5×unsigned char*)`. Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | nvCapability | big-endian |
 
-Ответ (нужно минимум 5 байт); порядок out-параметров в коде перепутан, байты ответа:
+Response (requires at least 5 bytes); the order of out-parameters in the code is jumbled, the response bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | → param_6 [?] | — |
 | 1 | 1 | → param_7 [?] | — |
@@ -98,180 +98,180 @@ SetZoneEffectByIndex (vtable `+0xd0`). Отдельной команды на п
 | 3 | 1 | → param_4 [?] | — |
 | 4 | 1 | → param_5 [?] | — |
 
-## Функция 5 — SetNvConfig
+## Function 5 — SetNvConfig
 
-Сигнатура: `SetNvConfig(NvCapability, unsigned char, unsigned char, unsigned char)`. Запрос, 5 байт:
+Signature: `SetNvConfig(NvCapability, unsigned char, unsigned char, unsigned char)`. Request, 5 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | nvCapability | big-endian |
 | 2 | 1 | param_3 [?] | — |
 | 3 | 1 | param_4 [?] | — |
 | 4 | 1 | param_5 [?] | — |
 
-## Функция 6 — GetLEDBinInfo
+## Function 6 — GetLEDBinInfo
 
-Сигнатура: `GetLEDBinInfo(int, LedBinIndex const&, LedBinInfo&)`. Запрос, 2 байта:
+Signature: `GetLEDBinInfo(int, LedBinIndex const&, LedBinInfo&)`. Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 (ledIndex?) [?] | — |
 | 1 | 1 | ledBinIndex | — |
 
-Ответ: четыре 16-битных значения big-endian на смещениях 2, 4, 6, 8 [?].
+Response: four 16-bit big-endian values at offsets 2, 4, 6, 8 [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 2 | 2 | fieldA [?] | big-endian |
 | 4 | 2 | fieldB [?] | big-endian |
 | 6 | 2 | fieldC [?] | big-endian |
 | 8 | 2 | fieldD [?] | big-endian |
 
-## Функция 7 — GetSWControl
+## Function 7 — GetSWControl
 
-Сигнатура: `GetSWControl(bool&, bool&)`. Запрос пустой. Ответ:
+Signature: `GetSWControl(bool&, bool&)`. Request empty. Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | flag1 (bool: байт != 0) | — |
-| 1 | 1 | flag2 (bool: байт != 0) | — |
+| 0 | 1 | flag1 (bool: byte != 0) | — |
+| 1 | 1 | flag2 (bool: byte != 0) | — |
 
-## Функция 8 — SetSWControl
+## Function 8 — SetSWControl
 
-Сигнатура: `SetSWControl(bool, bool)`. Запрос, 2 байта:
+Signature: `SetSWControl(bool, bool)`. Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | flag1 | — |
 | 1 | 1 | flag2 | — |
 
-## Функция 9 — GetEffectSettings
+## Function 9 — GetEffectSettings
 
-Сигнатура: `GetEffectSettings(int zoneIndex, int& effectIndex, std::vector<Byte>&)`. Запрос, 2 байта:
+Signature: `GetEffectSettings(int zoneIndex, int& effectIndex, std::vector<Byte>&)`. Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex | — |
 | 1 | 1 | 0 | — |
 
-Ответ: байт 0 → effectIndex, байты 1+ → вектор настроек эффекта (blob) [?].
+Response: byte 0 → effectIndex, bytes 1+ → effect settings vector (blob) [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | effectIndex [?] | — |
-| 1 | N | blob настроек эффекта | — |
+| 1 | N | effect settings blob | — |
 
-## Функция 10 — ClearEffectSettings
+## Function 10 — ClearEffectSettings
 
-Сигнатура: `ClearEffectSettings(int zoneIndex)`. Требует enumerateZones. Запрос, 2 байта:
+Signature: `ClearEffectSettings(int zoneIndex)`. Requires enumerateZones. Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex | — |
 | 1 | 1 | 0 | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 11 — SetCyclingSense
+## Function 11 — SetCyclingSense
 
-Сигнатура: `SetCyclingSense(int)`. Запрос, 2 байта:
+Signature: `SetCyclingSense(int)`. Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | cyclingSense | — |
 | 1 | 1 | 0 | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 12 — GetCurrentColor
+## Function 12 — GetCurrentColor
 
-Сигнатура: `GetCurrentColor(int zoneIndex, int& r, int& g, int& b)`. Требует enumerateZones.
-Запрос, 2 байта:
+Signature: `GetCurrentColor(int zoneIndex, int& r, int& g, int& b)`. Requires enumerateZones.
+Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex | — |
 | 1 | 1 | 0 | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 1 | 1 | r | — |
 | 2 | 1 | g | — |
 | 3 | 1 | b | — |
 
-## Функция 13 — SynchronizeEffect
+## Function 13 — SynchronizeEffect
 
-Сигнатура: `SynchronizeEffect(int zoneIndex, int)`. Требует enumerateZones. Запрос, 3 байта:
+Signature: `SynchronizeEffect(int zoneIndex, int)`. Requires enumerateZones. Request, 3 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex | — |
 | 1 | 2 | param_2 [?] | big-endian |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 14 — GetZoneEffect
+## Function 14 — GetZoneEffect
 
-Сигнатура: `GetZoneEffect(int zoneIndex, int& effectIndex, std::vector<Byte>&, bool persist)`.
-Требует enumerateZones. Запрос, 2 байта:
+Signature: `GetZoneEffect(int zoneIndex, int& effectIndex, std::vector<Byte>&, bool persist)`.
+Requires enumerateZones. Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex | — |
 | 1 | 1 | persist (bool) | — |
 
-Ответ: байт 1 → effectIndex, байты 2+ (до 10) → вектор параметров эффекта (blob) [?].
+Response: byte 1 → effectIndex, bytes 2+ (up to 10) → effect parameter vector (blob) [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 1 | 1 | effectIndex [?] | — |
-| 2 | ≤10 | blob параметров эффекта | — |
+| 2 | ≤10 | effect parameter blob | — |
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
 `onFeatureReport(int event, vector<Byte> const& payload)` @ `10044e414`.
 
-Разобрано полностью. Обрабатывается **только событие `event == 0`** (строка
-`if (param_1 != 0) goto <выход>`); любой другой номер события молча игнорируется. Условие по
-длине: `payload >= 4` байт (иначе выход без обработки).
+Fully decoded. **Only event `event == 0`** is handled (the line
+`if (param_1 != 0) goto <exit>`); any other event number is silently ignored. Length condition:
+`payload >= 4` bytes (otherwise exit without processing).
 
-Весь payload копируется целиком (`operator_new(size)` + `memcpy`, без разбора на поля) и
-упаковывается в `Report`, который отдаётся через
-`Producer<IIFeature8070ColorLEDEffects::Report>::produce` (`this+0xb0`). Трассировочная строка
-Report'а — полностью: **`IFeature8070ColorLEDEffects::Report::onSyncReport`** (т.е. событие 0 —
-«sync report»). Разбивки payload на именованные поля в коде нет — наружу уходят сырые байты
-отчёта, разбор оставлен верхнему слою.
+The entire payload is copied whole (`operator_new(size)` + `memcpy`, without decoding into fields) and
+packed into a `Report`, which is handed out via
+`Producer<IIFeature8070ColorLEDEffects::Report>::produce` (`this+0xb0`). The Report's trace string
+is, in full: **`IFeature8070ColorLEDEffects::Report::onSyncReport`** (that is, event 0 is a
+"sync report"). There is no breakdown of the payload into named fields in the code — raw report
+bytes go out, with decoding left to the upper layer.
 
-| Событие | Payload | Поле |
+| Event | Payload | Field |
 |---|---|---|
-| 0 (`onSyncReport`) | весь payload (≥4 байт) | сырые байты отчёта, без разбора |
-| ≠0 | — | игнорируется |
+| 0 (`onSyncReport`) | entire payload (≥4 bytes) | raw report bytes, undecoded |
+| ≠0 | — | ignored |
 
-Про NEON: в прологе Report'а видны 128-битные `ldr q0 / str q0` — это копирование 48-байтовой
-константы (той самой строки `IFeature8070ColorLEDEffects::Report::onSyncReport…`) в поле имени
-Report'а, а не «NEON-перестановка» байтов payload (ср. прецедент 0x8123). Сам payload копируется
-обычным `memcpy`.
+About NEON: in the Report prologue, 128-bit `ldr q0 / str q0` are visible — this is copying a 48-byte
+constant (the very `IFeature8070ColorLEDEffects::Report::onSyncReport…` string) into the Report's name
+field, not a "NEON reordering" of payload bytes (cf. the 0x8123 precedent). The payload itself is copied
+with an ordinary `memcpy`.
 
-## Дескриптор эффекта (по методам-строителям)
+## Effect descriptor (from the builder methods)
 
-Методы-строители `SetZoneEffectByIndex` (`10044c014`, +Async `10044c678`), `SetZoneEffect`,
-`SetEffect` **не интерпретируют дескриптор эффекта**. Буфер запроса собирается так:
+The builder methods `SetZoneEffectByIndex` (`10044c014`, +Async `10044c678`), `SetZoneEffect`,
+`SetEffect` **do not interpret the effect descriptor**. The request buffer is assembled as follows:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex (`param_1`) | — |
 | 1 | 1 | effectIndex (`param_2`) | — |
-| 2 | N | дескриптор эффекта — вектор `param_3`, копируется байт-в-байт (`__append` + скалярный цикл) | — |
+| 2 | N | effect descriptor — vector `param_3`, copied byte-for-byte (`__append` + scalar loop) | — |
 
-Внутренняя раскладка дескриптора (тип эффекта, RGB-цвета, зона/index, период/скорость, яркость)
-**из этих классов не извлекается**: `param_3` приходит готовым `std::vector<Byte>` из верхнего
-(бизнес-/JS) слоя и копируется как непрозрачный blob. Ни фиксированных смещений, ни имён полей, ни
-записи RGB/скорости/яркости в коде фичи нет. Скалярный цикл копирования — не NEON.
+The internal layout of the descriptor (effect type, RGB colors, zone/index, period/speed, brightness)
+**is not extracted from these classes**: `param_3` arrives as a ready `std::vector<Byte>` from the
+upper (business/JS) layer and is copied as an opaque blob. There are no fixed offsets, no field names,
+and no writing of RGB/speed/brightness in the feature's code. The copy loop is scalar — not NEON.
 
-Косвенные данные о дескрипторе (единственное, что парсится в коде фичи):
-- `GetZoneEffect` (функция 14): ответ → `effectIndex` (resp[1]) + blob параметров эффекта
- resp[2..], **не более 10 байт** (`if (9 < len) len = 10`). То есть дескриптор ≤10 байт.
-- `GetCurrentColor` (функция 12): цвет зоны отдаётся как сырые `r,g,b` (resp[1..3], без байтсвопа).
- Это подтверждает: цвета — сырые байты r/g/b, но их позиция внутри дескриптора в коде не названа.
+Indirect data about the descriptor (the only thing parsed in the feature's code):
+- `GetZoneEffect` (function 14): response → `effectIndex` (resp[1]) + effect parameter blob
+ resp[2..], **no more than 10 bytes** (`if (9 < len) len = 10`). That is, the descriptor is ≤10 bytes.
+- `GetCurrentColor` (function 12): the zone color is handed out as raw `r,g,b` (resp[1..3], without byteswap).
+ This confirms: colors are raw r/g/b bytes, but their position inside the descriptor is not named in the code.

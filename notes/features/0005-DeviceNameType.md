@@ -1,61 +1,61 @@
 # 0x0005 DeviceNameType
 
-Класс: `devio::Feature0005DeviceNameType` (синхронный).
+Class: `devio::Feature0005DeviceNameType` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Все три функции вызываются через слот `+0x18` с последним аргументом 1 (кэширование
-ответа включено).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+All three functions are called via slot `+0x18` with the last argument 1 (response caching
+enabled).
 
-## Функция 0 — GetCount
+## Function 0 — GetCount
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт, пустой ответ — ошибка):
+Response (at least 1 byte required, an empty response is an error):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | count — длина имени в символах |
+| 0 | 1 | count — the name length in characters |
 
-Строка трассировки: `GetCount(*count = %d)`. Что count — это длина имени, видно из
-`GetDeviceName(std::string*)` (см. ниже).
+Trace string: `GetCount(*count = %d)`. That count is the name length is visible from
+`GetDeviceName(std::string*)` (see below).
 
-## Функция 1 — GetDeviceName
+## Function 1 — GetDeviceName
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | смещение первого символа запрашиваемого куска (в коде аргумент без имени) |
+| 0 | 1 | offset of the first character of the requested chunk (in the code an argument without a name) |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | весь ответ | кусок имени — отдаётся вызывающему целиком, без проверки длины |
+| 0 | the whole response | a chunk of the name — given to the caller in full, without a length check |
 
-Перегрузка `GetDeviceName(std::string*)` собирает имя целиком: берёт count функцией 0,
-затем в цикле вызывает функцию 1 со смещением, равным числу уже полученных байт, и
-дописывает весь ответ; пустой ответ — ошибка. В конце буфер обрезается/дополняется
-ровно до count байт (так отбрасывается хвост последнего пакета).
+The overload `GetDeviceName(std::string*)` assembles the whole name: it takes count with function 0,
+then in a loop calls function 1 with an offset equal to the number of bytes already received, and
+appends the whole response; an empty response is an error. At the end the buffer is truncated/padded
+to exactly count bytes (this discards the tail of the last packet).
 
-## Функция 2 — GetDeviceType
+## Function 2 — GetDeviceType
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт):
+Response (at least 1 byte required):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | type — значение перечисления `IFeature0005DeviceNameType::Type` |
+| 0 | 1 | type — a value of the `IFeature0005DeviceNameType::Type` enumeration |
 
-Строка трассировки: `GetDeviceType(*type = %d)`. Две перегрузки (`Byte*` и `Type&`)
-шлют одну и ту же команду. Значения перечисления в этом коде не расшифрованы.
+Trace string: `GetDeviceType(*type = %d)`. Two overloads (`Byte*` and `Type&`)
+send the same command. The enumeration values are not decoded in this code.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.
 
-## Не разобрано
+## Not decoded
 
-- Хвост `GetDeviceName(std::string*)` (преобразование буфера в строку, около 60 строк) —
- к формату пакетов не относится, не читал.
+- The tail of `GetDeviceName(std::string*)` (converting the buffer to a string, about 60 lines) —
+ not related to the packet format, not read.

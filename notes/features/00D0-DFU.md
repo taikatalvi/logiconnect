@@ -1,83 +1,83 @@
 # 0x00D0 DFU
 
-Класс: `devio::Feature00d0DFU` (асинхронный).
+Class: `devio::Feature00d0DFU` (asynchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-Общий результат `DfuCmdDataResult` (лямбды `DfuStart` и `DfuCmdData` одинаковы):
+Common result `DfuCmdDataResult` (the `DfuStart` and `DfuCmdData` lambdas are identical):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 4 | в этих лямбдах отдельно не читаются (в уведомлении это 32-битное число, см. ниже) |
-| 4 | 1 | `DfuStatus` (тип виден из сигнатур `DfuStart`/`DfuCmdDataN`; значения перечисления не видны) |
-| 0… | весь ответ | копируется целиком как сырые данные результата |
+| 0 | 4 | not read separately in these lambdas (in the notification this is a 32-bit number, see below) |
+| 4 | 1 | `DfuStatus` (the type is visible from the `DfuStart`/`DfuCmdDataN` signatures; the enumeration values are not visible) |
+| 0… | the whole response | copied in full as raw result data |
 
-Проверки минимальной длины перед чтением байта 4 в лямбдах нет.
+There is no minimum length check before reading byte 4 in the lambdas.
 
-## Функции 0–3 — DfuCmdData0 … DfuCmdData3 [?]
+## Functions 0–3 — DfuCmdData0 … DfuCmdData3 [?]
 
-`DfuCmdData(int n, vector<Byte> data)` отправляет запрос через слот vtable `+0x38`, но аргументы
-этого вызова в коде потеряны, поэтому номер функции напрямую не виден. `DfuCmdData0..3`
-вызывают `DfuCmdData` с `n` = 0, 1, 2, 3. То, что `n` и есть номер функции, — вывод, а не
-наблюдение [?].
+`DfuCmdData(int n, vector<Byte> data)` sends a request via vtable slot `+0x38`, but the arguments
+of this call are lost in the code, so the function number is not directly visible. `DfuCmdData0..3`
+call `DfuCmdData` with `n` = 0, 1, 2, 3. That `n` is the function number is an inference, not an
+observation [?].
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | переменный | вектор данных вызывающего, передаётся без изменений; внутренняя структура в этом классе не строится |
+| 0 | variable | the caller's data vector, passed unchanged; the internal structure is not built in this class |
 
-Ответ: `DfuCmdDataResult` (см. выше).
+Response: `DfuCmdDataResult` (see above).
 
 ### DFUSendPacket / DFUSendPacketAsync / DFUSendPacketAsync_WithResult
 
-Собственной функции нет: вызывают `DfuCmdData((packetNum + 1) & 3, data)`, где `packetNum` — первый
-параметр (`unsigned int`). Строка трассировки: `DFUSendPacket:Sending packet : 0x%04x`.
+There is no own function: they call `DfuCmdData((packetNum + 1) & 3, data)`, where `packetNum` is the first
+parameter (`unsigned int`). Trace string: `DFUSendPacket:Sending packet : 0x%04x`.
 
-- `DFUSendPacketAsync` после ответа отдаёт подписчикам `IIFeature00d0DFU::Report` (метод
- `onDfuSt…atus`, имя в строке обрезано [?]) пару: `packetNum + 1` [?] и сырые данные ответа.
-- `DFUSendPacketAsync_WithResult` возвращает `DfuStatus`, сырые данные и `packetNum + 1`.
-- `DFUSendPacket` — синхронная обёртка над слотом `+0xb8`.
+- `DFUSendPacketAsync`, after the response, gives to the subscribers of `IIFeature00d0DFU::Report` (method
+ `onDfuSt…atus`, the name in the string is truncated [?]) a pair: `packetNum + 1` [?] and the raw response data.
+- `DFUSendPacketAsync_WithResult` returns `DfuStatus`, the raw data and `packetNum + 1`.
+- `DFUSendPacket` — a synchronous wrapper over slot `+0xb8`.
 
-## Функция 4 — DfuStart
+## Function 4 — DfuStart
 
-Вызов `+0x38` с номером функции 4 виден явно.
+The `+0x38` call with function number 4 is visible explicitly.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | переменный | вектор данных вызывающего, передаётся без изменений; структура в этом классе не строится |
+| 0 | variable | the caller's data vector, passed unchanged; the structure is not built in this class |
 
-Ответ: `DfuCmdDataResult` (см. выше).
+Response: `DfuCmdDataResult` (see above).
 
-## Функция 5 — Restart / RestartAsync
+## Function 5 — Restart / RestartAsync
 
-Сигнатура: `RestartAsync(int)`. Отправка через слот `+0x28` (`future<void>`), номер функции 5.
-`Restart` — синхронная обёртка (слот `+200`).
+Signature: `RestartAsync(int)`. Sending via slot `+0x28` (`future<void>`), function number 5.
+`Restart` — a synchronous wrapper (slot `+200`).
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | младший байт параметра `int`; имя в коде не видно [?] |
+| 0 | 1 | low byte of the `int` parameter; the name is not visible in the code [?] |
 
-Ответ: не разбирается.
+Response: not parsed.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport(event, data)` — номер события не проверяется, любой отчёт обрабатывается одинаково.
-Нужно минимум 3 байта (иначе код ошибки 2), хотя читаются 4:
+`onFeatureReport(event, data)` — the event number is not checked, any report is handled the same way.
+At least 3 bytes are required (otherwise error code 2), although 4 are read:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 4 | 32-битное число, big-endian. Уходит подписчику в то же место, куда `DFUSendPacketAsync` кладёт номер пакета, — вероятно, номер пакета [?] |
-| 0… | весь отчёт | копируется целиком как сырые данные (в них по аналогии с ответом байт 4 — статус [?], здесь он отдельно не читается) |
+| 0 | 4 | a 32-bit number, big-endian. It goes to the subscriber in the same place where `DFUSendPacketAsync` puts the packet number — probably the packet number [?] |
+| 0… | the whole report | copied in full as raw data (in it, by analogy with the response, byte 4 is the status [?], here it is not read separately) |
 
-Вызывается метод подписчика `IIFeature00d0DFU::Report::onDfuSt…atus` (имя обрезано [?]).
+The subscriber method `IIFeature00d0DFU::Report::onDfuSt…atus` is called (the name is truncated [?]).
 
-## Не разобрано
+## Not decoded
 
-- Номер функции в `DfuCmdData` — аргументы вызова `+0x38` не сохранены в коде.
-- Формат данных внутри векторов `DfuStart` и `DfuCmdData` — формируется вне этого класса.
-- Значения перечисления `DfuStatus`.
+- The function number in `DfuCmdData` — the arguments of the `+0x38` call are not preserved in the code.
+- The format of the data inside the `DfuStart` and `DfuCmdData` vectors — formed outside this class.
+- The values of the `DfuStatus` enumeration.

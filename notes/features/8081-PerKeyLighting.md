@@ -1,126 +1,126 @@
 # 0x8081 PerKeyLighting
 
-Класс: `devio::Feature8081PerKeyLighting` (есть и синхронные, и асинхронные варианты).
+Class: `devio::Feature8081PerKeyLighting` (there are both synchronous and asynchronous variants).
 
-Это НЕ то же, что `0x8080 PerKeyLighting` — отдельный класс с другим протоколом.
+This is NOT the same as `0x8080 PerKeyLighting` — a separate class with a different protocol.
 
-Каждый Set-метод имеет синхронную форму (`Set…`, через vtable `+0x18`), асинхронную
-(`Set…_Async`, через vtable `+0x38`) и общий сборщик пакета `…_Command`, который формирует
-буфер и вызывает `(**(code**)(*builder + 0x30))(builder, <func>, &buf, out)`. Номера функций
-совпадают с `02-feature-functions.md`. Смещения считаются от байта 4 пакета.
+Each Set method has a synchronous form (`Set…`, via vtable `+0x18`), an asynchronous one
+(`Set…_Async`, via vtable `+0x38`) and a common packet assembler `…_Command`, which forms
+the buffer and calls `(**(code**)(*builder + 0x30))(builder, <func>, &buf, out)`. The function numbers
+match `02-feature-functions.md`. Offsets are counted from byte 4 of the packet.
 
-Во всех асинхронных Set/FrameEnd лямбдах ответ отбрасывается (`promise<void>`), то есть это
-просто подтверждения без полезных данных.
+In all asynchronous Set/FrameEnd lambdas the response is discarded (`promise<void>`), that is, these are
+just confirmations without useful data.
 
-Цвета — сырые RGB-байты (r, g, b), без байтсвопа.
+Colors are raw RGB bytes (r, g, b), without byteswap.
 
-## Функция 0 — GetInfo
+## Function 0 — GetInfo
 
-Сигнатура: `GetInfo(LightingInfo&)`.
+Signature: `GetInfo(LightingInfo&)`.
 
-Запрос, 2 байта — берутся из первых 2 байт входной структуры `LightingInfo` (назначение
-неясно, вероятно селектор/тип) [?]:
+Request, 2 bytes — taken from the first 2 bytes of the input `LightingInfo` structure (purpose
+unclear, probably a selector/type) [?]:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | LightingInfo[0..1] на входе [?] | — |
+| 0 | 2 | LightingInfo[0..1] on input [?] | — |
 
-Ответ (нужно минимум 15 байт, иначе errcode=2): копируется 16 байт в структуру `LightingInfo`.
-Разбивка полей из кода не раскрыта — это сырой блок:
+Response (requires at least 15 bytes, otherwise errcode=2): 16 bytes are copied into the `LightingInfo` structure.
+The field breakdown is not revealed in the code — this is a raw block:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 16 | LightingInfo (сырой блок, поля не именованы) [?] | — |
+| 0 | 16 | LightingInfo (raw block, fields not named) [?] | — |
 
-## Функция 1 — SetIndividualRgbZones
+## Function 1 — SetIndividualRgbZones
 
-Сигнатура: `SetIndividualRgbZones(std::vector<RgbIndividualZones>)` (+ `_Async`).
-Собирается в `IndividualRgbZones_Command`. Буфер 16 байт. Каждый элемент `RgbIndividualZones` —
-4 байта, укладываются подряд с offset 0 (до 4 зон):
+Signature: `SetIndividualRgbZones(std::vector<RgbIndividualZones>)` (+ `_Async`).
+Assembled in `IndividualRgbZones_Command`. 16-byte buffer. Each `RgbIndividualZones` element is
+4 bytes, laid out consecutively from offset 0 (up to 4 zones):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4×N | для каждой зоны: [zoneID, r, g, b] (N≤4) | — |
+| 0 | 4×N | for each zone: [zoneID, r, g, b] (N≤4) | — |
 
-Ответ — подтверждение (без данных).
+Response — confirmation (without data).
 
-## Функция 2 — SetConsecutiveRgbZones
+## Function 2 — SetConsecutiveRgbZones
 
-Сигнатура: `SetConsecutiveRgbZones(ConsecutiveRgbZones)` (+ `_Async`).
-Собирается в `ConsecutiveRgbZones_Command`. Буфер 16 байт: байт 0 — стартовая зона, далее
-RGB-тройки из вектора (до 5 зон):
+Signature: `SetConsecutiveRgbZones(ConsecutiveRgbZones)` (+ `_Async`).
+Assembled in `ConsecutiveRgbZones_Command`. 16-byte buffer: byte 0 — the start zone, then
+RGB triples from the vector (up to 5 zones):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | startZoneID | — |
-| 1 | 3×N | RGB подряд (r, g, b на зону), N≤5 | — |
+| 1 | 3×N | RGB consecutively (r, g, b per zone), N≤5 | — |
 
-Ответ — подтверждение.
+Response — confirmation.
 
-## Функция 3 — SetConsecutiveRgbZonesDeltaCompression_5bit
+## Function 3 — SetConsecutiveRgbZonesDeltaCompression_5bit
 
-Сигнатура: `SetConsecutiveRgbZonesDeltaCompression_5bit(ConsecutiveRgbZonesDeltaCompression_5bit)` (+ `_Async`).
-Собирается в `ConsecutiveRgbZonesDeltaCompression_5bit_Command`. Буфер 16 байт:
+Signature: `SetConsecutiveRgbZonesDeltaCompression_5bit(ConsecutiveRgbZonesDeltaCompression_5bit)` (+ `_Async`).
+Assembled in `ConsecutiveRgbZonesDeltaCompression_5bit_Command`. 16-byte buffer:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | startZoneID (struct+8) [?] | — |
-| 1 | 15 | 5-битный delta-сжатый RGB-блок (struct+9 и struct+0x10) [?] | — |
+| 1 | 15 | 5-bit delta-compressed RGB block (struct+9 and struct+0x10) [?] | — |
 
-Ответ — подтверждение.
+Response — confirmation.
 
-## Функция 4 — SetConsecutiveRgbZonesDeltaCompression_4bit
+## Function 4 — SetConsecutiveRgbZonesDeltaCompression_4bit
 
-Сигнатура: `SetConsecutiveRgbZonesDeltaCompression_4bit(ConsecutiveRgbZonesDeltaCompression_4bit)` (+ `_Async`).
-Собирается в `ConsecutiveRgbZonesDeltaCompression_4bit_Command`. Раскладка та же, что у 5-битной
-версии, но функция 4:
+Signature: `SetConsecutiveRgbZonesDeltaCompression_4bit(ConsecutiveRgbZonesDeltaCompression_4bit)` (+ `_Async`).
+Assembled in `ConsecutiveRgbZonesDeltaCompression_4bit_Command`. The same layout as the 5-bit
+version, but function 4:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | startZoneID [?] | — |
-| 1 | 15 | 4-битный delta-сжатый RGB-блок [?] | — |
+| 1 | 15 | 4-bit delta-compressed RGB block [?] | — |
 
-Ответ — подтверждение.
+Response — confirmation.
 
-## Функция 5 — SetRangeRgbZones
+## Function 5 — SetRangeRgbZones
 
-Сигнатура: `SetRangeRgbZones(RangeRgbZones)` (+ `_Async`).
-Собирается в `RangeRgbZones_Command`. Буфер 16 байт. Каждый элемент — 5 байт, подряд с offset 0
-(до 3 диапазонов):
+Signature: `SetRangeRgbZones(RangeRgbZones)` (+ `_Async`).
+Assembled in `RangeRgbZones_Command`. 16-byte buffer. Each element is 5 bytes, consecutively from offset 0
+(up to 3 ranges):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 5×N | для каждого диапазона: [firstZoneID, lastZoneID, r, g, b] (N≤3) | — |
+| 0 | 5×N | for each range: [firstZoneID, lastZoneID, r, g, b] (N≤3) | — |
 
-Ответ — подтверждение.
+Response — confirmation.
 
-## Функция 6 — SetRgbZonesSingleValue
+## Function 6 — SetRgbZonesSingleValue
 
-Сигнатура: `SetRgbZonesSingleValue(RgbZonesSingleValue)` (+ `_Async`).
-Собирается в `RgbZonesSingleValue_Command`. Буфер 16 байт: байты 0..2 — один RGB-цвет, далее
-список ID зон (байты):
+Signature: `SetRgbZonesSingleValue(RgbZonesSingleValue)` (+ `_Async`).
+Assembled in `RgbZonesSingleValue_Command`. 16-byte buffer: bytes 0..2 — a single RGB color, then
+a list of zone IDs (bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 3 | единый цвет: r, g, b | — |
-| 3 | N | список zoneID (N≤13) | — |
+| 0 | 3 | single color: r, g, b | — |
+| 3 | N | list of zoneID (N≤13) | — |
 
-Ответ — подтверждение.
+Response — confirmation.
 
-## Функция 7 — FrameEnd
+## Function 7 — FrameEnd
 
-Сигнатура: `FrameEnd(PersistenceOptions, unsigned int, unsigned int)` (+ `_Async`).
-Собирается в `FrameEnd_Command`. Буфер 5 байт:
+Signature: `FrameEnd(PersistenceOptions, unsigned int, unsigned int)` (+ `_Async`).
+Assembled in `FrameEnd_Command`. 5-byte buffer:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | persistenceOptions | — |
 | 1 | 2 | param_4 [?] | big-endian |
 | 3 | 2 | param_5 [?] | big-endian |
 
-Назначение двух 16-битных значений (например число кадров/задержка) из кода не видно [?].
-Ответ — подтверждение.
+The purpose of the two 16-bit values (for example number of frames/delay) is not visible in the code [?].
+Response — confirmation.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.

@@ -1,57 +1,57 @@
 # 0x4531 MultiPlatform
 
-Класс: `devio::Feature4531MultiPlatform` (синхронные методы через vtable `+0x18`; `onFeatureReport` публикует событие).
+Class: `devio::Feature4531MultiPlatform` (synchronous methods via vtable `+0x18`; `onFeatureReport` publishes an event).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Имена полей взяты из строк трассировки `xTrace2a`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Field names are taken from the `xTrace2a` trace strings.
 
-## Функция 0 — GetFeatureInfos
+## Function 0 — GetFeatureInfos
 
-Синхронный вызов `+0x18`, func 0. Параметров нет.
-Трассировка: `GetFeatureInfos(*capabilityMask = %d, numPlatforms = %d numPlatformDescr=%d numHosts=%d currentHost=%d currentHostPlatform=%d )`.
+Synchronous call `+0x18`, func 0. No parameters.
+Trace: `GetFeatureInfos(*capabilityMask = %d, numPlatforms = %d numPlatformDescr=%d numHosts=%d currentHost=%d currentHostPlatform=%d )`.
 
-Ответ (нужно минимум 7 байт, иначе `ErrorStatus = 2`):
+Response (at least 7 bytes required, otherwise `ErrorStatus = 2`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | capabilityMask (аргумент `int&`) | big-endian (`b0<<8 \| b1`) |
+| 0 | 2 | capabilityMask (argument `int&`) | big-endian (`b0<<8 \| b1`) |
 | 2 | 1 | numPlatforms | — |
 | 3 | 1 | numPlatformDescr | — |
 | 4 | 1 | numHosts | — |
 | 5 | 1 | currentHost | — |
 | 6 | 1 | currentHostPlatform | — |
 
-## Функция 1 — GetPlatformDescriptor
+## Function 1 — GetPlatformDescriptor
 
-Синхронный вызов `+0x18`, func 1. Аргумент — `short` индекс платформы (пишется младший байт).
-Трассировка имён полей не даёт: `GetPlatformDescriptor`.
+Synchronous call `+0x18`, func 1. Argument — `short` platform index (the low byte is written).
+The trace gives no field names: `GetPlatformDescriptor`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс платформы (младший байт `short`) | — |
+| 0 | 1 | platform index (low byte of `short`) | — |
 
-Ответ (нужно минимум 16 байт): всё тело ответа копируется как есть в `std::vector<Byte>` (аргумент `vector<Byte>*`); структура дескриптора в коде не разбирается.
+Response (at least 16 bytes required): the entire response body is copied as is into a `std::vector<Byte>` (argument `vector<Byte>*`); the descriptor structure is not decoded in the code.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | ≥16 | дескриптор платформы (сырые байты) | прямое копирование (без перестановки) |
+| 0 | ≥16 | platform descriptor (raw bytes) | direct copy (no swapping) |
 
-## Функция 2 — GetHostPlatform
+## Function 2 — GetHostPlatform
 
-Синхронный вызов `+0x18`, func 2. Аргумент — `short` индекс хоста (пишется младший байт).
-Трассировка: `GetHostPlatform(*hostIndex= %d *status = %d platform = %d *platformSource=%d *autoplatform =%d *autoDescr=%d )`.
+Synchronous call `+0x18`, func 2. Argument — `short` host index (the low byte is written).
+Trace: `GetHostPlatform(*hostIndex= %d *status = %d platform = %d *platformSource=%d *autoplatform =%d *autoDescr=%d )`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | hostIndex (младший байт `short`) | — |
+| 0 | 1 | hostIndex (low byte of `short`) | — |
 
-Ответ (нужно минимум 6 байт):
+Response (at least 6 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | hostIndex | — |
 | 1 | 1 | status | — |
@@ -60,29 +60,29 @@
 | 4 | 1 | autoplatform | — |
 | 5 | 1 | autoDescr | — |
 
-## Функция 3 — setHostPlatform
+## Function 3 — setHostPlatform
 
-Синхронный вызов `+0x18`, func 3. Аргументы `(short, short)`; трассировка имён не даёт (`setHostPlatform`). Порядок полей — из порядка аргументов.
+Synchronous call `+0x18`, func 3. Arguments `(short, short)`; the trace gives no names (`setHostPlatform`). The field order follows the argument order.
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | hostIndex (param_1, младший байт) [?] | — |
-| 1 | 1 | platform (param_2, младший байт) [?] | — |
+| 0 | 1 | hostIndex (param_1, low byte) [?] | — |
+| 1 | 1 | platform (param_2, low byte) [?] | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 100414758
 
-Публикует `IIFeature4531MultiPlatform::Report`. Номер события (`event`) в коде не проверяется. Нужно минимум 3 байта; читаются байты 0–2 (сохраняются как `ushort` в поля Report). Имён полей в коде нет.
+Publishes `IIFeature4531MultiPlatform::Report`. The event number (`event`) is not checked in the code. At least 3 bytes required; bytes 0–2 are read (stored as `ushort` in the Report fields). There are no field names in the code.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 [?] | — |
-| 1 | 1 | байт 1 [?] | — |
-| 2 | 1 | байт 2 [?] | — |
+| 0 | 1 | byte 0 [?] | — |
+| 1 | 1 | byte 1 [?] | — |
+| 2 | 1 | byte 2 [?] | — |
 
-Если данных меньше 3 байт, выставляется `ErrorStatus = 2`.
+If there are fewer than 3 bytes of data, `ErrorStatus = 2` is set.

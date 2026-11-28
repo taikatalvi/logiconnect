@@ -1,40 +1,40 @@
 # 0x1B04 SpecialKeys (reprogrammable keys/buttons v4)
 
-Класс: `devio::Feature1B04SpecialKeys` (асинхронный, команды через слот vtable `+0x38`,
-разбор ответа — в лямбдах; плюс тонкие синхронные обёртки).
+Class: `devio::Feature1B04SpecialKeys` (asynchronous, commands via vtable slot `+0x38`,
+response parsing in lambdas; plus thin synchronous wrappers).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Номера функций 0–5 подтверждены в notes/02.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Function numbers 0–5 confirmed in notes/02.
 
-Синхронные обёртки:
-- `GetCount`, `GetCtrlIdInfo`, `GetCtrlIdReporting`, `GetCapabilities` (вторые перегрузки,
- 376/520/424/376 байт) — ждут соответствующий асинхронный future и копируют поля результата.
-- `SetCtrlIdReporting`, `ResetAllCidReportSettings` — вызывают `*Async`-варианты.
+Synchronous wrappers:
+- `GetCount`, `GetCtrlIdInfo`, `GetCtrlIdReporting`, `GetCapabilities` (the second overloads,
+ 376/520/424/376 bytes) — await the corresponding asynchronous future and copy the result fields.
+- `SetCtrlIdReporting`, `ResetAllCidReportSettings` — call the `*Async` variants.
 
-Имена отдельных битов флагов в трассировке не встречаются; где ниже приведён смысл бита,
-он взят из стандарта HID++ 0x1B04 и помечен [?].
+The names of individual flag bits do not appear in the trace; where a bit's meaning is given below,
+it is taken from the HID++ 0x1B04 standard and marked [?].
 
-## Функция 0 — GetCount
+## Function 0 — GetCount
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (лямбда; если пусто — дополняется 1 нулевым байтом):
+Response (lambda; if empty — padded with 1 zero byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число control ID | — |
+| 0 | 1 | count — number of control IDs | — |
 
-## Функция 1 — GetCtrlIdInfo
+## Function 1 — GetCtrlIdInfo
 
-Запрос (cached-флаг команды = 1):
+Request (command cached flag = 1):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | index — порядковый номер control ID | — |
+| 0 | 1 | index — ordinal of the control ID | — |
 
-Ответ (лямбда; дополняется нулями до 10 байт) — структура `GetCtrlIdInfoResponse`:
+Response (lambda; padded with zeros to 10 bytes) — structure `GetCtrlIdInfoResponse`:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 | 2 | 2 | taskId (tid) | big-endian |
@@ -44,89 +44,89 @@
 | 7 | 1 | gmask [?] | — |
 | 8 | 1 | additionalFlags [?] | — |
 
-Имена полей по смещениям 5–8 даны по стандарту 0x1B04 (в коде поля безымянные) [?].
+The names of the fields at offsets 5–8 are given per the 0x1B04 standard (the fields are unnamed in the code) [?].
 
-## Функция 2 — GetCtrlIdReporting
+## Function 2 — GetCtrlIdReporting
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 
-Ответ (лямбда; дополняется нулями до 6 байт) — структура `GetCtrlIdReportingResponse`:
+Response (lambda; padded with zeros to 6 bytes) — structure `GetCtrlIdReportingResponse`:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | controlId (cid, эхо) — присутствует, но в результат не копируется | big-endian |
-| 2 | 1 | reportingFlags — байт флагов переотправки | — |
-| 3 | 2 | remap — переназначенный cid | big-endian |
-| 5 | 1 | reportingFlags2 — второй байт флагов | — |
+| 0 | 2 | controlId (cid, echo) — present, but not copied into the result | big-endian |
+| 2 | 1 | reportingFlags — reporting flags byte | — |
+| 3 | 2 | remap — remapped cid | big-endian |
+| 5 | 1 | reportingFlags2 — second flags byte | — |
 
-Биты `reportingFlags`/`reportingFlags2` в коде не раскладываются (байты хранятся целиком).
-По стандарту 0x1B04 байт 2 содержит divert/dvalid, persist/pvalid, rawXY/rawXYvalid, а
-байт 5 — analytics-флаги [?].
+The bits of `reportingFlags`/`reportingFlags2` are not broken out in the code (the bytes are stored whole).
+Per the 0x1B04 standard, byte 2 contains divert/dvalid, persist/pvalid, rawXY/rawXYvalid, and
+byte 5 — analytics flags [?].
 
-## Функция 3 — SetCtrlIdReportingAsync
+## Function 3 — SetCtrlIdReportingAsync
 
-Сигнатура: `SetCtrlIdReportingAsync(unsigned int cid, Byte, unsigned int, Byte)`.
+Signature: `SetCtrlIdReportingAsync(unsigned int cid, Byte, unsigned int, Byte)`.
 
-Запрос (6 байт):
+Request (6 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 | 2 | 1 | reportingFlags | — |
-| 3 | 2 | remap — переназначенный cid | big-endian |
+| 3 | 2 | remap — remapped cid | big-endian |
 | 5 | 1 | reportingFlags2 | — |
 
-Ответ (лямбда): не разбирается (future<void>, только успех).
-Синхронный `SetCtrlIdReporting` — обёртка над этим методом.
+Response (lambda): not decoded (future<void>, success only).
+The synchronous `SetCtrlIdReporting` is a wrapper over this method.
 
-## Функция 4 — GetCapabilities
+## Function 4 — GetCapabilities
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (лямбда; если пусто — дополняется 1 нулевым байтом):
+Response (lambda; if empty — padded with 1 zero byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | capabilities — байт флагов (целиком, биты не раскладываются [?]) | — |
+| 0 | 1 | capabilities — flags byte (whole, bits not broken out [?]) | — |
 
-## Функция 5 — ResetAllCidReportSettingsAsync
+## Function 5 — ResetAllCidReportSettingsAsync
 
-Запрос: без параметров. Ответ: не разбирается (future<void>).
-Синхронный `ResetAllCidReportSettings` — обёртка над этим методом.
+Request: no parameters. Response: not decoded (future<void>).
+The synchronous `ResetAllCidReportSettings` is a wrapper over this method.
 
-## Уведомления
+## Notifications
 
 ### onUnexpectedResponse(func, swid, data)
 
-Порождает событие `IIFeature1B04SpecialKeys::KeyReport` (`OnKeyDiverted`):
+Produces the event `IIFeature1B04SpecialKeys::KeyReport` (`OnKeyDiverted`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
-| 2 | бит 0 | flagA [?] | — |
-| 2 | бит 1 | flagB [?] | — |
-| 3 | 2 | value [?] (переназначенный cid / второй cid) | big-endian |
+| 2 | bit 0 | flagA [?] | — |
+| 2 | bit 1 | flagB [?] | — |
+| 3 | 2 | value [?] (remapped cid / second cid) | big-endian |
 
-Байт 2 читается как ushort вместе с байтом 3; 16-битное значение по смещению 3 перекрывает
-старший байт этого ushort. Длина данных перед чтением не проверяется.
+Byte 2 is read as a ushort together with byte 3; the 16-bit value at offset 3 overlaps
+the high byte of this ushort. The data length is not checked before reading.
 
 ### onFeatureReport(int event, data)
 
-Требует минимум 8 байт нагрузки и диспетчеризует по номеру события (0..4) через
-jump-таблицу (`&UNK_1003b5f18` / `&DAT_10297dcae`). В коде таблица не восстановлена, поэтому
-точный разбор нагрузки по каждому событию не виден. Известные события класса (по строкам):
-`KeyReport::onKeyChange`, `KeyReport::OnKeyDiverted` и `RawXYReport::onRawXY`.
-Сигнатуры колбэков (из mangled-имён):
-`KeyReport` — `void(uint, uint, bool, bool, uint)` и `void(vector<uint>)`;
-`RawXYReport` — отдельное событие raw X/Y.
+Requires at least 8 bytes of payload and dispatches by event number (0..4) through
+a jump table (`&UNK_1003b5f18` / `&DAT_10297dcae`). The table is not recovered in the code, so the
+exact payload parsing per event is not visible. Known events of the class (from strings):
+`KeyReport::onKeyChange`, `KeyReport::OnKeyDiverted` and `RawXYReport::onRawXY`.
+Callback signatures (from the mangled names):
+`KeyReport` — `void(uint, uint, bool, bool, uint)` and `void(vector<uint>)`;
+`RawXYReport` — a separate raw X/Y event.
 
-## Не разобрано
+## Not decoded
 
-- Точный разбор нагрузки `onFeatureReport` по номерам событий 0..4 — jump-таблица не
- восстановлена из кода.
-- Раскладка битов `flags`/`additionalFlags` (функция 1) и `reportingFlags`/`reportingFlags2`
- (функции 2/3) — в коде байты не разбираются на биты.
+- Exact payload parsing of `onFeatureReport` by event numbers 0..4 — the jump table is not
+ recovered from the code.
+- Bit layout of `flags`/`additionalFlags` (function 1) and `reportingFlags`/`reportingFlags2`
+ (functions 2/3) — the code does not break the bytes into bits.

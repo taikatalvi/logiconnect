@@ -1,86 +1,86 @@
 # 0x80A3 LegacyAxisResponseCurve
 
-Класс: `devio::Feature80A3LegacyAxisResponseCurve` (синхронный).
+Class: `devio::Feature80A3LegacyAxisResponseCurve` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-Строк трассировки в классе нет; имена полей выведены из типов параметров C++
-(`axis_properties`, `axis_parameters`) и помечены [?] там, где в коде нет явного имени.
+There are no trace strings in the class; field names are inferred from the C++ parameter types
+(`axis_properties`, `axis_parameters`) and marked [?] where there is no explicit name in the code.
 
-## Функция 0 — GetInfo
+## Function 0 — GetInfo
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | число осей [?] (единственный читаемый байт) | — |
+| 0 | 1 | number of axes [?] (the only readable byte) | — |
 
-## Функция 1 — GetAxisInfo
+## Function 1 — GetAxisInfo
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
+| 0 | 1 | axis index | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | значение A [?] | big-endian |
-| 2 | 2 | значение B [?] | big-endian |
-| 4 | 1 | значение C [?] | — |
-| 5 | 1 | `axis_properties` (одно поле) [?] | — |
+| 0 | 2 | value A [?] | big-endian |
+| 2 | 2 | value B [?] | big-endian |
+| 4 | 1 | value C [?] | — |
+| 5 | 1 | `axis_properties` (one field) [?] | — |
 
-## Функция 2 — GetAxisParameters
+## Function 2 — GetAxisParameters
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
+| 0 | 1 | axis index | — |
 
-Ответ (поля `axis_parameters`):
+Response (fields of `axis_parameters`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | параметр 0 [?] | — |
-| 1 | 1 | параметр 1 [?] | — |
-| 2 | 1 | параметр 2 [?] | — |
-| 3 | 1 | флаг (читается только бит 0) [?] | — |
+| 0 | 1 | parameter 0 [?] | — |
+| 1 | 1 | parameter 1 [?] | — |
+| 2 | 1 | parameter 2 [?] | — |
+| 3 | 1 | flag (only bit 0 is read) [?] | — |
 
-## Функция 3 — SetAxisParameters
+## Function 3 — SetAxisParameters
 
-Запрос (5 байт; поля зеркалят ответ функции 2):
+Request (5 bytes; the fields mirror the response of function 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
-| 1 | 1 | параметр 0 [?] | — |
-| 2 | 1 | параметр 1 [?] | — |
-| 3 | 1 | параметр 2 [?] | — |
-| 4 | 1 | флаг [?] | — |
+| 0 | 1 | axis index | — |
+| 1 | 1 | parameter 0 [?] | — |
+| 2 | 1 | parameter 1 [?] | — |
+| 3 | 1 | parameter 2 [?] | — |
+| 4 | 1 | flag [?] | — |
 
-Ответ не разбирается (только признак успеха).
+The response is not decoded (only a success indicator).
 
-## Функция 4 — GetCalculatedValue
+## Function 4 — GetCalculatedValue
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
-| 1 | 2 | входное значение | big-endian |
+| 0 | 1 | axis index | — |
+| 1 | 2 | input value | big-endian |
 
-Ответ (нужно минимум 2 байта):
+Response (requires at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | вычисленное значение | big-endian |
+| 0 | 2 | calculated value | big-endian |
 
-## Нотификации
+## Notifications
 
-В этом классе не обнаружено (`onFeatureReport`/`onUnexpectedResponse` отсутствуют).
+None found in this class (`onFeatureReport`/`onUnexpectedResponse` absent).

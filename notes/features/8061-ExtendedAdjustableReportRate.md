@@ -1,66 +1,66 @@
 # 0x8061 ExtendedAdjustableReportRate
 
-Класс: `devio::Feature8061ExtendedAdjustableReportRate` (синхронный).
+Class: `devio::Feature8061ExtendedAdjustableReportRate` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — GetDeviceCapabilities
+## Function 0 — GetDeviceCapabilities
 
-Запрос (`cached = 1`):
+Request (`cached = 1`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | connectionType | — |
 
-Ответ (нужно минимум 2 байта):
+Response (requires at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 1 | 1 | supportedReportRates — битовая маска | — |
+| 1 | 1 | supportedReportRates — bit mask | — |
 
-Байт 0 ответа не используется (вероятно, эхо connectionType) [?].
+Byte 0 of the response is not used (probably an echo of connectionType) [?].
 
-## Функция 1 — GetActualReportRateList
+## Function 1 — GetActualReportRateList
 
-Запрос: пустой. `cached = 1`.
+Request: empty. `cached = 1`.
 
-Ответ (нужно минимум 2 байта):
+Response (requires at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 1 | 1 | supportedReportRates — битовая маска | — |
+| 1 | 1 | supportedReportRates — bit mask | — |
 
-Байт 0 ответа не используется [?].
+Byte 0 of the response is not used [?].
 
-## Функция 2 — GetReportRate
+## Function 2 — GetReportRate
 
-Запрос (`cached = 0`):
+Request (`cached = 0`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | connectionType | — |
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | reportRate | — |
 
-## Функция 3 — SetReportRate
+## Function 3 — SetReportRate
 
-Запрос (`cached = 0`):
+Request (`cached = 0`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | reportRate | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Нотификации
+## Notifications
 
-`onFeatureReport(int, vector)` — обрабатывается только событие `param_1 == 0` с нагрузкой
-≥ 2 байт. Первые 2 байта нагрузки копируются сырыми (без перестановки) в объект
-`IIFeature8061ExtendedAdjustableReportRate::Event` (`ReportRateInfoEvent`), отправляется
-через `Producer<...::Event>`. Разбор отдельных полей внутри payload не выполняется;
-порядок байт — как в пакете (сырое копирование).
+`onFeatureReport(int, vector)` — only the event `param_1 == 0` with a payload
+≥ 2 bytes is handled. The first 2 bytes of the payload are copied raw (without reordering) into the
+`IIFeature8061ExtendedAdjustableReportRate::Event` object (`ReportRateInfoEvent`), sent
+via `Producer<...::Event>`. Decoding of individual fields inside the payload is not performed;
+the byte order is as in the packet (raw copy).

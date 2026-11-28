@@ -1,50 +1,50 @@
 # 0x0021 CryptoIdentifier
 
-Класс: `devio::Feature0021CryptoIdentifier` (синхронный, все вызовы через слот vtable +0x18).
+Class: `devio::Feature0021CryptoIdentifier` (synchronous, all calls via vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функции 0 и 1 — GetIdentifier
+## Functions 0 and 1 — GetIdentifier
 
-Один метод `GetIdentifier(vector<unsigned char>&)` шлёт подряд две команды: сначала функцию 0,
-затем функцию 1. Результат — склейка первых 16 байт обоих ответов (итого 32 байта).
-Это согласуется с `notes/02-feature-functions.md`, где `GetIdentifier` стоит и под 0, и под 1.
+A single method `GetIdentifier(vector<unsigned char>&)` sends two commands in sequence: first function 0,
+then function 1. The result is the concatenation of the first 16 bytes of both responses (32 bytes in total).
+This agrees with `notes/02-feature-functions.md`, where `GetIdentifier` is listed under both 0 and 1.
 
-Запрос (обе функции): без параметров.
+Request (both functions): no parameters.
 
-Ответ функции 0 (нужно минимум 16 байт, иначе «fail, too short», код ошибки 2):
+Function 0 response (at least 16 bytes required, otherwise "fail, too short", error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 16 | байты 0..15 идентификатора | как есть |
+| 0 | 16 | bytes 0..15 of the identifier | as is |
 
-Ответ функции 1 (нужно минимум 16 байт, иначе то же «fail, too short»):
+Function 1 response (at least 16 bytes required, otherwise the same "fail, too short"):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 16 | байты 16..31 идентификатора | как есть |
+| 0 | 16 | bytes 16..31 of the identifier | as is |
 
-Строка трассировки при успехе: `GetIdentifier success, starts with %02x%02x`.
+Trace string on success: `GetIdentifier success, starts with %02x%02x`.
 
-## Функция 2 — RegenerateIdentifier
+## Function 2 — RegenerateIdentifier
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ: не разбирается (только успех/неуспех, трассировка `RegenerateIdentifier success` / `fail`).
+Response: not parsed (only success/failure, trace `RegenerateIdentifier success` / `fail`).
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет. Есть `onUnexpectedResponse(func, swid, data)`
-(трассировка: `onUnexpectedResponse(func=%d, swid=0x%x)`) — обработчик ответа, которого этот
-экземпляр не ждал (например, ответ на команду другого ПО — это толкование по имени метода и
-полю swid, в коде причина вызова не видна [?]):
+There is no `onFeatureReport` in the class. There is `onUnexpectedResponse(func, swid, data)`
+(trace: `onUnexpectedResponse(func=%d, swid=0x%x)`) — a handler for a response that this
+instance did not expect (for example, a response to a command from other software — this is an interpretation by the method name and
+the swid field, the reason for the call is not visible in the code [?]):
 
-- реагирует только на `func == 2` (ответ на RegenerateIdentifier);
-- содержимое пакета не читает; порождает событие `IIFeature0021CryptoIdentifier::RegenDetect`,
- в которое кладёт одно 32-битное значение — третий аргумент. В коде он типизирован
- как указатель на вектор, но по сигнатуре `(unsigned int, unsigned int, const vector&)` это,
- по-видимому, `swid` [?] (сдвинуты аргументы из-за `this`).
+- reacts only to `func == 2` (the response to RegenerateIdentifier);
+- does not read the packet contents; generates the event `IIFeature0021CryptoIdentifier::RegenDetect`,
+ into which it puts one 32-bit value — the third argument. In the code it is typed
+ as a pointer to a vector, but by the signature `(unsigned int, unsigned int, const vector&)` this is,
+ apparently, `swid` [?] (the arguments are shifted because of `this`).
 
-## Не разобрано
+## Not decoded
 
-- Что именно сохраняется в событии `RegenDetect` (swid или что-то иное) — см. `[?]` выше.
+- What exactly is saved in the `RegenDetect` event (swid or something else) — see `[?]` above.

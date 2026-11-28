@@ -1,53 +1,53 @@
 # 0x8120 GamingAttachments
 
-Класс: `devio::Feature8120GamingAttachments` (синхронный, есть `onFeatureReport`).
+Class: `devio::Feature8120GamingAttachments` (synchronous, has `onFeatureReport`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
-Строк трассировки нет.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+There are no trace strings.
 
-Общий формат списка насадок (разбирает `parseForAttachments`):
+Common format of the attachment list (parsed by `parseForAttachments`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число насадок | — |
-| 1.. | 1 на штуку | attachmentId за attachmentId (count штук) | — |
+| 0 | 1 | count — number of attachments | — |
+| 1.. | 1 each | attachmentId after attachmentId (count of them) | — |
 
-## Функция ? — supportedAttachments
+## Function ? — supportedAttachments
 
-Номер функции в коде не виден (анализ кода отбросил аргументы вызова `+0x18`);
-по порядку относительно `currentAttachments`=1 и `subscribe`=2 это, вероятно, функция 0 [?].
-Запрос пустой [?]. Результат кэшируется (`this+0x25`). Ответ разбирается
-`parseForAttachments` в список поддерживаемых насадок (формат списка выше).
+The function number is not visible in the code (code analysis discarded the arguments of the `+0x18` call);
+by order relative to `currentAttachments`=1 and `subscribe`=2, this is probably function 0 [?].
+The request is empty [?]. The result is cached (`this+0x25`). The response is parsed by
+`parseForAttachments` into a list of supported attachments (list format above).
 
-## Функция 1 — currentAttachments
+## Function 1 — currentAttachments
 
-Запрос: пустой.
+Request: empty.
 
-Ответ: разбирается `parseForAttachments` (формат списка выше) — текущие насадки.
+Response: parsed by `parseForAttachments` (list format above) — the current attachments.
 
-## Функция 2 — subscribe
+## Function 2 — subscribe
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число attachmentId | — |
-| 1.. | 1 на штуку | attachmentId за attachmentId | — |
+| 0 | 1 | count — number of attachmentId | — |
+| 1.. | 1 each | attachmentId after attachmentId | — |
 
-Перед формированием пакета каждый id сверяется со списком поддерживаемых
-(`isValidAttachmentId`, по кэшу `supportedAttachments`). Ответ не разбирается.
+Before forming the packet, each id is checked against the supported list
+(`isValidAttachmentId`, using the `supportedAttachments` cache). The response is not decoded.
 
-## Клиентские помощники (не отдельные функции провода)
+## Client helpers (not separate wire functions)
 
-- `isValidAttachmentId(id)` — проверка id по кэшированному списку поддерживаемых насадок.
-- `parseForAttachments(data)` — разбор тела в список id (формат списка выше).
+- `isValidAttachmentId(id)` — checks an id against the cached list of supported attachments.
+- `parseForAttachments(data)` — parses the body into a list of ids (list format above).
 
-## Нотификации — `onFeatureReport(event, data)`
+## Notifications — `onFeatureReport(event, data)`
 
-Номер события в коде не проверяется. Тело перечитывается в список насадок
-(тот же формат: байт 0 — count, далее id), формируется `Report::onAttachmentChanged`.
+The event number is not checked in the code. The body is re-parsed into a list of attachments
+(the same format: byte 0 — count, then ids), a `Report::onAttachmentChanged` is formed.
 
-| Payload | Событие |
+| Payload | Event |
 |---|---|
-| байт 0 count, далее count × id | `Report::onAttachmentChanged` |
+| byte 0 count, then count × id | `Report::onAttachmentChanged` |

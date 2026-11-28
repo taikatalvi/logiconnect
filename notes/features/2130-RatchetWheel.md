@@ -1,55 +1,55 @@
 # 0x2130 RatchetWheel
 
-Класс: `devio::Feature2130RatchetWheel` (смешанный: `GetWheelMode`/`SetWheelMode` синхронные через vtable `+0x18`, `Reset` — асинхронный через `+0x38`).
+Class: `devio::Feature2130RatchetWheel` (mixed: `GetWheelMode`/`SetWheelMode` are synchronous through vtable `+0x18`, `Reset` is asynchronous through `+0x38`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetWheelMode
+## Function 0 — GetWheelMode
 
-Синхронный вызов `+0x18`, func 0. Параметров нет. Буфер ответа заранее выделен на 1 байт.
+Synchronous call `+0x18`, func 0. No parameters. The response buffer is pre-allocated to 1 byte.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `divert` (режим; имя из строки трассировки `GetWheelMode(*divert = %d)`) | — |
+| 0 | 1 | `divert` (mode; name from the trace string `GetWheelMode(*divert = %d)`) | — |
 
-## Функция 1 — SetWheelMode
+## Function 1 — SetWheelMode
 
-Синхронный вызов `+0x18`, func 1. Перед отправкой вызывается `Feature::set_configured`.
+Synchronous call `+0x18`, func 1. `Feature::set_configured` is called before sending.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `divert` (режим; аргумент `short`, младший байт) | — |
+| 0 | 1 | `divert` (mode; `short` argument, low byte) | — |
 
-Ответ не разбирается (при неудаче только пишется трассировка).
+The response is not parsed (on failure only a trace is written).
 
-## Функция 1 — Reset
+## Function 1 — Reset
 
-Асинхронный вызов `+0x38`, func 1 (тот же номер, что `SetWheelMode`). Возвращает `future<void>`.
+Asynchronous call `+0x38`, func 1 (the same number as `SetWheelMode`). Returns `future<void>`.
 
-Запрос (1 байт): `00`.
+Request (1 byte): `00`.
 
-Ответ: лямбда (`Reset lambda body @ 1003f1a8c`) лишь разрешает future; разбор полей отсутствует.
+Response: the lambda (`Reset lambda body @ 1003f1a8c`) only resolves the future; no field parsing.
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 1003eeda4
 
-Разбор без диспетчеризации по номеру события: при непустом буфере читаются байты 0 и 1 и публикуется `IIFeature2130RatchetWheel::Report`.
+Parsed without dispatching on the event number: for a non-empty buffer, bytes 0 and 1 are read and `IIFeature2130RatchetWheel::Report` is published.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 (имени в коде нет) | — |
-| 1 | 1 | байт 1 (имени в коде нет) | — |
+| 0 | 1 | byte 0 (no name in the code) | — |
+| 1 | 1 | byte 1 (no name in the code) | — |
 
 ### onUnexpectedResponse(func, swid, data) @ 1003ee5d0
 
-Читает байт 0 полезной нагрузки и публикует `IIFeature2130RatchetWheel::Report`, неся номер функции (`param_2`) и байт 0 данных.
+Reads byte 0 of the payload and publishes `IIFeature2130RatchetWheel::Report`, carrying the function number (`param_2`) and byte 0 of the data.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| — | — | номер функции (`func`) | — |
-| 0 | 1 | байт 0 данных | — |
+| — | — | function number (`func`) | — |
+| 0 | 1 | byte 0 of the data | — |

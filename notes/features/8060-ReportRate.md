@@ -1,44 +1,44 @@
 # 0x8060 ReportRate
 
-Класс: `devio::Feature8060ReportRate` (синхронный).
+Class: `devio::Feature8060ReportRate` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — GetReportRateList
+## Function 0 — GetReportRateList
 
-Запрос: пустой. `cached = 0`.
+Request: empty. `cached = 0`.
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | reportRateList — битовая маска поддерживаемых частот | — |
+| 0 | 1 | reportRateList — bit mask of supported rates | — |
 
-## Функция 1 — GetReportRate
+## Function 1 — GetReportRate
 
-Запрос: пустой. `cached = 0`.
+Request: empty. `cached = 0`.
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | reportRate — допустимое значение 1..8 | — |
+| 0 | 1 | reportRate — valid value 1..8 | — |
 
-Проверка `*byte0 - 9 > 0xfffffff7` (беззнаково) принимает только значения 1..8, иначе
-трассировка «invalid report rate».
+The check `*byte0 - 9 > 0xfffffff7` (unsigned) accepts only values 1..8, otherwise
+the trace is "invalid report rate".
 
-## Функция 2 — SetReportRate
+## Function 2 — SetReportRate
 
-Запрос (`cached = 0`):
+Request (`cached = 0`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | reportRate — допустимое значение 1..8 | — |
+| 0 | 1 | reportRate — valid value 1..8 | — |
 
-Та же проверка диапазона 1..8 перед отправкой. Ответ не разбирается.
-Трассировка ошибки: `SetReportRate failed (%dms)` — значение частоты соответствует периоду в мс.
+The same 1..8 range check before sending. The response is not decoded.
+Error trace: `SetReportRate failed (%dms)` — the rate value corresponds to the period in ms.
 
-## Нотификации
+## Notifications
 
-В этом классе не обнаружено (`onFeatureReport`/`onUnexpectedResponse` отсутствуют).
+None found in this class (`onFeatureReport`/`onUnexpectedResponse` absent).

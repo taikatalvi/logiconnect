@@ -1,210 +1,210 @@
-# Протокол устройств Logi Options+ — единый свод
+# Logi Options+ device protocol — single reference
 
-Реверс-инжиниринг транспортного и прикладного протокола агента **logioptionsplus_agent**
-(Logi Options+ 2.9.1013853, macOS, arm64-срез). Источник — код агента
-плюс точечное чтение машинного кода и секции `__DATA` (`tools/readvm.py`)
-там, где в коде не сохранялись константы.
+Reverse engineering of the transport and application protocol of the **logioptionsplus_agent**
+agent (Logi Options+ 2.9.1013853, macOS, arm64 slice). Source — the agent's code
+plus targeted reading of machine code and the `__DATA` section (`tools/readvm.py`)
+wherever constants were not preserved in the code.
 
-Это сводный документ: он самодостаточен для общей картины и ссылается на детальные заметки
-(`notes/01-transport.md`, `03-transport-deep.md`, `hidpp10.md`, `02-feature-functions.md`,
-`00-index.md`, `features/*.md`) для побайтовых разборов.
+This is a consolidated document: it is self-contained for the big picture and references the
+detailed notes (`notes/01-transport.md`, `03-transport-deep.md`, `hidpp10.md`, `02-feature-functions.md`,
+`00-index.md`, `features/*.md`) for byte-level breakdowns.
 
-Пометки: без пометки — прочитано в коде; **[маш.код]** — восстановлено из машинного кода;
-**[строки]** — выведено из строк логов; **[?]** — не доказано кодом / нет в бинарнике.
+Markers: no marker — read from the code; **[asm]** — recovered from machine code;
+**[strings]** — inferred from log strings; **[?]** — not proven by code / not in the binary.
 
 ---
 
-## 1. Обзор: три протокола, один стек
+## 1. Overview: three protocols, one stack
 
-Агент говорит с устройствами через библиотеку `devio`. Поверх ОС-транспорта (IOKit HID /
-CoreBluetooth) работают **три разных провода**, выбираемых по полю `FeatureProtocol`:
+The agent talks to devices through the `devio` library. On top of the OS transport (IOKit HID /
+CoreBluetooth) there are **three different wires**, selected by the `FeatureProtocol` field:
 
-| FeatureProtocol | Имя (из бинарника) | Провод | Report ID |
+| FeatureProtocol | Name (from the binary) | Wire | Report ID |
 |---|---|---|---|
-| 1 | `Combined` | комбинированный режим [?] | — |
-| 2 | `HID++ 1.0` | регистровый протокол ресивера | `0x10`/`0x11` |
-| 3 | `HID++ 2.0` | фич-протокол | `0x10`/`0x11` |
-| 4 | `Centurion++` | протокол Centurion (аудио) | своё кадрирование |
+| 1 | `Combined` | combined mode [?] | — |
+| 2 | `HID++ 1.0` | receiver register protocol | `0x10`/`0x11` |
+| 3 | `HID++ 2.0` | feature protocol | `0x10`/`0x11` |
+| 4 | `Centurion++` | Centurion protocol (audio) | own framing |
 | 5 | `VLP` | Very Long Packet | `0x13` |
 
-- **HID++ 2.0** — основной протокол (мыши, клавиатуры, гейминг). Фичи адресуются по индексу,
- функции — по номеру. Раздел 3.
-- **HID++ 1.0** — регистровый, для ресиверов Unifying/BLE Pro (пэйринг, DFU, сессии). Раздел 4.
-- **Centurion++ / VLP** — для аудиоустройств и длинных пакетов. Разделы 2.4, 2.5.
-- **Приложение↔агент** — отдельный внешний слой над проводом устройства: Electron-UI ↔ демон
- по локальному сокету (кадрирование LogiConn, REST-JSON), аутентификация клиента по подписи кода. Раздел 2.7.
+- **HID++ 2.0** — the main protocol (mice, keyboards, gaming). Features are addressed by index,
+  functions by number. Section 3.
+- **HID++ 1.0** — register-based, for Unifying/BLE Pro receivers (pairing, DFU, sessions). Section 4.
+- **Centurion++ / VLP** — for audio devices and long packets. Sections 2.4, 2.5.
+- **App↔agent** — a separate external layer above the device wire: Electron UI ↔ daemon
+  over a local socket (LogiConn framing, REST-JSON), client authentication by code signature. Section 2.7.
 
-Слои (из `01-transport.md`):
+Layers (from `01-transport.md`):
 
-| Слой | Классы | Назначение |
+| Layer | Classes | Purpose |
 |---|---|---|
-| ОС | `MacOSBus`, `MacOSDevice` | IOKit HID: перечисление, отчёты, BT |
-| Шина | `UnifyingBus`, `BleppBus`, `AccessoryBus`, `BtSerialBus`, `CombinerBus` | ресиверы, BLE, аксессуары |
-| Запрос | `DeviceRequest` | один запрос-ответ, сверка, многопакетность |
-| Устройство | `Device`, `FeatureMap` | выбор протокола, таблица фич, SWID |
-| Фича | `Feature`, `FeatureXXXXName` | сборка команды, разбор ответа |
-| HID++ 1.0 | `HPP10Command` | регистры ресивера |
-| Centurion | `CenturionPacketLayer`, `CenturionTransport` | отдельный провод |
+| OS | `MacOSBus`, `MacOSDevice` | IOKit HID: enumeration, reports, BT |
+| Bus | `UnifyingBus`, `BleppBus`, `AccessoryBus`, `BtSerialBus`, `CombinerBus` | receivers, BLE, accessories |
+| Request | `DeviceRequest` | one request-response, matching, multi-packet |
+| Device | `Device`, `FeatureMap` | protocol selection, feature table, SWID |
+| Feature | `Feature`, `FeatureXXXXName` | command assembly, response parsing |
+| HID++ 1.0 | `HPP10Command` | receiver registers |
+| Centurion | `CenturionPacketLayer`, `CenturionTransport` | separate wire |
 
 ---
 
-## 2. Транспорт
+## 2. Transport
 
-### 2.1 Заголовок команды HID++ 2.0 — `Feature::createFeatureCommand` @ 1001dc9c0
+### 2.1 HID++ 2.0 command header — `Feature::createFeatureCommand` @ 1001dc9c0
 
 ```
-байт 0 report ID 0x10 (короткий, 7 байт) | 0x11 (длинный, 20) | 0x13 (VLP)
-байт 1 индекс устр. 0xFF по умолчанию
-байт 2 индекс фичи поле Feature+0x8c (НЕ сам feature-id — индекс из таблицы фич)
-байт 3 (функция << 4) | SWID
-байт 4+ параметры ← все смещения в features/*.md считаются отсюда
+byte 0  report ID  0x10 (short, 7 bytes) | 0x11 (long, 20) | 0x13 (VLP)
+byte 1  device idx 0xFF by default
+byte 2  feature idx  field Feature+0x8c (NOT the feature-id itself — the index from the feature table)
+byte 3  (function << 4) | SWID
+byte 4+ parameters ← all offsets in features/*.md are counted from here
 ```
 
-- Report ID выбирается по `FeatureProtocol` фичи (`Feature+0xa4`): 5 → `0x13` (VLP), иначе `0x10`;
- если при `0x10` длина > 7 байт → повышается до `0x11`.
-- Индекс устройства `0xFF` в заголовке; `UnifyingDevice::write` @ 1002af02c перезаписывает его
- на `(слот ресивера)+1`.
-- **SWID** (software id) — младшие 4 бита байта 3 (`DeviceRequest::set_swid` @ 1001c9a74). Берётся
- у устройства (vtable+0xc0). При неожиданном ответе со своим SWID библиотека меняет SWID и шлёт
- ping; ответы с чужим SWID считаются чужого ПО и игнорируются.
+- The report ID is chosen by the feature's `FeatureProtocol` (`Feature+0xa4`): 5 → `0x13` (VLP), otherwise `0x10`;
+  if at `0x10` the length is > 7 bytes → it is promoted to `0x11`.
+- The device index is `0xFF` in the header; `UnifyingDevice::write` @ 1002af02c overwrites it
+  with `(receiver slot)+1`.
+- **SWID** (software id) — the low 4 bits of byte 3 (`DeviceRequest::set_swid` @ 1001c9a74). Taken
+  from the device (vtable+0xc0). On an unexpected response with its own SWID the library changes the SWID and sends
+  a ping; responses with a foreign SWID are treated as belonging to other software and ignored.
 
-### 2.2 Индекс фичи и функции (HID++ 2.0)
+### 2.2 Feature index and function (HID++ 2.0)
 
-- Feature-id (напр. `0x1b04`) → **индекс** в таблице фич устройства через корневую фичу
- `0x0000 Root` (`GetFeature`). Индекс кладётся в байт 2, сам id по проводу не ходит.
-- Номер функции кодируется в старшем ниббле байта 3: `(функция<<4)|SWID`.
-- **Sync vs async** (`02-feature-functions.md`): синхронный вызов идёт через `vtable+0x18`
- (`(**(this+0x18))(this,<func>,&params,&resp,<cached>)`), асинхронный — через `vtable+0x38`.
- Номер функции для async-методов извлекается из `mov w1,#<n>` перед вызовом.
+- Feature-id (e.g. `0x1b04`) → an **index** in the device's feature table via the root feature
+  `0x0000 Root` (`GetFeature`). The index is placed in byte 2; the id itself never goes over the wire.
+- The function number is encoded in the high nibble of byte 3: `(function<<4)|SWID`.
+- **Sync vs async** (`02-feature-functions.md`): a synchronous call goes through `vtable+0x18`
+  (`(**(this+0x18))(this,<func>,&params,&resp,<cached>)`), an asynchronous one through `vtable+0x38`.
+  The function number for async methods is recovered from the `mov w1,#<n>` before the call.
 
-### 2.3 Сверка ответа, ping, многопакетность
+### 2.3 Response matching, ping, multi-packet
 
-- **Сверка** — `DeviceRequest::matches_response` @ 1001c9a94: совпадение байтов 1/2/3.
- Байт 2 ответа `0xFF` → ошибка HID++ 2.0 (байты 3,4 = байты 2,3 запроса); `0x8F` → ошибка
- HID++ 1.0.
-- **Ping** — `build_ping_request` @ 1001cea60: протокол 3 → `0x10`, 7 байт, байт3 `0x10|swid`;
- протокол 5 → `0x13`, 12 байт, байт3 `0x20|swid`, контроль в байтах 4–11; байты 1–2 всегда
- `FF 00` (индекс по умолчанию + корневая фича).
-- **VLP (report 0x13)** — `next_command_packet` @ 1001ced28: после 4-байтового заголовка идёт
- байт последовательности: бит7=первый, бит6=последний, бит5=всегда 1 [?], биты0–3=номер пакета.
+- **Matching** — `DeviceRequest::matches_response` @ 1001c9a94: bytes 1/2/3 must match.
+  Response byte 2 = `0xFF` → HID++ 2.0 error (bytes 3,4 = bytes 2,3 of the request); `0x8F` → HID++ 1.0
+  error.
+- **Ping** — `build_ping_request` @ 1001cea60: protocol 3 → `0x10`, 7 bytes, byte 3 `0x10|swid`;
+  protocol 5 → `0x13`, 12 bytes, byte 3 `0x20|swid`, control in bytes 4–11; bytes 1–2 are always
+  `FF 00` (default index + root feature).
+- **VLP (report 0x13)** — `next_command_packet` @ 1001ced28: after the 4-byte header comes
+  a sequence byte: bit7=first, bit6=last, bit5=always 1 [?], bits0–3=packet number.
 
-### 2.4 Centurion (аудио, TransportProtocol=2)
+### 2.4 Centurion (audio, TransportProtocol=2)
 
-Два слоя над устройством (`03-transport-deep.md` §3):
-- `CenturionTransport::write` @ 1000a2774 — срезает индекс устройства (`buf[1]`), а при шине
- типа 5 и report id (`buf[0]`), вставляет device-specific **префикс** и опц. контрольный байт.
-- `CenturionPacketLayer` @ 10009c60c — режет payload на порции по `0x3b4` байт, каждой даёт
- управляющий байт `ctrl=(seq<<1)|more`. На чтении (`onRead`): порция данных `[0..0x3b4)`, затем
- `ctrl` в хвосте; `seq=ctrl>>1`, `more=ctrl&1`; сборка с проверкой номера.
+Two layers above the device (`03-transport-deep.md` §3):
+- `CenturionTransport::write` @ 1000a2774 — strips the device index (`buf[1]`), and for a bus
+  of type 5 also the report id (`buf[0]`), inserts a device-specific **prefix** and an optional control byte.
+- `CenturionPacketLayer` @ 10009c60c — splits the payload into chunks of `0x3b4` bytes, each given
+  a control byte `ctrl=(seq<<1)|more`. On read (`onRead`): the data chunk `[0..0x3b4)`, then
+  `ctrl` in the tail; `seq=ctrl>>1`, `more=ctrl&1`; reassembly with sequence-number checking.
 
-### 2.5 BLE напрямую (`BleppBus`/`BleppDevice`, TransportProtocol=1=HID++, bus_type=3)
+### 2.5 BLE directly (`BleppBus`/`BleppDevice`, TransportProtocol=1=HID++, bus_type=3)
 
-По BLE идёт тот же HID++ 2.0, но report id в GATT-пакете не передаётся (`03-transport-deep.md` §4):
-- `write` @ 10023433c — срезает первые 2 байта (report id + индекс), остаток пишет в
- GATT-характеристику; payload ≤ 18 байт.
-- `on_blepp_report` @ 100233a24 — восстанавливает HID++-кадр, добавляя `0x11 0xFF` в начало
- (длинный report + индекс `0xFF`). Короткий `0x10` по BLE не используется.
-- Спаренность — по совпадению имени в системном списке BT (`is_paired_device_with_name`).
+Over BLE the same HID++ 2.0 is used, but the report id is not transmitted in the GATT packet (`03-transport-deep.md` §4):
+- `write` @ 10023433c — strips the first 2 bytes (report id + index), writes the rest to
+  the GATT characteristic; payload ≤ 18 bytes.
+- `on_blepp_report` @ 100233a24 — reconstructs the HID++ frame, prepending `0x11 0xFF`
+  (long report + index `0xFF`). The short `0x10` is not used over BLE.
+- Pairing — by name match in the system BT list (`is_paired_device_with_name`).
 
-### 2.6 Перечисления и зондирование протокола [маш.код]
+### 2.6 Enumerations and protocol probing [asm]
 
-Имена enum'ов восстановлены из таблиц строк (`03-transport-deep.md` §1):
+Enum names were recovered from string tables (`03-transport-deep.md` §1):
 
-| enum | значения |
+| enum | values |
 |---|---|
 | `FeatureProtocol` (Feature+0xa4) | 1 Combined, 2 HID++ 1.0, 3 HID++ 2.0, 4 Centurion++, 5 VLP |
 | `TransportProtocol` | 0 Unknown, 1 HID++, 2 Centurion |
-| `DeviceInterface` (ключ payload-size map) | 1 NotVLP, 2 NormalVLP, 3 ExtendedVLP |
+| `DeviceInterface` (key of the payload-size map) | 1 NotVLP, 2 NormalVLP, 3 ExtendedVLP |
 
-**`Device::probe_protocol` @ 1000db2fc:** для протоколов 1/2/4 корневая фича `0x0000` регистрируется
-сразу, без обмена с устройством. Для 3 — делается «TargetSw probe» (функция 1 корневой фичи,
-читает `protocol`/`targetsw`); зарегистрированный протокол при этом остаётся равным запрошенному.
-Для 5 (VLP) корень — фича `0x0102`, зондирование через `ProtocolCapabilities`.
+**`Device::probe_protocol` @ 1000db2fc:** for protocols 1/2/4 the root feature `0x0000` is registered
+immediately, without any exchange with the device. For 3 — a "TargetSw probe" is done (function 1 of the root feature,
+reads `protocol`/`targetsw`); the registered protocol stays equal to the requested one.
+For 5 (VLP) the root is feature `0x0102`, probed via `ProtocolCapabilities`.
 
-### 2.7 Локальный транспорт приложение↔агент — LogiConn [дизасм main.js + agent, эмпирически 2026-11-27]
+### 2.7 Local app↔agent transport — LogiConn [asm of main.js + agent, empirically 2026-11-27]
 
-Это **внешний** слой, стоящий над проводом устройства: Electron-UI ↔ нативный демон
-`logioptionsplus_agent`. Демон сам говорит с железом по §2.1–2.6; UI общается только с демоном.
-Разобрано прогоном извлечённого рендерера против живого агента через самодельный прокси.
+This is the **external** layer sitting above the device wire: Electron UI ↔ native daemon
+`logioptionsplus_agent`. The daemon itself talks to the hardware per §2.1–2.6; the UI talks only to the daemon.
+Decoded by running the extracted renderer against the live agent through a home-made proxy.
 
-**Адрес сокета.** `main.js:N(name)` строит путь `/tmp/<name>-<MD5(username)>` (macOS/unix domain
-socket) либо `\\.\pipe\<name>-<md5>` (Windows named pipe). Отдельные сокеты на сервис:
-`logitech_kiros_agent` (основной), `logitech_kiros_logivoice` (голос), плюс CC-сокет окна
-конфигурации. Клиент — **сырой `net.createConnection`**, никакого WebSocket/HTTP на этом сокете нет.
+**Socket address.** `main.js:N(name)` builds the path `/tmp/<name>-<MD5(username)>` (macOS/unix domain
+socket) or `\\.\pipe\<name>-<md5>` (Windows named pipe). Separate sockets per service:
+`logitech_kiros_agent` (main), `logitech_kiros_logivoice` (voice), plus the CC socket of the configuration
+window. The client is a **raw `net.createConnection`**; there is no WebSocket/HTTP on this socket.
 
-**Кадрирование (LogiConn).** Длина-префиксные кадры, конечный автомат
+**Framing (LogiConn).** Length-prefixed frames, a state machine
 `START → PROTO_HEADER → PROTO_PAYLOAD → MESSAGE_HEADER → PAYLOAD`:
 
 ```
-[4B total length, LE] = protoLen + payloadLen + 8 (на RX поле читается и игнорируется)
+[4B total length, LE] = protoLen + payloadLen + 8 (on RX the field is read and ignored)
 [4B protoLen, BE]
-[protoLen байт] протокол-тег, на практике "json"
+[protoLen bytes] protocol tag, in practice "json"
 [4B payloadLen, BE]
-[payloadLen байт] payload
+[payloadLen bytes] payload
 ```
 
-Обрабатывается только тег `json`; прочие → лог `network - processPayload - Unsupported Protocol`.
-(Магия `4C6F6769436F6E6E` = ASCII «LogiConn» встречается в соседнем варианте фреймера.)
+Only the `json` tag is handled; others → log `network - processPayload - Unsupported Protocol`.
+(The magic `4C6F6769436F6E6E` = ASCII "LogiConn" appears in a neighbouring framer variant.)
 
-**Слой сообщений — REST поверх сокета (JSON).** Первый реальный запрос рендерера:
-`{"msg_id":"1","verb":"GET","path":"/permissions"}`. Поля: `msg_id` (строка-счётчик), `verb`
-(GET/…), `path` (маршрут: `/permissions`, `/flow/<id>/device_peer_status[_changed]`, …). Ответ —
-JSON, который `main.js` парсит и отдаёт рендереру через IPC.
+**Message layer — REST over the socket (JSON).** The renderer's first real request:
+`{"msg_id":"1","verb":"GET","path":"/permissions"}`. Fields: `msg_id` (counter string), `verb`
+(GET/…), `path` (the route: `/permissions`, `/flow/<id>/device_peer_status[_changed]`, …). The response is
+JSON, which `main.js` parses and hands to the renderer over IPC.
 
-**Мост в рендерере.** `preload` экспонирует `electronNet`/`electronCC`/`electronVoice` как
-`{connect, createConnection, getState, onOpen, onClose, onError, onMessage, send}` — тонкие обёртки
-над `ipcRenderer`; весь сокет и фреймер живут в main-процессе (события `SOCKET_OPEN/CLOSE/ERROR/
+**Bridge in the renderer.** `preload` exposes `electronNet`/`electronCC`/`electronVoice` as
+`{connect, createConnection, getState, onOpen, onClose, onError, onMessage, send}` — thin wrappers
+over `ipcRenderer`; the entire socket and framer live in the main process (events `SOCKET_OPEN/CLOSE/ERROR/
 ON_MESSAGE`, `SOCKET_SEND`, `SOCKET_GET_STATE`).
 
-**Аутентификация клиента — по подписи кода, не по токену.** Агент принимает соединение, читает
-первый запрос и проверяет **подпись подключившегося процесса**, после чего рвёт чужих. Строки
-агента: `-- unauthorized remote connection: %s`, `Connection rejected`, `BUNDLE_ID`,
-`(bundleId) detected application path (%s): %s`, `Options app is whitelisted? %d`, флаги
-`:VRFY-PEER` / `:NO-VRFY-PEER` / `:VRFY-STATUS`, и Designated Requirement
-`anchor apple generic and certificate leaf[subject.O] = "<организация Logitech>"`. Поток: accept →
-прочитать кадр → по audit-token получить PID пира → путь/bundle-id → `SecCode` против DR →
-`reject`, если процесс не подписан Logitech. Неподписанный клиент (например, релей) отбрасывается
-сразу после первого кадра. **Эмпирически:** кадр и `GET /permissions` агент принял на проводе, но
-соединение закрыл на codesign-проверке.
+**Client authentication — by code signature, not by token.** The agent accepts the connection, reads
+the first request and checks the **signature of the connecting process**, then drops foreign ones. Agent
+strings: `-- unauthorized remote connection: %s`, `Connection rejected`, `BUNDLE_ID`,
+`(bundleId) detected application path (%s): %s`, `Options app is whitelisted? %d`, flags
+`:VRFY-PEER` / `:NO-VRFY-PEER` / `:VRFY-STATUS`, and the Designated Requirement
+`anchor apple generic and certificate leaf[subject.O] = "<Logitech organization>"`. Flow: accept →
+read frame → via the audit token get the peer PID → path/bundle-id → `SecCode` against the DR →
+`reject` if the process is not signed by Logitech. An unsigned client (e.g. a relay) is dropped
+right after the first frame. **Empirically:** the agent accepted the frame and `GET /permissions` on the wire, but
+closed the connection at the codesign check.
 
-> Отдельная строка `' does not match temporary token='` + `Sec-WebSocket-Protocol` относится к
-> **другому** эндпоинту — TCP-WebSocket-серверу агента (слушает `*:59869`, вероятно для
-> веб/плагин-интеграций). Локальный UI им не пользуется: его сокет закрыт codesign-гейтом, а не токеном.
-
----
-
-## 3. HID++ 2.0 — модель фич
-
-- Устройство публикует набор фич; каждая — класс `devio::FeatureXXXXName`. Всего в сборке
- **147 классов фич** (142 уникальных id — пять id делят по два класса: 0000, 0001, 0003, 0103,
- 1F1F — обычный HID++ и Centurion-вариант).
-- **Запрос:** заголовок (2.1) + параметры с байта 4. Числа по умолчанию **big-endian**; float
- кодируются как целые с фиксированным масштабом и насыщением (см. 5).
-- **Ответ:** сверка по заголовку, поля читаются с байта 4.
-- **Уведомления** (device→host) приходят в `onFeatureReport(int event, vector<Byte> payload)`:
- `event` — селектор подтипа, дальше раскладка payload (см. 6).
-
-Полная карта функций по каждой фиче — в `02-feature-functions.md`; побайтовые запросы/ответы —
-в `features/<id>-<Name>.md`. Каталог — раздел 7.
+> A separate string `' does not match temporary token='` + `Sec-WebSocket-Protocol` belongs to a
+> **different** endpoint — the agent's TCP WebSocket server (listening on `*:59869`, probably for
+> web/plugin integrations). The local UI does not use it: its socket is closed by the codesign gate, not by a token.
 
 ---
 
-## 4. HID++ 1.0 — регистровый протокол (`HPP10Command`)
+## 3. HID++ 2.0 — feature model
 
-Сырой регистровый отчёт, смещения **от байта 0** (`hidpp10.md`):
+- A device publishes a set of features; each is a `devio::FeatureXXXXName` class. The build contains
+  **147 feature classes** (142 unique ids — five ids share two classes each: 0000, 0001, 0003, 0103,
+  1F1F — a regular HID++ and a Centurion variant).
+- **Request:** header (2.1) + parameters from byte 4. Numbers are **big-endian** by default; floats
+  are encoded as integers with a fixed scale and saturation (see 5).
+- **Response:** matched by the header, fields read from byte 4.
+- **Notifications** (device→host) arrive in `onFeatureReport(int event, vector<Byte> payload)`:
+  `event` is the subtype selector, then the payload layout follows (see 6).
+
+The full function map per feature is in `02-feature-functions.md`; byte-level requests/responses are
+in `features/<id>-<Name>.md`. The catalog is section 7.
+
+---
+
+## 4. HID++ 1.0 — register protocol (`HPP10Command`)
+
+A raw register report, offsets **from byte 0** (`hidpp10.md`):
 
 ```
-байт 0 report ID 0x10 короткий (7 байт) | 0x11 длинный (20 = 0x14)
-байт 1 индекс устр. 0xFF (затирается шиной на слот+1)
-байт 2 sub-id 0x80 SetReg · 0x81 GetReg · 0x82 SetLongReg · 0x83 GetLongReg
-байт 3 адрес регистра
-байт 4+ значение
+byte 0  report ID  0x10 short (7 bytes) | 0x11 long (20 = 0x14)
+byte 1  device idx 0xFF (overwritten by the bus with slot+1)
+byte 2  sub-id  0x80 SetReg · 0x81 GetReg · 0x82 SetLongReg · 0x83 GetLongReg
+byte 3  register address
+byte 4+ value
 ```
 
-Заголовки большинства методов лежат константой в `__DATA` — разрешены чтением секции
-(`tools/readvm.py`), каждый = `[report_id, 0xFF, sub_id, register]`. Ключевые:
+The headers of most methods sit as a constant in `__DATA` — resolved by reading the section
+(`tools/readvm.py`), each = `[report_id, 0xFF, sub_id, register]`. Key ones:
 
-| Регистр | sub-id | Методы |
+| Register | sub-id | Methods |
 |---|---|---|
 | 0x02 | Set/Get | receiver_connection_state |
 | 0xB5 | GetLong | paired_device_name, pairing_info, ble_pro pairing_info |
@@ -218,84 +218,84 @@ ON_MESSAGE`, `SOCKET_SEND`, `SOCKET_GET_STATE`).
 | 0xF4/0xFB/0xFC | GetLong | receiver firmware / unique id / software extra info |
 | 0xF0 | SetReg | enter_dfu |
 
-- `ble_pro_pair`: BLE-адрес (6 байт) кладётся **реверсом** в смещения 6–11.
-- `start_session`/`set_passwd0`: payload (≤16 байт) в смещения 4–19, ответ `out←resp[4]`.
-- Разбор большинства **ответов** идёт в async-лямбдах и прослежен частично [?].
+- `ble_pro_pair`: the BLE address (6 bytes) is placed **reversed** into offsets 6–11.
+- `start_session`/`set_passwd0`: payload (≤16 bytes) into offsets 4–19, response `out←resp[4]`.
+- The parsing of most **responses** happens in async lambdas and is only partially traced [?].
 
 ---
 
-## 5. Соглашения кодирования полей
+## 5. Field encoding conventions
 
-Выжимка из `features/*.md` — как значения ложатся в байты:
+A digest from `features/*.md` — how values are laid into bytes:
 
-- **Порядок байт:** по умолчанию **big-endian** (старший байт первым). Исключения помечаются
- в конкретной фиче (напр. HID++ 1.0 activity-данные — little-endian [?]; событие 1982 подсветки
- — LE-копия без свопа).
-- **float → целое:** фиксированный масштаб с насыщением. Типовые: `×65535` (0..1 в u16),
- `×32767` (знаковое s16, напр. magnitude ForceFeedback), `×255` (u8, яркость/уровень).
- Насыщение клампом в границы диапазона.
-- **Флаги в одном байте:** упаковка вида `type&0xf | (axis&7)<<4 | бит7`.
-- **«NEON-перестановки» — миф.** машинный код часто выглядит как SIMD-перестановка обычных операций.
- Проверено на **6 фичах** (8123, 6100, 6501, 1A01, 2202, 8071): во всех случаях это оказалось
- либо расширение байта до u32 (`TBL` zero-extend), либо скалярный BE-своп (`x>>8|x<<8`), либо
- знаковый сдвиг (`USHL` с отрицательной константой), либо inline-рост `std::vector`. Настоящей
- упакованной/перемешанной раскладки в протоколе **нет** — см. раздел 6.
+- **Byte order:** **big-endian** by default (most significant byte first). Exceptions are noted
+  in the specific feature (e.g. HID++ 1.0 activity data — little-endian [?]; the 1982 backlight event
+  — an LE copy without a swap).
+- **float → integer:** fixed scale with saturation. Typical: `×65535` (0..1 in u16),
+  `×32767` (signed s16, e.g. ForceFeedback magnitude), `×255` (u8, brightness/level).
+  Saturation by clamping to the range bounds.
+- **Flags in one byte:** packing of the form `type&0xf | (axis&7)<<4 | bit7`.
+- **"NEON permutations" are a myth.** Machine code often looks like a SIMD permutation of ordinary operations.
+  Checked on **6 features** (8123, 6100, 6501, 1A01, 2202, 8071): in every case it turned out to be
+  either a byte-to-u32 extension (`TBL` zero-extend), or a scalar BE swap (`x>>8|x<<8`), or
+  a signed shift (`USHL` with a negative constant), or an inline `std::vector` growth. There is **no** real
+  packed/shuffled layout in the protocol — see section 6.
 
 ---
 
-## 6. Разобранные нетривиальные узлы
+## 6. Decoded non-trivial spots
 
-Узлы, где распаковка была спрятана за SIMD/jump-таблицами и восстановлена явно:
+Spots where the unpacking was hidden behind SIMD/jump tables and recovered explicitly:
 
-- **0x8123 ForceFeedback** ([детали](features/8123-ForceFeedback.md)):
- - уведомление `onFeatureReport` — массив отсчётов силы: байт 0 = N, далее N байт, каждый
- расширяется до u32 (`TBL` zero-extend, не перестановка);
- - magnitude в `downloadEffect*` — пара `float×32767` s16 BE (2 байта) + `float×255` u8 (1 байт),
- слитая в один `smin`/`smax`; границы прочитаны из `__DATA`.
-- **0x6100 TouchPadRawXY** ([детали](features/6100-TouchPadRawXY.md)): две касательные точки,
- X/Y со знаковым расширением **13 или 14 бит** по `rawReportState==0x41`; «NEON» =
- `NEON_ushl` с константой `−4/−6` = два скалярных сдвига.
-- **0x6501 Gestures** ([детали](features/6501-Gestures.md)): структура `GestureInfo` (0x90 байт),
- типы полей 1/2/3, 7 веток `GestureReport`, `decode_field` (N бит MSB-first / переменная длина
- с zig-zag). divert report index — BE-своп в `GestureInfo+0x8c`.
+- **0x8123 ForceFeedback** ([details](features/8123-ForceFeedback.md)):
+  - the `onFeatureReport` notification — an array of force samples: byte 0 = N, then N bytes, each
+    extended to u32 (`TBL` zero-extend, not a permutation);
+  - the magnitude in `downloadEffect*` — a pair of `float×32767` s16 BE (2 bytes) + `float×255` u8 (1 byte),
+    fused into a single `smin`/`smax`; bounds read from `__DATA`.
+- **0x6100 TouchPadRawXY** ([details](features/6100-TouchPadRawXY.md)): two contact points,
+  X/Y with signed extension of **13 or 14 bits** per `rawReportState==0x41`; "NEON" =
+  `NEON_ushl` with constant `−4/−6` = two scalar shifts.
+- **0x6501 Gestures** ([details](features/6501-Gestures.md)): the `GestureInfo` structure (0x90 bytes),
+  field types 1/2/3, 7 branches of `GestureReport`, `decode_field` (N bits MSB-first / variable length
+  with zig-zag). divert report index — a BE swap in `GestureInfo+0x8c`.
 - **0x8070 / 0x8071 RGB** ([8070](features/8070-ColorLEDEffects.md) ·
- [8071](features/8071-RGBEffects.md)): оба отдают весь payload в `Report` без разбора полей.
- У 8071 jump-таблицу (4 события) не удалось восстановить автоматически — восстановлена вручную из машинного кода: все
- четыре обработчика копируют payload целиком, **ноль** извлечений полей. Дескриптор эффекта —
- непрозрачный `std::vector<Byte>` из верхнего слоя.
-- **0x1A01 3DSensor** ([детали](features/1A01-3DSensor.md)): маршрутизация по `event` 0/1/2,
- поля u16 BE (скаляр, не NEON); отмечен потенциальный OOB.
-- **0x2202 ExtendedAdjustableDPI** ([детали](features/2202-ExtendedAdjustableDPI.md)): события 0/1,
- DPU16 BE, сентинел `0x8000` (обнуление + внутренний флаг).
-- **0x1982 / 0x1983 подсветка**: событие `id==0`, скаляр; событие копирует без свопа, тогда как
- `GetBacklightConfig` читает те же байты со свопом в BE.
+  [8071](features/8071-RGBEffects.md)): both hand the whole payload to `Report` without parsing fields.
+  For 8071 the jump table (4 events) could not be recovered automatically — recovered by hand from machine code: all
+  four handlers copy the payload wholesale, **zero** field extractions. The effect descriptor is an
+  opaque `std::vector<Byte>` from the upper layer.
+- **0x1A01 3DSensor** ([details](features/1A01-3DSensor.md)): routing by `event` 0/1/2,
+  u16 BE fields (scalar, not NEON); a potential OOB is noted.
+- **0x2202 ExtendedAdjustableDPI** ([details](features/2202-ExtendedAdjustableDPI.md)): events 0/1,
+  DPI u16 BE, sentinel `0x8000` (zeroing + an internal flag).
+- **0x1982 / 0x1983 backlight**: event `id==0`, scalar; the event copies without a swap, whereas
+  `GetBacklightConfig` reads the same bytes with a swap to BE.
 
-### Внешние парсеры (не фич-команды)
+### External parsers (not feature commands)
 
-- **0x0103 Memfault** ([детали](features/0103-Memfault.md)): `submoduleInfoFromBytes`
- (байт0=N, далее N флагов), `chunkDataFromBytes` (u16 gate на 0, данные с offset 2).
-- **0x8370 MicrophoneGainAdjust** ([детали](features/8370-MicrophoneGainAdjust.md)):
- `parse_feature_info` — switch по FeatureID (0=bool, 1–4=байт, 5/6/7=флаги+два u16 BE).
+- **0x0103 Memfault** ([details](features/0103-Memfault.md)): `submoduleInfoFromBytes`
+  (byte0=N, then N flags), `chunkDataFromBytes` (u16 gate at 0, data from offset 2).
+- **0x8370 MicrophoneGainAdjust** ([details](features/8370-MicrophoneGainAdjust.md)):
+  `parse_feature_info` — a switch over FeatureID (0=bool, 1–4=byte, 5/6/7=flags+two u16 BE).
 
 ---
 
-## 7. Каталог фич (по диапазонам)
+## 7. Feature catalog (by range)
 
-142 уникальных id. «Ф» — число функций. Полная таблица со ссылками — `00-index.md`.
+142 unique ids. "F" — number of functions. The full table with links is `00-index.md`.
 
-**0x00xx — корень, фич-сет, DFU, идентификация, пэйринг:** 0000 Root(3), 0001 FeatureSet(3),
+**0x00xx — root, feature set, DFU, identification, pairing:** 0000 Root(3), 0001 FeatureSet(3),
 0002 EngTest(3), 0003 FirmwareInfo(11), 0005 DeviceNameType(1), 0007 DeviceFriendlyName(3),
 0008 SwitchAndKeepAlive(2), 0009 Subdevices(3), 0011 PropertyAccess(3), 0020 ConfigChange(1),
 0021 CryptoIdentifier(1), 00C0–00C3 DFUControl, 00D0 DFU(2), 00D1 ResumableDFU(6).
-Centurion-варианты: 0000 CenturionRoot, 0001 CenturionFeatureSet, 0003 CentPPBridge(4).
+Centurion variants: 0000 CenturionRoot, 0001 CenturionFeatureSet, 0003 CentPPBridge(4).
 
-**0x01xx — Centurion (аудио):** 0100 DeviceInfo(7), 0101 DeviceName(3), 0102 Root(6),
+**0x01xx — Centurion (audio):** 0100 DeviceInfo(7), 0101 DeviceName(3), 0102 Root(6),
 0103 FeatureSet(5)/Memfault(1), 0104 BatterySOC(7).
 
 **0x03xx–0x07xx:** 0305 BtHostInfo(3), 0309 LightSpeedPairing(2), 030A BTGamingMode(1),
 0631 TifaDoNotDisturb(1), 0700 FitsMolding(1), 0701 TWBudsTapControl(3).
 
-**0x1xxx — батарея, подсветка, клавиши, хосты, прошивка, датчики:** 1000 BatteryUnifiedLevelStatus(4),
+**0x1xxx — battery, backlight, keys, hosts, firmware, sensors:** 1000 BatteryUnifiedLevelStatus(4),
 1001 BatteryVoltage(2), 1004 UnifiedBattery(6), 1010 ChargingControl(1), 1300 LEDControl(7),
 1500 ForcePairing(2), 1701 UserActivityMonitoring(3), 1800 GenericTest(2), 1801 ManufacturingMode(1),
 1802 DeviceReset, 1805 OOBState, 1806/1807 Configurable(Device)Properties(3), 1814 ChangeHost(3),
@@ -306,19 +306,19 @@ Centurion-варианты: 0000 CenturionRoot, 0001 CenturionFeatureSet, 0003 C
 1B10 ControlList(8), 1BC0 ReportHIDUsages(4), 1C00 PersistentRemappableAction(7), 1D4B WirelessStatus(3),
 1E00 EnableHiddenFeatures(1), 1F1F FirmwareProperties(6), 1F20 ADCMeasurement(3).
 
-**0x2xxx — мышь (колёса, DPI, трекинг):** 2005 ButtonSwapCancel(1), 2006 PointerAxesOrientation(1),
+**0x2xxx — mouse (wheels, DPI, tracking):** 2005 ButtonSwapCancel(1), 2006 PointerAxesOrientation(1),
 2110 SmartShift(2), 2111 SmartShiftWithTunableTorque(5), 2121 HiResWheel(4), 2130 RatchetWheel(2),
 2150 Thumbwheel(7), 2201 AdjustableDPI(3), 2202 ExtendedAdjustableDPI(11), 2205 PointerMotionScaling(1),
 2230 AngleSnapping(1), 2240 SurfaceTuning(4), 2250 AnalysisMode(5), 2400 HybridTracking(9).
 
-**0x4xxx — клавиатура:** 40A0/40A2/40A3 FnInversion, 4220 LockKeyState(1), 4303 LuxReport(4),
+**0x4xxx — keyboard:** 40A0/40A2/40A3 FnInversion, 4220 LockKeyState(1), 4303 LuxReport(4),
 4521 DisableKeys(1), 4522 DisableKeysByUsage(2), 4530 DualPlatform(1), 4531 MultiPlatform(7),
 4540 KBLayout(1), 4600 Crown(6), 4610 MultiRoller(5).
 
-**0x6xxx — жесты и тачпад:** 6010/6012 Gestures(4), 6100 TouchPadRawXY(11), 6500 Gestures(5),
+**0x6xxx — gestures and touchpad:** 6010/6012 Gestures(4), 6100 TouchPadRawXY(11), 6500 Gestures(5),
 6501 Gestures(9).
 
-**0x8xxx — гейминг, RGB, руль/педали, аудио:** 8010 Gkey, 8020 Mkeys, 8030 MR, 8040 BrightnessControl(3),
+**0x8xxx — gaming, RGB, wheel/pedals, audio:** 8010 Gkey, 8020 Mkeys, 8030 MR, 8040 BrightnessControl(3),
 8060 ReportRate, 8061 ExtendedAdjustableReportRate(2), 8070 ColorLEDEffects(7), 8071 RGBEffects(10),
 807A RpmIndicator(4), 807B RpmLedPattern(5), 8080/8081 PerKeyLighting, 8088 MultiLightbar(2),
 8090 ModeStatus, 80A3 LegacyAxisResponseCurve(6), 80A4 AxisResponseCurve(8), 80D0 CombinedPedals,
@@ -329,33 +329,33 @@ Centurion-варианты: 0000 CenturionRoot, 0001 CenturionFeatureSet, 0003 C
 8300 Sidetone(3), 8305 BassTone, 8310 Equalizer(5), 8320 JackDetection(2), 8330 MicrophonePolarPattern(5),
 8350 MicrophoneBlendAdjust(4), 8360 MicrophoneHeadphoneAdjust(4), 8370 MicrophoneGainAdjust(4).
 
-**0x9xxx — тесты сенсора:** 9001 TestPMW3816(2).
+**0x9xxx — sensor tests:** 9001 TestPMW3816(2).
 
 ---
 
-## 8. Границы разбора
+## 8. Limits of the analysis
 
-Что **не восстановимо из этих артефактов** (и почему это не пробел анализа):
+What is **not recoverable from these artifacts** (and why that is not a gap in the analysis):
 
-- **Семантические имена части полей `[?]`** — в бинарнике их нет: аргументы безымянные
- (`param_N`), строки трассировки именуют методы/колбэки, а не поля; описания устройств агент
- тянет по сети из депо в рантайме. Битовые позиции / размеры / знаковость / порядок байт при
- этом разобраны везде.
-- **Разбор ряда async-ответов HID++ 1.0** — в лямбдах-продолжениях, прослежен частично.
-- **Windows-сборка** — в скачанном файле только онлайн-загрузчик WiX Burn, самого продукта нет.
-- **Отдельные транспортные детали** — `targetsw` из TargetSw, `process_VLP_ProtocolCapabilities`,
- формула контрольного байта Centurion, enum `bus_type` (тип 5).
+- **Semantic names of some `[?]` fields** — they are not in the binary: arguments are nameless
+  (`param_N`), trace strings name methods/callbacks rather than fields, and device descriptions the agent
+  pulls over the network from a depot at runtime. Bit positions / sizes / signedness / byte order are
+  nevertheless decoded everywhere.
+- **Parsing of a number of async HID++ 1.0 responses** — in continuation lambdas, traced partially.
+- **The Windows build** — the downloaded file contains only the WiX Burn online loader, not the product itself.
+- **A few transport details** — `targetsw` from TargetSw, `process_VLP_ProtocolCapabilities`,
+  the Centurion control-byte formula, the `bus_type` enum (type 5).
 
-Весь бит-паковый код обработчиков отчётов разобран; «загадочной» NEON-упаковки в протоколе не
-осталось (раздел 5).
+All the bit-packing code of the report handlers is decoded; there is no "mysterious" NEON packing left in the
+protocol (section 5).
 
 ---
 
-## Приложение: инструменты и источники
+## Appendix: tools and sources
 
-- `tools/readvm.py` — чтение байт по VM-адресу из Mach-O (`__DATA`-константы); `tools/carve_protos.py` — извлечение protobuf-дескрипторов из бинарника.
-- Детальные заметки: [00-index.md](00-index.md) (каталог + ссылки), [01-transport.md](01-transport.md),
- [03-transport-deep.md](03-transport-deep.md), [02-feature-functions.md](02-feature-functions.md),
- [hidpp10.md](hidpp10.md), [features/](features/).
-- Прикладной слой (не провод): [04-ui-mapping.md](04-ui-mapping.md) (Electron IPC),
- [05-protobuf.md](05-protobuf.md), [07-design.md](07-design.md).
+- `tools/readvm.py` — reads bytes at a VM address from the Mach-O (`__DATA` constants); `tools/carve_protos.py` — extracts protobuf descriptors from the binary.
+- Detailed notes: [00-index.md](00-index.md) (catalog + links), [01-transport.md](01-transport.md),
+  [03-transport-deep.md](03-transport-deep.md), [02-feature-functions.md](02-feature-functions.md),
+  [hidpp10.md](hidpp10.md), [features/](features/).
+- Application layer (not the wire): [04-ui-mapping.md](04-ui-mapping.md) (Electron IPC),
+  [05-protobuf.md](05-protobuf.md), [07-design.md](07-design.md).

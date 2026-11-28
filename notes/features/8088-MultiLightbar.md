@@ -1,53 +1,53 @@
 # 0x8088 MultiLightbar
 
-Класс: `devio::Feature8088MultiLightbar` (асинхронный). Отправка команды — vtable слот
-`+0x38`, разбор ответа — в лямбдах. Источники:,
+Class: `devio::Feature8088MultiLightbar` (asynchronous). Command send — vtable slot
+`+0x38`, response decoding — in lambdas. Sources:,
 .
 
-Смещения считаются от байта 4 пакета (после заголовка). Трассировочные строки —
-`decoding Feature8088MultiLightba...` (имена полей не раскрывают).
+Offsets are counted from byte 4 of the packet (after the header). The trace strings are
+`decoding Feature8088MultiLightba...` (they do not reveal the field names).
 
-## Функция 0 — getCapabilities
+## Function 0 — getCapabilities
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (лямбда @ 100473918, нужно минимум 1 байт, иначе `CommandResponseTooShort`):
+Response (lambda @ 100473918, requires at least 1 byte, otherwise `CommandResponseTooShort`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | capabilities = `byte0 & 0x0F` (младший ниббл; кэшируется) [?] | — |
+| 0 | 1 | capabilities = `byte0 & 0x0F` (low nibble; cached) [?] | — |
 
-## Функция 1 — GetLightbarCapabilities
+## Function 1 — GetLightbarCapabilities
 
-Сигнатура: `GetLightbarCapabilities(unsigned char const&)`.
+Signature: `GetLightbarCapabilities(unsigned char const&)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | lightbarIndex | — |
 
-Ответ (лямбда @ 100474824, нужно минимум 1 байт):
+Response (lambda @ 100474824, requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | capabilities = `byte0 & 0x1F` (младшие 5 бит; кэшируется) [?] | — |
+| 0 | 1 | capabilities = `byte0 & 0x1F` (low 5 bits; cached) [?] | — |
 
-## Функция 2 — SetLightbarParams
+## Function 2 — SetLightbarParams
 
-Сигнатура: `SetLightbarParams(IFeature8088MultiLightbar::Lightbar)`.
+Signature: `SetLightbarParams(IFeature8088MultiLightbar::Lightbar)`.
 
-Запрос — буфер 16 байт (обнулён). Байт 0 упакован из полей структуры `Lightbar`,
-далее идут RGB-тройки из вектора цветов (по 3 сырых байта r,g,b, без байтсвопа):
+Request — a 16-byte buffer (zeroed). Byte 0 is packed from fields of the `Lightbar` structure,
+then come RGB triples from the color vector (3 raw bytes r,g,b each, without byteswap):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `(f0 & 0x0F) \| ((f4 & 0x3) << 4) \| (f1 << 6)` — упакованные поля (f0 — ниббл 0–3, f4 — биты 4–5, f1 — биты 6–7) [?] | — |
-| 1 | 3×N | RGB-цвета зон (r, g, b на зону), до 5 зон (15 байт) | — |
+| 0 | 1 | `(f0 & 0x0F) \| ((f4 & 0x3) << 4) \| (f1 << 6)` — packed fields (f0 — nibble 0–3, f4 — bits 4–5, f1 — bits 6–7) [?] | — |
+| 1 | 3×N | zone RGB colors (r, g, b per zone), up to 5 zones (15 bytes) | — |
 
-Имена полей `f0`/`f1`/`f4` структуры Lightbar из кода не видны [?]. Вектор цветов имеет
-элемент размером 3 байта (RGB). Ответ не разбирается (promise<void>).
+The names of the `f0`/`f1`/`f4` fields of the Lightbar structure are not visible in the code [?]. The color vector has an
+element of size 3 bytes (RGB). The response is not decoded (promise<void>).
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.

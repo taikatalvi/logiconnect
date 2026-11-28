@@ -1,43 +1,43 @@
 # 0x00C2 DFUControl
 
-Класс: `devio::Feature00c2DFUControl` (синхронный).
+Class: `devio::Feature00c2DFUControl` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — getDFUStatus
+## Function 0 — getDFUStatus
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужно минимум 3 байта, иначе код ошибки 2):
+Response (at least 3 bytes required, otherwise error code 2):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 2 | не читаются |
-| 2 | 1 | бит 0 — единственный результат (`bool&`); имя в коде не видно [?]. Остальные биты не читаются |
+| 0 | 2 | not read |
+| 2 | 1 | bit 0 — the single result (`bool&`); the name is not visible in the code [?]. The remaining bits are not read |
 
-## Функция 1 — startDFU
+## Function 1 — startDFU
 
-Сигнатура: `startDFU(bool, unsigned int)`. Отправка идёт через слот vtable `+0x28`
-(возвращает `future<void>`, буфер ответа не передаётся), а не через обычный `+0x18`.
+Signature: `startDFU(bool, unsigned int)`. Sending goes through vtable slot `+0x28`
+(returns `future<void>`, the response buffer is not passed), not through the usual `+0x18`.
 
-Запрос (7 байт):
+Request (7 bytes):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | первый параметр (`bool`) [?] имя |
-| 1 | 1 | второй параметр, младший байт [?] имя |
-| 2 | 4 | константа: 32-битное значение из `DAT_102960850`, копируется как есть. Само значение в коде не видно [?] |
-| 6 | 1 | константа `0x55` |
+| 0 | 1 | first parameter (`bool`) [?] name |
+| 1 | 1 | second parameter, low byte [?] name |
+| 2 | 4 | constant: a 32-bit value from `DAT_102960850`, copied as is. The value itself is not visible in the code [?] |
+| 6 | 1 | constant `0x55` |
 
-Ответ: не разбирается (метод ждёт только завершения `future<void>`).
+Response: not parsed (the method only waits for the completion of the `future<void>`).
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет. `onUnexpectedResponse` только пишет строку трассировки
+There is no `onFeatureReport` in the class. `onUnexpectedResponse` only writes the trace string
 `onUnexpectedResponse(func=%d, swid=0x%x)`.
 
-## Не разобрано
+## Not decoded
 
-- Значение 4-байтовой константы в смещениях 2–5 запроса `startDFU` (данные по адресу `102960850` в
- выгрузку не попали).
-- Имена параметров `startDFU` и смысл бита статуса.
+- The value of the 4-byte constant at offsets 2–5 of the `startDFU` request (the data at address `102960850` did not
+ make it into the dump).
+- The names of the `startDFU` parameters and the meaning of the status bit.

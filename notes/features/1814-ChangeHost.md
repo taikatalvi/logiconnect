@@ -1,86 +1,86 @@
 # 0x1814 ChangeHost
 
-Класс: `devio::Feature1814ChangeHost` (синхронный).
+Class: `devio::Feature1814ChangeHost` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Все команды вызываются через слот `+0x18` (кэширование выключено, последний аргумент 0),
-кроме асинхронной ветки SetCurrentHost (см. ниже).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+All commands are called through slot `+0x18` (caching disabled, last argument 0),
+except the asynchronous SetCurrentHost branch (see below).
 
-## Функция 0 — GetHostInfo
+## Function 0 — GetHostInfo
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 2 байта):
+Response (at least 2 bytes needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | nbHost — число хостов | — |
-| 1 | 1 | currHost — текущий хост | — |
+| 0 | 1 | nbHost — number of hosts | — |
+| 1 | 1 | currHost — current host | — |
 | 2 | 1 | flags | — |
 
-Строка трассировки: `GetHostInfo( *nbHost = %d, *currHost = %d *flags = %d)`. Байт 2
-(flags) читается без отдельной проверки длины — при ответе ровно в 2 байта буфер
-дополняется нулём перед чтением.
+Trace string: `GetHostInfo( *nbHost = %d, *currHost = %d *flags = %d)`. Byte 2
+(flags) is read without a separate length check — when the response is exactly 2 bytes the buffer
+is padded with a zero before reading.
 
-## Функция 1 — SetCurrentHost
+## Function 1 — SetCurrentHost
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | currHost | — |
 
-Второй аргумент метода (`bool`) выбирает способ отправки: при `true` — синхронно через
-слот `+0x18`, при `false` — через слот `+0x28` (future, ответ не ждётся напрямую).
-Строка трассировки: `SetCurrentHost(currHost = %d)`. Ответ не разбирается.
+The method's second argument (`bool`) selects the send method: when `true` — synchronously through
+slot `+0x18`, when `false` — through slot `+0x28` (future, the response is not awaited directly).
+Trace string: `SetCurrentHost(currHost = %d)`. The response is not decoded.
 
-## Функция 2 — GetCookies
+## Function 2 — GetCookies
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | весь ответ | cookies — блок байт, копируется вызывающему как есть | — |
+| 0 | whole response | cookies — block of bytes, copied to the caller as is | — |
 
-Длина ответа возвращается через `*param_1` (ограничена размером буфера вызывающего).
-Большой цикл в коде — побайтовое копирование блока, без перестановки байт.
+The response length is returned via `*param_1` (limited by the caller's buffer size).
+The large loop in the code is a byte-by-byte copy of the block, with no byte reordering.
 
-## Функция 3 — SetCookie
+## Function 3 — SetCookie
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | hostIndex | — |
 | 1 | 1 | cookie | — |
 
-Строка трассировки: `SetCookie(hostIndex = %d cookie = %d )`. Ответ не разбирается; при
-успехе класс локально эмитит событие `CookieChange` (внутренний Producer, не пакет).
+Trace string: `SetCookie(hostIndex = %d cookie = %d )`. The response is not decoded; on
+success the class locally emits a `CookieChange` event (internal Producer, not a packet).
 
-## Функция 4 — GetCapabilities
+## Function 4 — GetCapabilities
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт):
+Response (at least 1 byte needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | бит 0 | флаг возможности (bool); остальные биты не читаются — имя не установлено [?] | — |
+| 0 | bit 0 | capability flag (bool); the remaining bits are not read — name not established [?] | — |
 
-## Уведомления
+## Notifications
 
-`onFeatureReport(event, data)` @ 10033bfcc: обрабатывается только событие с номером 0,
-нужно минимум 2 байта. Строка трассировки:
-`Received ChangeHostRequestedEvent: from: %u to: %u`. Эмитит событие `ChangeHost`.
+`onFeatureReport(event, data)` @ 10033bfcc: only the event with number 0 is handled,
+at least 2 bytes needed. Trace string:
+`Received ChangeHostRequestedEvent: from: %u to: %u`. Emits a `ChangeHost` event.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | from — исходный хост | — |
-| 1 | 1 | to — целевой хост | — |
+| 0 | 1 | from — source host | — |
+| 1 | 1 | to — target host | — |
 
-## Расхождения с notes/02
+## Discrepancies with notes/02
 
-Нет. Номера функций (0 GetHostInfo, 1 SetCurrentHost, 2 GetCookies, 3 SetCookie,
-4 GetCapabilities) совпадают с таблицей.
+None. The function numbers (0 GetHostInfo, 1 SetCurrentHost, 2 GetCookies, 3 SetCookie,
+4 GetCapabilities) match the table.

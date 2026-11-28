@@ -1,41 +1,41 @@
 # 0x1981 KeyboardBacklight
 
-Класс: `devio::Feature1981KeyboardBacklight` (синхронный).
-Отдельный класс от 0x1983 (тоже KeyboardBacklight) — не путать.
+Class: `devio::Feature1981KeyboardBacklight` (synchronous).
+A separate class from 0x1983 (also KeyboardBacklight) — do not confuse.
 
-Синхронные вызовы идут через слот vtable `+0x18`. Смещения — от байта 4 пакета.
+Synchronous calls go through vtable slot `+0x18`. Offsets — from byte 4 of the packet.
 
-## Функция 0 — GetBacklightDuration
+## Function 0 — GetBacklightDuration
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужно минимум 1 байт):
+Response (at least 1 byte needed):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | duration | — |
 
-Трассировка: `GetBacklightDuration(*duration = %d)`.
+Trace: `GetBacklightDuration(*duration = %d)`.
 
-## Функция 1 — SetBacklightDuration
+## Function 1 — SetBacklightDuration
 
-Запрос (буфер 1 байт; передаётся младший байт `short`):
+Request (1-byte buffer; the low byte of a `short` is sent):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | duration | — |
 
-Ответ: не разбирается. Трассировка: `SetBacklightDuration(*duration = %d)`.
+Response: not decoded. Trace: `SetBacklightDuration(*duration = %d)`.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` — `Report::onBacklightChangeEvent`. Номер события не проверяется;
-полезная нагрузка читается напрямую (нужно минимум 3 байта):
+`onFeatureReport` — `Report::onBacklightChangeEvent`. The event number is not checked;
+the payload is read directly (at least 3 bytes needed):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | [?] | — |
 | 1 | 1 | [?] | — |
 | 2 | 1 | [?] | — |
 
-Все три байта сохраняются в структуру `Report` (три поля `ushort`). Имена полей из кода не видны [?].
+All three bytes are stored in the `Report` structure (three `ushort` fields). Field names are not visible in the code [?].

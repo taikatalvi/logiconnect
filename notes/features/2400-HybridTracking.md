@@ -1,81 +1,81 @@
 # 0x2400 HybridTracking
 
-Класс: `devio::Feature2400HybridTracking` (синхронный, с нотификациями через
+Class: `devio::Feature2400HybridTracking` (synchronous, with notifications via
 `onFeatureReport`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — IsHybridEngineEnabled
+## Function 0 — IsHybridEngineEnabled
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (at least 1 byte required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | engine включён (`1` → true) | — |
+| 0 | 1 | engine enabled (`1` → true) | — |
 
-## Функция 1 — EnableHybridEngine
+## Function 1 — EnableHybridEngine
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | enable (bool) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 2 — GetHybridReportingMode
+## Function 2 — GetHybridReportingMode
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (at least 1 byte required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | reportingMode (знаковый байт) | — |
+| 0 | 1 | reportingMode (signed byte) | — |
 
-Значение трактуется как знаковое: допустимы `-1, 0, 1` (иначе трассировка `UnknownMode`),
-далее отображается в enum `HybridReporting::Mode` через таблицу `DAT_10298ace8` по индексу
+The value is treated as signed: `-1, 0, 1` are valid (otherwise the trace `UnknownMode`),
+then it is mapped to the `HybridReporting::Mode` enum via the table `DAT_10298ace8` at index
 `(mode + 1) * 4`.
 
-## Функция 3 — SetHybridReportingMode
+## Function 3 — SetHybridReportingMode
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | reportingMode (байт enum `HybridReporting::Mode`) | — |
+| 0 | 1 | reportingMode (byte of enum `HybridReporting::Mode`) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Нотификации — onFeatureReport
+## Notifications — onFeatureReport
 
-Для всех событий требуется полезная нагрузка ≥ 16 байт.
+All events require a payload of ≥ 16 bytes.
 
-Событие 15 (`0x0F`): вся полезная нагрузка копируется как есть в `Report` (сырой буфер).
+Event 15 (`0x0F`): the entire payload is copied as is into `Report` (raw buffer).
 
-Событие 1: обрабатывается методом `speedReport` (в `02-feature-functions.md` помечен `?` —
-это парсер нотификации, а не функция запроса). Раскладка полезной нагрузки:
+Event 1: handled by the `speedReport` method (marked `?` in `02-feature-functions.md` —
+it is a notification parser, not a request function). Payload layout:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле [?] | — |
-| 1 | 2 | знаковое значение [?] | big-endian |
-| 3 | 2 | знаковое значение [?] | big-endian |
-| 5 | 2 | знаковое значение [?] | big-endian |
-| 7 | 2 | знаковое значение [?] | big-endian |
-| 9 | 2 | значение (беззнаковое) [?] | big-endian |
-| 11 | 2 | значение (беззнаковое) [?] | big-endian |
-| 13 | 1 | не читается | — |
-| 14 | 2 | значение (беззнаковое) [?] | big-endian |
+| 0 | 1 | field [?] | — |
+| 1 | 2 | signed value [?] | big-endian |
+| 3 | 2 | signed value [?] | big-endian |
+| 5 | 2 | signed value [?] | big-endian |
+| 7 | 2 | signed value [?] | big-endian |
+| 9 | 2 | value (unsigned) [?] | big-endian |
+| 11 | 2 | value (unsigned) [?] | big-endian |
+| 13 | 1 | not read | — |
+| 14 | 2 | value (unsigned) [?] | big-endian |
 
-Имена полей (вероятно, компоненты скорости/дельты) из кода не восстанавливаются [?].
-Байт в смещении 13 парсер пропускает.
+The field names (probably speed/delta components) are not recovered from the code [?].
+The byte at offset 13 is skipped by the parser.
 
-## Не разобрано
+## Not decoded
 
-- Имена полей события 1 (`speedReport`).
-- Соответствие значений `reportingMode` (-1/0/1) именам enum `HybridReporting::Mode`
- (таблица `DAT_10298ace8`).
+- The field names of event 1 (`speedReport`).
+- The mapping of `reportingMode` values (-1/0/1) to `HybridReporting::Mode` enum names
+ (table `DAT_10298ace8`).

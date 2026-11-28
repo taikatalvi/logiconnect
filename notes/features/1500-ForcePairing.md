@@ -1,48 +1,48 @@
 # 0x1500 ForcePairing
 
-Класс: `devio::Feature1500ForcePairing` (асинхронный).
+Class: `devio::Feature1500ForcePairing` (asynchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Команды уходят через слот vtable `+0x38`; разбор ответа — в lambda-телах.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Commands go through vtable slot `+0x38`; response parsing is in the lambda bodies.
 
-## Функция 0 — getCapabilities
+## Function 0 — getCapabilities
 
-Запрос: параметров нет (анализ кода отбросил аргументы вызова `+0x38`; номер функции 0 взят
-из `notes/02` [?]).
+Request: no parameters (code analysis discarded the arguments of the `+0x38` call; function
+number 0 is taken from `notes/02` [?]).
 
-Ответ (разбирается в lambda @ 1003284d8; читаются первые 2 байта вектора-ответа):
+Response (parsed in the lambda @ 1003284d8; the first 2 bytes of the response vector are read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 ответа — имя не установлено [?] | — |
-| 1 | 1 | байт 1 ответа — имя не установлено [?] | — |
+| 0 | 1 | response byte 0 — name not established [?] | — |
+| 1 | 1 | response byte 1 — name not established [?] | — |
 
-В lambda оба байта кладутся в `GetCapabilitiesResponse` как
-`resp[0x14c] = byte0 | (byte1 << 32)` (две раздельные однобайтовые величины, не
-16-битное число). Явной проверки минимальной длины в lambda не видно [?].
+In the lambda both bytes are placed into `GetCapabilitiesResponse` as
+`resp[0x14c] = byte0 | (byte1 << 32)` (two separate single-byte values, not a
+16-bit number). No explicit minimum-length check is visible in the lambda [?].
 
-## Функция 1 — setForcePairing
+## Function 1 — setForcePairing
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | весь вектор | payload — байтовый вектор, переданный вызывающим (`param_2`); в этом методе не формируется | — |
+| 0 | whole vector | payload — the byte vector passed by the caller (`param_2`); it is not built in this method | — |
 
-Вызов: `(**(code**)(*this+0x38))(&out, this, 1, param_2, 0, …)` — функция 1, полезная
-нагрузка берётся как есть из аргумента метода.
+Call: `(**(code**)(*this+0x38))(&out, this, 1, param_2, 0, …)` — function 1, the payload
+is taken as is from the method argument.
 
-Ответ: `future<void>` — тело ответа не читается (lambda @ 100329324 только выставляет
+Response: `future<void>` — the response body is not read (the lambda @ 100329324 only sets
 `promise<void>::set_value`).
 
-## Уведомления
+## Notifications
 
-`onFeatureReport(event, data)` @ 100326440: обрабатывается только событие с номером 0;
-по нему эмитится `IFeature1500ForcePairing::Report` через `Producer::produce`. Байты
-`data` в этой функции не разбираются (payload события не декодируется здесь) [?].
+`onFeatureReport(event, data)` @ 100326440: only the event with number 0 is handled;
+for it `IFeature1500ForcePairing::Report` is emitted through `Producer::produce`. The `data`
+bytes are not parsed in this function (the event payload is not decoded here) [?].
 
-## Не разобрано
+## Not decoded
 
-- Имена полей ответа getCapabilities и расшифровка payload setForcePairing (собирается
- вне класса).
-- Содержимое payload события Report (функция produce не парсит входной вектор).
+- The names of the getCapabilities response fields and the decoding of the setForcePairing payload
+ (assembled outside the class).
+- The contents of the Report event payload (the produce function does not parse the input vector).

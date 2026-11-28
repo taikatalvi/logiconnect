@@ -1,173 +1,173 @@
 # 0x6100 TouchPadRawXY
 
-Класс: `devio::Feature6100TouchPadRawXY` (синхронный, с уведомлениями).
+Class: `devio::Feature6100TouchPadRawXY` (synchronous, with notifications).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetTouchPadInfo
+## Function 0 — GetTouchPadInfo
 
-Запрос: без параметров (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ (нужно минимум 16 байт, `touchPadInfo_s`):
+Response (at least 16 bytes required, `touchPadInfo_s`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | поле A [?] | big-endian |
-| 2 | 2 | поле B [?] | big-endian |
-| 4 | 1 | поле C [?] | — |
-| 5 | 1 | поле D [?] | — |
-| 6 | 1 | поле E [?] | — |
-| 7 | 1 | поле F [?] | — |
-| 8 | 1 | поле G [?] | — |
-| 9 | 1 | флаг H (бит 0) [?] | — |
-| 12 | 1 | поле I [?] | — |
-| 13 | 2 | поле J [?] | big-endian |
-| 15 | 1 | поле K [?] | — |
+| 0 | 2 | field A [?] | big-endian |
+| 2 | 2 | field B [?] | big-endian |
+| 4 | 1 | field C [?] | — |
+| 5 | 1 | field D [?] | — |
+| 6 | 1 | field E [?] | — |
+| 7 | 1 | field F [?] | — |
+| 8 | 1 | field G [?] | — |
+| 9 | 1 | flag H (bit 0) [?] | — |
+| 12 | 1 | field I [?] | — |
+| 13 | 2 | field J [?] | big-endian |
+| 15 | 1 | field K [?] | — |
 
-Имена полей в коде отсутствуют (нет трассировочных строк); помечены [?]. Байты 10–11
-не читаются. Два 16-битных поля в начале и поле J читаются с перестановкой байт
+Field names are absent in the code (no trace strings); they are marked [?]. Bytes 10–11
+are not read. The two 16-bit fields at the start and field J are read with byte swapping
 (big-endian).
 
-## Функция 1 — GetRawReportState
+## Function 1 — GetRawReportState
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт):
+Response (at least 1 byte required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | rawReportState — текущее состояние | — |
+| 0 | 1 | rawReportState — current state | — |
 
-Значение кэшируется в объекте (this+0x1b8).
+The value is cached in the object (this+0x1b8).
 
-## Функция 2 — SetRawReportStateNow
+## Function 2 — SetRawReportStateNow
 
-Метод `SetRawReportState` — тонкая обёртка, вызывает `SetRawReportStateNow` (отдельного
-номера функции не имеет). Перед отправкой проверяется `Feature::set_configured`.
+The method `SetRawReportState` is a thin wrapper that calls `SetRawReportStateNow` (it has no separate
+function number). Before sending, `Feature::set_configured` is checked.
 
-Запрос (1 байт, `operator_new(1)`):
+Request (1 byte, `operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | rawReportState — новое состояние | — |
+| 0 | 1 | rawReportState — new state | — |
 
-Ответ: только признак успеха; значение кэшируется в this+0x1b8.
+Response: only a success flag; the value is cached in this+0x1b8.
 
-## Функция 3 — GetGesturesHandlingOutput
+## Function 3 — GetGesturesHandlingOutput
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужно минимум 5 байт): первые 5 байт копируются как есть в выходной вектор,
-без интерпретации полей.
+Response (at least 5 bytes required): the first 5 bytes are copied as is into the output vector,
+without interpreting the fields.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 5 | gesturesHandlingOutput — непрозрачный блоб | — |
+| 0 | 5 | gesturesHandlingOutput — opaque blob | — |
 
-## Функция 4 — SetGesturesHandlingOutput
+## Function 4 — SetGesturesHandlingOutput
 
-Перед отправкой проверяется `Feature::set_configured`. Входной вектор должен быть
-не короче 5 байт (иначе ошибка 0x2e), передаётся как параметры без переупаковки.
+Before sending, `Feature::set_configured` is checked. The input vector must be
+no shorter than 5 bytes (otherwise error 0x2e), and it is passed as parameters without repacking.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | ≥5 | gesturesHandlingOutput — непрозрачный блоб | — |
+| 0 | ≥5 | gesturesHandlingOutput — opaque blob | — |
 
-Ответ: только признак успеха.
+Response: only a success flag.
 
-## Уведомления — onFeatureReport(event_id, data)
+## Notifications — onFeatureReport(event_id, data)
 
-Оба события требуют полезную нагрузку не короче 16 байт. Неизвестные event_id
-логируются как «Invalid event_id: %d from device».
+Both events require a payload no shorter than 16 bytes. Unknown event_ids
+are logged as "Invalid event_id: %d from device".
 
-- **event_id = 0** — «сырой» отчёт тачпада (raw XY). Разбираются координаты и флаги
- до двух точек касания; раскладка бит зависит от кэшированного `rawReportState`
- (отдельная ветка для значения 0x41). Точный битовый разбор — см. «Не разобрано».
-- **event_id = 1** — отчёт, собираемый из фиксированного шаблона `Report`; байты
- полезной нагрузки не разбираются.
+- **event_id = 0** — the "raw" touchpad report (raw XY). Coordinates and flags are decoded
+ for up to two touch points; the bit layout depends on the cached `rawReportState`
+ (a separate branch for the value 0x41). For the exact bit decoding — see "Not decoded".
+- **event_id = 1** — a report assembled from a fixed `Report` template; the payload bytes
+ are not decoded.
 
 ## onUnexpectedResponse(func, swid, data)
 
-Формирует `Report`, в который кладёт только номер функции неожиданного ответа
-(`func`, int). Полезная нагрузка не разбирается.
+Forms a `Report` into which it places only the function number of the unexpected response
+(`func`, int). The payload is not decoded.
 
-## Битовый разбор события `event_id = 0` (raw XY)
+## Bit decoding of the `event_id = 0` event (raw XY)
 
-Полезная нагрузка — ровно 16 байт (индексы 0–15 вектора `data`). Разобрано полностью
-по коду `onFeatureReport` @ 10042c334; имена полей в коде отсутствуют (нет строк
-трассировки, цель — поля структуры `Report` без символов), поэтому все семантические
-имена помечены `[?]`. В скобках указано смещение в объекте `Report` (`local_88`),
-чтобы связать строку с конкретным `store`.
+The payload is exactly 16 bytes (indices 0–15 of the `data` vector). Fully decoded
+from the `onFeatureReport` code @ 10042c334; field names are absent in the code (no trace
+strings, the target is fields of the `Report` structure without symbols), so all semantic
+names are marked `[?]`. In parentheses the offset in the `Report` object (`local_88`) is given
+to link the row to a specific `store`.
 
-### Зависимость от `rawReportState` (this+0x1b8)
+### Dependence on `rawReportState` (this+0x1b8)
 
-Ширина координат и наличие части флагов зависят от кэшированного состояния:
+The coordinate width and the presence of some flags depend on the cached state:
 
-- `rawReportState == 0x41` → координаты **14-битные** знаковые; маска старшего
- байта `0x3F` (биты 0–5 входят в координату, бит 5 — часть числа, не флаг).
-- иначе → координаты **13-битные** знаковые; маска старшего байта `0x1F`
- (биты 0–4 — координата, бит 5 — отдельный флаг `[?]`).
+- `rawReportState == 0x41` → coordinates are **14-bit** signed; the high-byte mask is
+ `0x3F` (bits 0–5 are part of the coordinate, bit 5 is part of the number, not a flag).
+- otherwise → coordinates are **13-bit** signed; the high-byte mask is `0x1F`
+ (bits 0–4 are the coordinate, bit 5 is a separate flag `[?]`).
 
-Общая формула координаты (старший байт первым, дополнительный код / two's complement):
-`coord = sign_extend( (старший_байт & маска) << 8 | младший_байт )`, где
-`маска = 0x3F` (14 бит) либо `0x1F` (13 бит). В коде это свёрнуто в идиому
+General coordinate formula (high byte first, two's complement):
+`coord = sign_extend( (high_byte & mask) << 8 | low_byte )`, where
+`mask = 0x3F` (14 bits) or `0x1F` (13 bits). In the code this is folded into the idiom
 `(int)(short)(lo<<s | hi<<S) >> s` / `(int)((...)<<16) >> m`.
 
-### Раскладка бит
+### Bit layout
 
-| Смещение (байт.бит) | Размер | Поле | Знак | Порядок байт | Зависимость |
+| Offset (byte.bit) | Size | Field | Sign | Byte order | Dependence |
 |---|---|---|---|---|---|
-| 0–1 | 16 бит | заголовок/счётчик отчёта `[?]` (+0x18) | беззнак. | big-endian | — |
-| 2.7–2.6 | 2 бита | поле `[?]` (+0x1c) | беззнак. | — | — |
-| 2.5 | 1 бит | флаг `[?]` (+0x28) | — | — | только при `state != 0x41` (при 0x41 — часть X1) |
-| 2.{4..0 \| 5..0} + 3 | 13/14 бит | X точки 1 (+0x24) | знаковый | big-endian (байт 2 старший, байт 3 младший) | 14 бит при `state==0x41`, иначе 13 |
-| 4.7–4.6 | 2 бита | поле `[?]` (+0x20) | беззнак. | — | — |
-| 4.5 | 1 бит | флаг `[?]` (+0x30) | — | — | только при `state != 0x41` |
-| 4.{…} + 5 | 13/14 бит | Y точки 1 (+0x2c) | знаковый | big-endian (байт 4 старший, байт 5 младший) | как X1 |
-| 6 | 8 бит | поле `[?]` (+0x34) | беззнак. | — | — |
-| 7 | 8 бит | поле `[?]` (+0x38) | беззнак. | — | — |
-| 8.7–8.4 | 4 бита | поле `[?]` (+0x3c, старший ниббл байта 8) | беззнак. | — | — |
-| 8.0 | 1 бит | флаг `[?]` (+0x64) | — | — | — |
-| 8.1 | 1 бит | флаг `[?]` (+0x65) | — | — | — |
-| 8.2 | 1 бит | флаг `[?]` (+0x66) | — | — | — |
-| 8.3 | 1 бит | флаг `[?]` (+0x67) | — | — | — |
-| 9.7–9.6 | 2 бита | поле `[?]` (+0x40, старшие 2 бита байта 9) | беззнак. | — | — |
-| 9.5 | 1 бит | флаг `[?]` (+0x4c) | — | — | только при `state != 0x41` |
-| 9.{…} + 10 | 13/14 бит | X точки 2 (+0x48) | знаковый | big-endian (байт 9 старший, байт 10 младший) | как X1 |
-| 11.7–11.6 | 2 бита | поле `[?]` (+0x44) | беззнак. | — | — |
-| 11.{…} + 12 | 13/14 бит | Y точки 2 (+0x50) | знаковый | big-endian (байт 11 старший, байт 12 младший) | как X1 |
-| 13 | 8 бит | поле `[?]` (+0x58) | беззнак. | — | — |
-| 14 | 8 бит | поле `[?]` (+0x5c) | беззнак. | — | — |
-| 15.7–15.4 | 4 бита | поле `[?]` (+0x60, старший ниббл байта 15) | беззнак. | — | — |
-| 15.3–15.0 | 4 бита | поле `[?]` (+0x68, младший ниббл байта 15) | беззнак. | — | — |
+| 0–1 | 16 bits | report header/counter `[?]` (+0x18) | unsigned | big-endian | — |
+| 2.7–2.6 | 2 bits | field `[?]` (+0x1c) | unsigned | — | — |
+| 2.5 | 1 bit | flag `[?]` (+0x28) | — | — | only when `state != 0x41` (at 0x41 — part of X1) |
+| 2.{4..0 \| 5..0} + 3 | 13/14 bits | X of point 1 (+0x24) | signed | big-endian (byte 2 high, byte 3 low) | 14 bits when `state==0x41`, otherwise 13 |
+| 4.7–4.6 | 2 bits | field `[?]` (+0x20) | unsigned | — | — |
+| 4.5 | 1 bit | flag `[?]` (+0x30) | — | — | only when `state != 0x41` |
+| 4.{…} + 5 | 13/14 bits | Y of point 1 (+0x2c) | signed | big-endian (byte 4 high, byte 5 low) | same as X1 |
+| 6 | 8 bits | field `[?]` (+0x34) | unsigned | — | — |
+| 7 | 8 bits | field `[?]` (+0x38) | unsigned | — | — |
+| 8.7–8.4 | 4 bits | field `[?]` (+0x3c, high nibble of byte 8) | unsigned | — | — |
+| 8.0 | 1 bit | flag `[?]` (+0x64) | — | — | — |
+| 8.1 | 1 bit | flag `[?]` (+0x65) | — | — | — |
+| 8.2 | 1 bit | flag `[?]` (+0x66) | — | — | — |
+| 8.3 | 1 bit | flag `[?]` (+0x67) | — | — | — |
+| 9.7–9.6 | 2 bits | field `[?]` (+0x40, high 2 bits of byte 9) | unsigned | — | — |
+| 9.5 | 1 bit | flag `[?]` (+0x4c) | — | — | only when `state != 0x41` |
+| 9.{…} + 10 | 13/14 bits | X of point 2 (+0x48) | signed | big-endian (byte 9 high, byte 10 low) | same as X1 |
+| 11.7–11.6 | 2 bits | field `[?]` (+0x44) | unsigned | — | — |
+| 11.{…} + 12 | 13/14 bits | Y of point 2 (+0x50) | signed | big-endian (byte 11 high, byte 12 low) | same as X1 |
+| 13 | 8 bits | field `[?]` (+0x58) | unsigned | — | — |
+| 14 | 8 bits | field `[?]` (+0x5c) | unsigned | — | — |
+| 15.7–15.4 | 4 bits | field `[?]` (+0x60, high nibble of byte 15) | unsigned | — | — |
+| 15.3–15.0 | 4 bits | field `[?]` (+0x68, low nibble of byte 15) | unsigned | — | — |
 
-Структура симметрична: точка 1 использует байты 2–5, точка 2 — байты 9–12; у обеих
-старший байт X/Y содержит 2 бита «поля» (биты 6–7) и — в 13-битном режиме — флаг
-(бит 5). Байт 8 — чисто флаговый: младший ниббл = 4 отдельных булевых флага, старший
-ниббл — 4-битное поле.
+The structure is symmetric: point 1 uses bytes 2–5, point 2 — bytes 9–12; for both the
+high byte of X/Y contains 2 bits of "field" (bits 6–7) and — in 13-bit mode — a flag
+(bit 5). Byte 8 is purely flags: the low nibble = 4 separate boolean flags, the high
+nibble is a 4-bit field.
 
-### Заметки по машинному коду
+### Machine-code notes
 
-- **NEON — не перестановка (прецедент 0x8123).** Строка
- `NEON_ushl((ulong)CONCAT14(byte9, byte8), DAT_102990e88, 4)` — это НЕ векторная
- перестановка. `DAT_102990e88 = fc ff ff ff fa ff ff ff` = две int32-дорожки
- `-4` и `-6`; `USHL` со знаковым сдвигом = сдвиг **вправо**. Вход — вектор из двух
- 32-битных дорожек `{byte8, byte9}`, результат — `{byte8 >> 4, byte9 >> 6}`,
- записывается 8 байтами по +0x3c (+0x3c = `byte8>>4`, +0x40 = `byte9>>6`). То есть
- два обычных скалярных сдвига, собранные компилятором в один `ushl.2s`.
-- **Флаг Y точки 2 (+0x54).** В коде `+0x54` записывается тем же значением
- `bVar17 = байт9 бит5`, что и `+0x4c` (флаг X точки 2). Бит 5 байта 11 как отдельный
- флаг нигде не читается — это либо переиспользование флага прошивкой, либо артефакт,
- но из кода извлекается именно `байт9 бит5`, не `байт11 бит5`.
-- **Режим 0x41 и флаги +0x28/+0x30.** В ветке `state==0x41` переменные `local_138`/
- `local_13c` (флаги бит5 байтов 2/4) не инициализируются, но всё равно пишутся в
- `Report` — в 14-битном режиме бит 5 входит в координату, так что эти поля в нём
- не несут смысла.
+- **NEON — not a swap (precedent 0x8123).** The line
+ `NEON_ushl((ulong)CONCAT14(byte9, byte8), DAT_102990e88, 4)` is NOT a vector
+ swap. `DAT_102990e88 = fc ff ff ff fa ff ff ff` = two int32 lanes
+ `-4` and `-6`; `USHL` with a signed shift = a **right** shift. The input is a vector of two
+ 32-bit lanes `{byte8, byte9}`, the result is `{byte8 >> 4, byte9 >> 6}`,
+ written as 8 bytes at +0x3c (+0x3c = `byte8>>4`, +0x40 = `byte9>>6`). That is,
+ two ordinary scalar shifts assembled by the compiler into one `ushl.2s`.
+- **Flag of Y of point 2 (+0x54).** In the code `+0x54` is written with the same value
+ `bVar17 = byte9 bit5` as `+0x4c` (the X flag of point 2). Bit 5 of byte 11 as a separate
+ flag is read nowhere — this is either flag reuse by the firmware or an artifact,
+ but what is extracted from the code is precisely `byte9 bit5`, not `byte11 bit5`.
+- **Mode 0x41 and flags +0x28/+0x30.** In the `state==0x41` branch the variables `local_138`/
+ `local_13c` (bit5 flags of bytes 2/4) are not initialized, but are still written to
+ `Report` — in 14-bit mode bit 5 is part of the coordinate, so these fields carry
+ no meaning there.
 
-## Не разобрано
+## Not decoded
 
-- Имена полей `touchPadInfo_s` (функция 0) и имена полей `Report` события `event_id=0`
- — в коде отсутствуют (нет символов структур и строк трассировки), поэтому остаются
- `[?]`. Из бинаря без символов восстановить нельзя.
+- The field names of `touchPadInfo_s` (function 0) and the field names of the `Report` of the `event_id=0` event
+ — absent in the code (no structure symbols or trace strings), so they remain
+ `[?]`. Cannot be recovered from the binary without symbols.

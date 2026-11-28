@@ -1,75 +1,75 @@
 # 0x2150 Thumbwheel
 
-Класс: `devio::Feature2150Thumbwheel` (синхронные методы через vtable `+0x18`; `onUnexpectedResponse` — асинхронный, с лямбдой).
+Class: `devio::Feature2150Thumbwheel` (synchronous methods through vtable `+0x18`; `onUnexpectedResponse` is asynchronous, with a lambda).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Имена полей в коде отсутствуют (аргументы безымянные, кроме типов-перечислений `Direction`, `ReportingMode`).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Field names are absent in the code (the arguments are unnamed, except the enum types `Direction`, `ReportingMode`).
 
-## Функция 0 — GetThumbwheelInfo
+## Function 0 — GetThumbwheelInfo
 
-Синхронный вызов `+0x18`, func 0. Параметров нет.
+Synchronous call `+0x18`, func 0. No parameters.
 
-Ответ (нужно минимум 8 байт):
+Response (needs at least 8 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-битное значение (аргумент `unsigned short&`) | big-endian (`>>8 \| <<8`) |
-| 2 | 2 | 16-битное значение (аргумент `unsigned short&`) | big-endian |
-| 4 | 1 бит (бит 0) | `Direction` (аргумент `Direction&`, `byte4 & 1`) | — |
-| 5 | 1 бит (бит 0) | флаг (аргумент `bool&`) | — |
-| 5 | 1 бит (бит 1) | флаг (аргумент `bool&`) | — |
-| 5 | 1 бит (бит 2) | флаг (аргумент `bool&`) | — |
-| 5 | 1 бит (бит 3) | флаг (аргумент `bool&`) | — |
-| 6 | 2 | 16-битное значение (аргумент `unsigned short&`) | big-endian |
+| 0 | 2 | 16-bit value (`unsigned short&` argument) | big-endian (`>>8 \| <<8`) |
+| 2 | 2 | 16-bit value (`unsigned short&` argument) | big-endian |
+| 4 | 1 bit (bit 0) | `Direction` (`Direction&` argument, `byte4 & 1`) | — |
+| 5 | 1 bit (bit 0) | flag (`bool&` argument) | — |
+| 5 | 1 bit (bit 1) | flag (`bool&` argument) | — |
+| 5 | 1 bit (bit 2) | flag (`bool&` argument) | — |
+| 5 | 1 bit (bit 3) | flag (`bool&` argument) | — |
+| 6 | 2 | 16-bit value (`unsigned short&` argument) | big-endian |
 
-## Функция 1 — GetThumbwheelStatus
+## Function 1 — GetThumbwheelStatus
 
-Синхронный вызов `+0x18`, func 1. Параметров нет.
+Synchronous call `+0x18`, func 1. No parameters.
 
-Ответ (нужно минимум 2 байта):
+Response (needs at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `ReportingMode` (аргумент `ReportingMode&`; допустимы значения 0 и 1, иначе ошибка `invalid reporting mode value`) | — |
-| 1 | 1 бит (бит 0) | флаг (аргумент `bool&`) | — |
-| 1 | 1 бит (бит 1) | флаг (аргумент `bool&`) | — |
-| 1 | 1 бит (бит 2) | флаг (аргумент `bool&`) | — |
+| 0 | 1 | `ReportingMode` (`ReportingMode&` argument; valid values are 0 and 1, otherwise the error `invalid reporting mode value`) | — |
+| 1 | 1 bit (bit 0) | flag (`bool&` argument) | — |
+| 1 | 1 bit (bit 1) | flag (`bool&` argument) | — |
+| 1 | 1 bit (bit 2) | flag (`bool&` argument) | — |
 
-## Функция 2 — SetThumbwheelReporting
+## Function 2 — SetThumbwheelReporting
 
-Синхронный вызов `+0x18`, func 2. Перед отправкой вызывается `Feature::set_configured`.
+Synchronous call `+0x18`, func 2. `Feature::set_configured` is called before sending.
 
-Запрос (2 байта; аргументы `Byte param_2`, `Byte param_3` без имён в коде):
+Request (2 bytes; arguments `Byte param_2`, `Byte param_3`, unnamed in the code):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | param_2 (вероятно `ReportingMode` [?]) | — |
-| 1 | 1 | param_3 (флаги [?]) | — |
+| 0 | 1 | param_2 (probably `ReportingMode` [?]) | — |
+| 1 | 1 | param_3 (flags [?]) | — |
 
-Ответ не разбирается (возвращается признак успеха).
+The response is not parsed (a success flag is returned).
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 1003f2f08
 
-Публикует `IIFeature2150Thumbwheel::Event` — отчёт о движении колеса. Читаются байты 0–5:
+Publishes `IIFeature2150Thumbwheel::Event` — a wheel movement report. Bytes 0–5 are read:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-битное значение (поворот/дельта) | big-endian (`>>8 \| <<8`) |
-| 2 | 1 | байт-поле | — |
-| 3 | 1 | байт-поле | — |
-| 4 | 1 | байт-поле | — |
-| 5 | 1 бит (бит 1) | флаг | — |
-| 5 | 1 бит (бит 2) | флаг | — |
-| 5 | 1 бит (бит 3) | флаг | — |
+| 0 | 2 | 16-bit value (rotation/delta) | big-endian (`>>8 \| <<8`) |
+| 2 | 1 | byte field | — |
+| 3 | 1 | byte field | — |
+| 4 | 1 | byte field | — |
+| 5 | 1 bit (bit 1) | flag | — |
+| 5 | 1 bit (bit 2) | flag | — |
+| 5 | 1 bit (bit 3) | flag | — |
 
-Точная упаковка этих байт в поля структуры события `Event` склеена кодом (сдвиги `<<0x20`, `<<0x28`, `<<0x10`, `<<0x18`) и однозначно не восстановлена [?] (см. «Не разобрано»).
+The exact packing of these bytes into the fields of the `Event` event structure is glued together in the code (shifts `<<0x20`, `<<0x28`, `<<0x10`, `<<0x18`) and has not been unambiguously reconstructed [?] (see "Not decoded").
 
 ### onUnexpectedResponse(func, swid, data) @ 1003f2704
 
-Асинхронный: создаёт `future`, и в лямбде (`onUnexpectedResponse lambda body @ 1003f5fa8`) **повторно вызывает `GetThumbwheelStatus`** (vtable `+0xb8`, читает `ReportingMode` и байт флагов), после чего публикует `IIFeature2150Thumbwheel::Event` со свежесчитанным статусом. Сами байты неожиданного пакета в событие не переносятся; при неудаче пишется трассировка `GetThumbwheelStatus failed`.
+Asynchronous: creates a `future`, and in the lambda (`onUnexpectedResponse lambda body @ 1003f5fa8`) it **re-calls `GetThumbwheelStatus`** (vtable `+0xb8`, reads `ReportingMode` and the flag byte), after which it publishes `IIFeature2150Thumbwheel::Event` with the freshly read status. The bytes of the unexpected packet themselves are not carried into the event; on failure the trace `GetThumbwheelStatus failed` is written.
 
-## Не разобрано
+## Not decoded
 
-- Точное соответствие прочитанных в `onFeatureReport` байт 2–5 именованным полям структуры `IIFeature2150Thumbwheel::Event` — упаковка через битовые сдвиги не разложена по именам полей.
+- The exact correspondence of bytes 2–5 read in `onFeatureReport` to the named fields of the `IIFeature2150Thumbwheel::Event` structure — the packing through bit shifts has not been resolved into field names.

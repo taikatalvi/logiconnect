@@ -1,54 +1,54 @@
 # 0x0309 LightSpeedPairing
 
-Класс: `devio::Feature0309LightSpeedPairing` (асинхронный, вызовы через слот vtable `+0x38`).
+Class: `devio::Feature0309LightSpeedPairing` (asynchronous, calls through vtable slot `+0x38`).
 
-Смещения считаются от первого байта параметров (байт 4 пакета).
+Offsets are counted from the first parameter byte (byte 4 of the packet).
 
-## Функция 0 — startPairing
+## Function 0 — startPairing
 
-Запрос: пустой.
-Ответ: не разбирается (промис `void`), тело ответа отбрасывается.
+Request: empty.
+Response: not parsed (`void` promise), the response body is discarded.
 
-## Функция 1 — stopPairing
+## Function 1 — stopPairing
 
-Запрос: пустой.
-Ответ: не разбирается (промис `void`).
+Request: empty.
+Response: not parsed (`void` promise).
 
-## Функция 2 — getConnectionStatus
+## Function 2 — getConnectionStatus
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (при пустом ответе бросается `DevioExceptionCommandResponseTooShort`):
+Response (on an empty response `DevioExceptionCommandResponseTooShort` is thrown):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | статус соединения; значение ограничивается диапазоном 0..2 (`if (v>1) v=2`) | — |
+| 0 | 1 | connection status; the value is clamped to the range 0..2 (`if (v>1) v=2`) | — |
 
-## Функция 3 — getLastConnectedDeviceSerialNum
+## Function 3 — getLastConnectedDeviceSerialNum
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (при пустом ответе или если длина ≤ значения байта 0 — `DevioExceptionCommandResponseTooShort`):
+Response (on an empty response or if the length is ≤ the value of byte 0 — `DevioExceptionCommandResponseTooShort`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | длина серийного номера (N) | — |
-| 1 | N | серийный номер (строка) | — |
+| 0 | 1 | serial number length (N) | — |
+| 1 | N | serial number (string) | — |
 
-## Уведомления
+## Notifications
 
 `onFeatureReport`:
 
-- Событие 1 (`param_1 == 1`) — `Event::onConnectionStatusEvent` (трасса «Connection status event %d»).
- При пустой нагрузке бросается `DevioExceptionCommandResponseTooShort`.
+- Event 1 (`param_1 == 1`) — `Event::onConnectionStatusEvent` (trace "Connection status event %d").
+ On an empty payload `DevioExceptionCommandResponseTooShort` is thrown.
 
- | Смещение | Размер | Поле | Порядок байт |
+ | Offset | Size | Field | Byte order |
  |---|---|---|---|
- | 0 | 1 | статус соединения | — |
+ | 0 | 1 | connection status | — |
 
-- Событие 0 (`param_1 == 0`) — `Event::onHaltEvent` (трасса «Pairing halt event %d»).
- При пустой нагрузке бросается `DevioExceptionCommandResponseTooShort`.
+- Event 0 (`param_1 == 0`) — `Event::onHaltEvent` (trace "Pairing halt event %d").
+ On an empty payload `DevioExceptionCommandResponseTooShort` is thrown.
 
- | Смещение | Размер | Поле | Порядок байт |
+ | Offset | Size | Field | Byte order |
  |---|---|---|---|
- | 0 | 1 | причина/код остановки pairing [?] | — |
+ | 0 | 1 | pairing halt reason/code [?] | — |

@@ -1,65 +1,65 @@
 # 0x1C00 PersistentRemappableAction
 
-Класс: `devio::Feature1C00PersistentRemappableAction` (синхронный, команды через слот vtable `+0x18`).
+Class: `devio::Feature1C00PersistentRemappableAction` (synchronous, commands through vtable slot `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Имена полей в трассировке не встречаются; названия ниже даны по смыслу/по стандарту HID++
-и помечены [?], где не подтверждены кодом.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Field names do not appear in the trace; the names below are given by inference / by the HID++ standard
+and are marked [?] where not confirmed by the code.
 
-## Функция 0 — getFeatureInfo
+## Function 0 — getFeatureInfo
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужен минимум 2 байта, иначе код ошибки 2):
+Response (needs at least 2 bytes, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | capabilities/flags [?] | big-endian |
 
-## Функция 1 — getCount
+## Function 1 — getCount
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужен минимум 2 байта, иначе код ошибки 2):
+Response (needs at least 2 bytes, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число записей | — |
+| 0 | 1 | count — number of entries | — |
 | 1 | 1 | field1 [?] | — |
 
-Оба значения отдаются как `int` (при ошибке инициализируются -1).
+Both values are returned as `int` (initialized to -1 on error).
 
-## Функция 2 — getCidInfo
+## Function 2 — getCidInfo
 
-Сигнатура: `getCidInfo(Byte, Byte, unsigned int&)`.
+Signature: `getCidInfo(Byte, Byte, unsigned int&)`.
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | arg0 [?] (индекс/cid) | — |
+| 0 | 1 | arg0 [?] (index/cid) | — |
 | 1 | 1 | arg1 [?] | — |
 
-Ответ (нужен минимум 2 байта, иначе код ошибки 2):
+Response (needs at least 2 bytes, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 
-## Функция 3 — getPersistentAction
+## Function 3 — getPersistentAction
 
-Сигнатура: `getPersistentAction(unsigned int cid, Byte, PersistentAction&)`.
+Signature: `getPersistentAction(unsigned int cid, Byte, PersistentAction&)`.
 
-Запрос (3 байта):
+Request (3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 | 2 | 1 | arg [?] | — |
 
-Ответ (нужно минимум 8 байт, иначе код ошибки 2) — структура `PersistentAction`:
+Response (needs at least 8 bytes, otherwise error code 2) — the `PersistentAction` structure:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | field0 [?] (cid/remap) | big-endian |
 | 2 | 1 | field2 [?] | — |
@@ -68,13 +68,13 @@
 | 6 | 1 | field6 [?] | — |
 | 7 | 1 | field7 [?] | — |
 
-## Функция 4 — setPersistentAction
+## Function 4 — setPersistentAction
 
-Сигнатура: `setPersistentAction(unsigned int cid, Byte, Byte, unsigned int, Byte)`.
+Signature: `setPersistentAction(unsigned int cid, Byte, Byte, unsigned int, Byte)`.
 
-Запрос (7 байт):
+Request (7 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 | 2 | 1 | arg2 [?] | — |
@@ -82,34 +82,34 @@
 | 4 | 2 | value [?] | big-endian |
 | 6 | 1 | arg6 [?] | — |
 
-Соответствует байтам 0–6 структуры `PersistentAction` из функции 3 (байт 7 в запросе отсутствует).
-Ответ не разбирается.
+Corresponds to bytes 0–6 of the `PersistentAction` structure from function 3 (byte 7 is absent in the request).
+The response is not parsed.
 
-## Функция 5 — resetPersistentAction
+## Function 5 — resetPersistentAction
 
-Сигнатура: `resetPersistentAction(unsigned int cid, Byte)`.
+Signature: `resetPersistentAction(unsigned int cid, Byte)`.
 
-Запрос (3 байта):
+Request (3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
 | 2 | 1 | arg [?] | — |
 
-Ответ не разбирается.
+The response is not parsed.
 
-## Функция 6 — resetToFactorySettings
+## Function 6 — resetToFactorySettings
 
-Сигнатура: `resetToFactorySettings(Byte)`.
+Signature: `resetToFactorySettings(Byte)`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | arg [?] | — |
 
-Ответ не разбирается.
+The response is not parsed.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.

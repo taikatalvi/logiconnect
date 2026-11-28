@@ -1,35 +1,35 @@
 # 0x2005 ButtonSwapCancel
 
-Класс: `devio::Feature2005ButtonSwapCancel` (синхронный).
+Class: `devio::Feature2005ButtonSwapCancel` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetSwapMode
+## Function 0 — GetSwapMode
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 1 байт):
+Response (needs at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | swapMode — булево (`*param_1 = byte0 != 0`), имени в коде нет | — |
+| 0 | 1 | swapMode — boolean (`*param_1 = byte0 != 0`), no name in the code | — |
 
-## Функция 1 — SetSwapMode
+## Function 1 — SetSwapMode
 
-Перед отправкой вызывается `Feature::set_configured`; при неудаче команда не шлётся.
+Before sending, `Feature::set_configured` is called; on failure the command is not sent.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | swapMode — булево (аргумент `bool`) | — |
+| 0 | 1 | swapMode — boolean (`bool` argument) | — |
 
-Ответ: проверяется только минимальная длина (минимум 1 байт); содержимое не разбирается (возвращается признак успеха).
+Response: only the minimum length is checked (at least 1 byte); the content is not parsed (a success flag is returned).
 
-## Уведомления
+## Notifications
 
-`onUnexpectedResponse(func, swid, data)` @ 1003e15d8. Разбирает байт 0 полезной нагрузки как булево (`cVar1 = data[0] != 0`) и публикует событие `IIFeature2005ButtonSwapCancel::SettingChange` (Producer по смещению `this+0xb0`); номер функции (`param_2`) сохраняется в объекте события.
+`onUnexpectedResponse(func, swid, data)` @ 1003e15d8. Parses byte 0 of the payload as a boolean (`cVar1 = data[0] != 0`) and publishes the event `IIFeature2005ButtonSwapCancel::SettingChange` (Producer at offset `this+0xb0`); the function number (`param_2`) is stored in the event object.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | swapMode — булево (новое состояние) | — |
+| 0 | 1 | swapMode — boolean (new state) | — |

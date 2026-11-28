@@ -1,44 +1,44 @@
-# HID++ 1.0 — регистровый протокол (`devio::HPP10Command`)
+# HID++ 1.0 — register protocol (`devio::HPP10Command`)
 
-Команды выпускают `UnifyingBus`/`UnifyingDevice`.
+Commands are issued by `UnifyingBus`/`UnifyingDevice`.
 
-Статус пометок: прочитано в коде — без пометки; выведено/не проверено — **[?]**.
+Marker status: read from the code — no marker; inferred/not verified — **[?]**.
 
-## Формат отчёта
+## Report format
 
-В отличие от фич HID++ 2.0 (где смещения считаются от байта 4), `HPP10Command` собирает
-**сырой регистровый отчёт**, поэтому ниже все смещения считаются **от байта 0 пакета**.
+Unlike HID++ 2.0 features (where offsets are counted from byte 4), `HPP10Command` assembles
+a **raw register report**, so below all offsets are counted **from byte 0 of the packet**.
 
 ```
-байт 0 report ID 0x10 — короткий (буфер 7 байт), 0x11 — длинный (буфер 20 байт = 0x14)
-байт 1 индекс устр. 0xFF по умолчанию; UnifyingDevice::write перезаписывает на (слот+1)
-байт 2 sub-id 0x80 SetRegister, 0x81 GetRegister, 0x83 GetLongRegister
-байт 3 адрес регистра
-байт 4+ значение регистра (для короткого — байты 4–6, для длинного — байты 4–19)
+byte 0 report ID 0x10 — short (7-byte buffer), 0x11 — long (20-byte buffer = 0x14)
+byte 1 device index 0xFF by default; UnifyingDevice::write overwrites with (slot+1)
+byte 2 sub-id 0x80 SetRegister, 0x81 GetRegister, 0x83 GetLongRegister
+byte 3 register address
+byte 4+ register value (for short — bytes 4–6, for long — bytes 4–19)
 ```
 
-- Report ID напрямую в коде не пишется для «канонических» команд (см. ниже), но однозначно
- следует из размера буфера `operator_new`: 7 → `0x10`, `0x14` → `0x11`.
-- Индекс устройства в буфере здесь роли не играет — его затирает шина (`+0x1c0 + 1`),
- см. `notes/01-transport.md`.
-- Ответ сверяется по байту 3 (`*(char*)(resp+3) == *(char*)(req+3)`), то есть по паре
- (функция/sub-id) — это видно в `start_session`, `mdf_*`, `read_software_extra_information`.
+- The report ID is not written directly in the code for "canonical" commands (see below), but it unambiguously
+ follows from the size of the `operator_new` buffer: 7 → `0x10`, `0x14` → `0x11`.
+- The device index in the buffer plays no role here — it is overwritten by the bus (`+0x1c0 + 1`),
+ see `notes/01-transport.md`.
+- The response is checked by byte 3 (`*(char*)(resp+3) == *(char*)(req+3)`), that is, by the
+ (function/sub-id) pair — this is seen in `start_session`, `mdf_*`, `read_software_extra_information`.
 
-### Заголовочные константы `DAT_*` (не раскрыты в коде)
+### Header constants `DAT_*` (not resolved in the code)
 
-Большинство методов пишут первые 4 байта одним словом: `*buf = (int)DAT_1029XXXXX`.
-Фактические байты (а значит точные sub-id и адрес регистра) лежат в секции данных бинарника
-и **в псевдокоде не видны [?]**. Report ID (байт 0) достоверно выводится из размера буфера.
-Таблица соответствия символ → метод(ы) — ориентир для последующего разбора:
+Most methods write the first 4 bytes as a single word: `*buf = (int)DAT_1029XXXXX`.
+The actual bytes (and hence the exact sub-id and register address) lie in the data section of the binary
+and **are not visible in the pseudo-code [?]**. The report ID (byte 0) is reliably inferred from the buffer size.
+The symbol → method(s) correspondence table — a guide for subsequent analysis:
 
-Заголовки `DAT_*` разрешены чтением секции `__DATA` бинарника (`tools/readvm.py`). Каждый — 4 байта `[report_id, device_index=0xFF, sub_id, register]`. Sub-id: `0x80`=SetRegister (короткий), `0x81`=GetRegister (короткий), `0x82`=SetLongRegister (длинный, report 0x11), `0x83`=GetLongRegister (длинный).
+The `DAT_*` headers are resolved by reading the `__DATA` section of the binary (`tools/readvm.py`). Each one — 4 bytes `[report_id, device_index=0xFF, sub_id, register]`. Sub-id: `0x80`=SetRegister (short), `0x81`=GetRegister (short), `0x82`=SetLongRegister (long, report 0x11), `0x83`=GetLongRegister (long).
 
-| Символ | report_id | sub_id | регистр | Методы |
+| Symbol | report_id | sub_id | register | Methods |
 |---|---|---|---|---|
 | `DAT_10293ffd8` | 0x10 | 0x80 SetReg | 0x02 | set_receiver_connection_state |
 | `DAT_10293ffe0` | 0x10 | 0x81 GetReg | 0x02 | read_receiver_connection_state |
 | `DAT_10293ffe8` | 0x10 | 0x83 GetLong | 0xB5 | read_receiver_paired_device_name, read_pairing_info, ble_pro_read_pairing_info |
-| `DAT_10293fff0` | 0x10 | 0x81 GetReg | 0x03 | set_config_pending (RMW: читает, затем пишет sub-id 0x80) |
+| `DAT_10293fff0` | 0x10 | 0x81 GetReg | 0x03 | set_config_pending (RMW: reads, then writes sub-id 0x80) |
 | `DAT_10293fff8` | 0x10 | 0x80 SetReg | 0xB2 | open_lock, open_lock_LS2, close_lock, unpair |
 | `DAT_102940000` | 0x10 | 0x83 GetLong | 0xB3 | get_activity |
 | `DAT_102940008` | 0x10 | 0x81 GetReg | 0xC0 | ble_pro_read_discovery_status |
@@ -53,280 +53,280 @@
 | `DAT_102940050` | 0x10 | 0x80 SetReg | 0xFA | mdf_enable_features |
 | `DAT_102940058` | 0x10 | 0x83 GetLong | 0xFB | read_unique_identifier_async |
 | `DAT_102940060` | 0x10 | 0x83 GetLong | 0xF4 | read_receiver_firmware_info_async |
-| `DAT_102940068` | 0x10 | 0x83 GetLong | 0xFC | read_software_extra_information (обе перегрузки) |
+| `DAT_102940068` | 0x10 | 0x83 GetLong | 0xFC | read_software_extra_information (both overloads) |
 
-Внутри общего символа методы различаются только значением в байте 4 (действие/индекс),
-то есть делят один регистр.
+Within a shared symbol, the methods differ only by the value in byte 4 (action/index),
+that is, they share one register.
 
-Ниже для `DAT`-методов заголовок записан как: байт 0 — из размера буфера, байты 1–3 — **[?]**
-(в константе).
+Below, for `DAT` methods the header is written as: byte 0 — from the buffer size, bytes 1–3 — **[?]**
+(in the constant).
 
 ---
 
 ## short_register_bit_operation / short_register_bit_operation_async
 
-Единственный метод, где заголовок читается целиком. Синхронная обёртка
-(`short_register_bit_operation`) просто вызывает async-версию и ждёт результат.
+The only method where the header is read in full. The synchronous wrapper
+(`short_register_bit_operation`) simply calls the async version and waits for the result.
 
 `short_register_bit_operation_async(dev, reg, set0, set1, set2, clr0, clr1, clr2)` —
-read-modify-write над коротким регистром. Строка трассировки:
+read-modify-write over a short register. Trace string:
 `short_register_bit_operation_async(%02x: set %02x %02x %02x clear %02x %02x %02x )`.
 
-Шаг 1 — читает регистр (GetRegister), запрос 7 байт:
+Step 1 — reads the register (GetRegister), 7-byte request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `0x10` report ID | — |
-| 1 | 1 | индекс устройства = `0xFF` | — |
+| 1 | 1 | device index = `0xFF` | — |
 | 2 | 1 | sub-id = `0x81` (GetRegister) | — |
-| 3 | 1 | адрес регистра = `reg` (param_2) | — |
+| 3 | 1 | register address = `reg` (param_2) | — |
 | 4 | 3 | `0x00` | — |
 
-(`*buf = 0xff10` кладёт байты 0–1; `buf+2 = 0x81`; `buf+3 = reg`.)
+(`*buf = 0xff10` places bytes 0–1; `buf+2 = 0x81`; `buf+3 = reg`.)
 
-Шаг 2 — по прочитанному значению строится SetRegister (`0x80`): прочитанные байты
-OR с маской `set0..set2` и AND-NOT с маской `clr0..clr2`, затем запись обратно.
-Точная сборка второго пакета — в async-продолжении (лямбда), не прослежена [?].
+Step 2 — from the read value, a SetRegister (`0x80`) is built: the read bytes are
+OR'd with the mask `set0..set2` and AND-NOT'd with the mask `clr0..clr2`, then written back.
+The exact assembly of the second packet — in the async continuation (lambda), not traced [?].
 
 ---
 
-## Регистры ресивера / подключения
+## Receiver / connection registers
 
 ### set_receiver_connection_state(dev, bool)
-Короткий SetRegister. Заголовок — `DAT_10293ffd8` [?]. Запрос (7 байт):
+Short SetRegister. Header — `DAT_10293ffd8` [?]. Request (7 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `0x10` (из размера буфера) | — |
-| 1 | 3 | заголовок из `DAT_10293ffd8` [?] (индекс, sub-id, регистр) | — |
-| 4 | 1 | значение = `0x02` если bool=true, иначе `0x00` | — |
+| 0 | 1 | `0x10` (from the buffer size) | — |
+| 1 | 3 | header from `DAT_10293ffd8` [?] (index, sub-id, register) | — |
+| 4 | 1 | value = `0x02` if bool=true, otherwise `0x00` | — |
 | 5 | 2 | `0x00` | — |
 
 ### read_receiver_connection_state(dev)
-Короткий GetRegister, заголовок `DAT_10293ffe0` [?]. Запрос (7 байт): байты 0–3 — заголовок,
-байты 4–6 = 0. Разбор ответа выполняется в async-продолжении (лямбда) — не прослежен [?].
+Short GetRegister, header `DAT_10293ffe0` [?]. Request (7 bytes): bytes 0–3 — header,
+bytes 4–6 = 0. The response is parsed in the async continuation (lambda) — not traced [?].
 
 ### read_receiver_paired_device_name(dev, index)
-Заголовок `DAT_10293ffe8` [?] (тот же символ, что и у `read_pairing_info`). Запрос (7 байт):
+Header `DAT_10293ffe8` [?] (the same symbol as `read_pairing_info`). Request (7 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `0x10` | — |
-| 1 | 3 | заголовок из `DAT_10293ffe8` [?] | — |
+| 1 | 3 | header from `DAT_10293ffe8` [?] | — |
 | 4 | 1 | `0x00` | — |
-| 5 | 1 | index устройства (param_4) | — |
+| 5 | 1 | device index (param_4) | — |
 | 6 | 1 | `0x00` | — |
 
-Примечание: индекс здесь кладётся в байт **5**, тогда как в `read_pairing_info` значение
-пишется в байт 4 (см. ниже) — расхождение при одном и том же регистре, не объяснено [?].
-Ответ многопакетный (сборка имени), собирается в продолжении — не прослежен [?].
+Note: the index here is placed in byte **5**, whereas in `read_pairing_info` the value
+is written in byte 4 (see below) — a discrepancy with the same register, not explained [?].
+The response is multi-packet (name assembly), assembled in the continuation — not traced [?].
 
 ### read_pairing_info(dev, index)
-Заголовок `DAT_10293ffe8` [?]. Запрос (7 байт):
+Header `DAT_10293ffe8` [?]. Request (7 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `0x10` | — |
-| 1 | 3 | заголовок из `DAT_10293ffe8` [?] | — |
+| 1 | 3 | header from `DAT_10293ffe8` [?] | — |
 | 4 | 1 | `index + 0x20` (param_3 + 0x20) | — |
 | 5 | 2 | `0x00` | — |
 
-Ответ длинный (`0x11`); разбор — в продолжении, не прослежен [?].
+The response is long (`0x11`); parsing — in the continuation, not traced [?].
 
 ### set_config_pending(dev, bitN)
-Read-modify-write над коротким регистром, заголовок `DAT_10293fff0` [?].
-1. GetRegister (заголовок как есть), читает ответ.
-2. Если длина ответа > 6: правит тот же буфер — **байт 2 ← `0x80`** (переключение
- sub-id на SetRegister, прямо в коде), и копирует значение из ответа:
+Read-modify-write over a short register, header `DAT_10293fff0` [?].
+1. GetRegister (header as is), reads the response.
+2. If the response length > 6: edits the same buffer — **byte 2 ← `0x80`** (switching
+ the sub-id to SetRegister, directly in the code), and copies the value from the response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 4 | 1 | `resp[4] \| (1 << (bitN & 0x1f))` — взвод бита номер `bitN` | — |
+| 4 | 1 | `resp[4] \| (1 << (bitN & 0x1f))` — sets bit number `bitN` | — |
 | 5 | 1 | `resp[5]` | — |
 | 6 | 1 | `resp[6]` | — |
 
-3. Отправляет SetRegister. Подтверждает, что байт 2 = sub-id, байт 3 = регистр.
+3. Sends SetRegister. Confirms that byte 2 = sub-id, byte 3 = register.
 
 ### get_activity(dev)
-Короткий GetRegister, заголовок `DAT_102940000` [?]. Запрос (7 байт): байты 4–6 = 0.
-Ответ (нужно ≥ 10 байт):
+Short GetRegister, header `DAT_102940000` [?]. Request (7 bytes): bytes 4–6 = 0.
+Response (needs ≥ 10 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 4 | 4 | activity-данные (`undefined4`) | little-endian [?] |
-| 8 | 2 | activity-данные (`undefined2`) | little-endian [?] |
+| 4 | 4 | activity data (`undefined4`) | little-endian [?] |
+| 8 | 2 | activity data (`undefined2`) | little-endian [?] |
 
-(Выходная структура — 6 байт: `[4..7]` затем `[8..9]`.)
+(The output structure — 6 bytes: `[4..7]` then `[8..9]`.)
 
 ### unpair(dev, slot)
-Заголовок `DAT_10293fff8` [?] — общий с open/close_lock (регистр «подключение/отключение
-устройства», строка `HPP_DEVICE_CONNECTION_AND_DISCONNECTION`). Запрос (7 байт):
+Header `DAT_10293fff8` [?] — shared with open/close_lock (the register "device
+connection/disconnection", string `HPP_DEVICE_CONNECTION_AND_DISCONNECTION`). Request (7 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `0x10` | — |
-| 1 | 3 | заголовок `DAT_10293fff8` [?] | — |
-| 4 | 1 | действие = `0x03` (unpair) | — |
-| 5 | 1 | slot устройства (param_2) | — |
+| 1 | 3 | header `DAT_10293fff8` [?] | — |
+| 4 | 1 | action = `0x03` (unpair) | — |
+| 5 | 1 | device slot (param_2) | — |
 | 6 | 1 | `0x00` | — |
 
 ### open_lock(dev) / open_lock_LS2(dev) / close_lock(dev)
-Тот же регистр `DAT_10293fff8` [?]. Короткий SetRegister. Отличаются только байтом 4:
+The same register `DAT_10293fff8` [?]. Short SetRegister. Differ only in byte 4:
 
-| Метод | Байт 4 (действие) |
+| Method | Byte 4 (action) |
 |---|---|
 | open_lock | `0x01` |
 | close_lock | `0x02` |
 | open_lock_LS2 | `0x07` |
 
-Запрос (7 байт): байт 4 — значение из таблицы, байты 5–6 = 0.
+Request (7 bytes): byte 4 — the value from the table, bytes 5–6 = 0.
 
 ---
 
 ## BLE Pro
 
 ### ble_pro_read_discovery_status(dev, &out)
-Короткий GetRegister, заголовок `DAT_102940008` [?]. Запрос (7 байт), байты 4–6 = 0.
-Ответ: байт 4 → статус (`out`).
+Short GetRegister, header `DAT_102940008` [?]. Request (7 bytes), bytes 4–6 = 0.
+Response: byte 4 → status (`out`).
 
 ### ble_pro_perform_discovery(dev, a, b)
-Короткий SetRegister, заголовок `DAT_102940010` [?]. Запрос (7 байт):
+Short SetRegister, header `DAT_102940010` [?]. Request (7 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 4 | 1 | param_2 (a) | — |
 | 5 | 1 | param_3 (b) | — |
 | 6 | 1 | `0x00` | — |
 
 ### ble_pro_cancel_pairing(dev)
-Длинный (20 байт) SetRegister, заголовок `DAT_102940018` [?] (общий для трёх ble_pro).
-Байт 4 = `0x02` (действие), байты 5–19 = 0.
+Long (20 bytes) SetRegister, header `DAT_102940018` [?] (shared for the three ble_pro).
+Byte 4 = `0x02` (action), bytes 5–19 = 0.
 
 ### ble_pro_unpair(dev, index)
-Длинный (20 байт), `DAT_102940018` [?]. Байт 4 = `0x03`, байт 5 = index (param_2),
-остальные нули.
+Long (20 bytes), `DAT_102940018` [?]. Byte 4 = `0x03`, byte 5 = index (param_2),
+the rest zeros.
 
 ### ble_pro_pair(dev, info, param_3, param_4)
-Длинный (20 байт) SetRegister, `DAT_102940018` [?]. Запрос:
+Long (20 bytes) SetRegister, `DAT_102940018` [?]. Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4 | заголовок `DAT_102940018` [?] | — |
-| 4 | 1 | действие = `0x01` (pair) | — |
+| 0 | 4 | header `DAT_102940018` [?] | — |
+| 4 | 1 | action = `0x01` (pair) | — |
 | 5 | 1 | `0x00` | — |
-| 6 | 6 | BLE-адрес, байты в обратном порядке: `addr[5],addr[4],addr[3],addr[2],addr[1],addr[0]` (6→11) | big-endian относительно массива |
-| 12 | 1 | param_3 (тип адреса? [?]) | — |
+| 6 | 6 | BLE address, bytes in reverse order: `addr[5],addr[4],addr[3],addr[2],addr[1],addr[0]` (6→11) | big-endian relative to the array |
+| 12 | 1 | param_3 (address type? [?]) | — |
 | 13 | 1 | param_4 | — |
 | 14 | 6 | `0x00` | — |
 
-(`info` — структура BLE-устройства; 6-байтный адрес читается из `puVar7[0..5]` и кладётся
-реверсом.)
+(`info` — a BLE device structure; the 6-byte address is read from `puVar7[0..5]` and placed
+reversed.)
 
 ### ble_pro_read_pairing_info(dev, index)
-Заголовок `DAT_10293ffe8` [?] (тот же регистр, что и у read_pairing_info). Короткий GetLong.
-Запрос (7 байт): байт 4 = `index + 0x51` (param_3 + 0x51), байты 5–6 = 0.
-Ответ — в продолжении, не прослежен [?].
+Header `DAT_10293ffe8` [?] (the same register as read_pairing_info). Short GetLong.
+Request (7 bytes): byte 4 = `index + 0x51` (param_3 + 0x51), bytes 5–6 = 0.
+Response — in the continuation, not traced [?].
 
 ---
 
-## DFU / сессия (разбор только проводной разметки)
+## DFU / session (analysis of the wire layout only)
 
 ### enter_dfu(dev, p2, p3, p4, p5)
-**Единственный DFU-метод с полностью читаемым заголовком** (пишется побайтно, не из `DAT`):
+**The only DFU method with a fully readable header** (written byte by byte, not from `DAT`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `0x10` report ID | — |
-| 1 | 1 | индекс устройства = `0x00` (bzero; затирается шиной) | — |
+| 1 | 1 | device index = `0x00` (bzero; overwritten by the bus) | — |
 | 2 | 1 | sub-id = `0x80` (SetRegister) | — |
-| 3 | 1 | адрес регистра = `0xF0` | — |
+| 3 | 1 | register address = `0xF0` | — |
 | 4 | 3 | `0x00` | — |
 
-(`*buf = 0x10`; `*(u16*)(buf+2) = 0xf080` → байт 2 = `0x80`, байт 3 = `0xF0`.)
-Параметры p2..p5 в этом фрагменте в буфер не попадают; возможная запись значения —
-в необработанной части [?].
+(`*buf = 0x10`; `*(u16*)(buf+2) = 0xf080` → byte 2 = `0x80`, byte 3 = `0xF0`.)
+The parameters p2..p5 do not reach the buffer in this fragment; a possible write of the value —
+in the unprocessed part [?].
 
 ### read_dfu_control(dev)
-Короткий GetRegister, заголовок `DAT_102940020` [?]. Запрос (7 байт), байты 4–6 = 0.
-Значение по умолчанию при отсутствии ответа: `0x1e` (в поле `+0x14c`) [?]. Разбор ответа —
-в продолжении, не прослежен [?].
+Short GetRegister, header `DAT_102940020` [?]. Request (7 bytes), bytes 4–6 = 0.
+Default value in the absence of a response: `0x1e` (in field `+0x14c`) [?]. Parsing of the response —
+in the continuation, not traced [?].
 
 ### set_dfu_control(dev, enable, &data)
-Длинный (20 байт = 0x14) SetRegister, заголовок `DAT_102940028` [?]. Запрос:
+Long (20 bytes = 0x14) SetRegister, header `DAT_102940028` [?]. Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4 | заголовок `DAT_102940028` [?] | — |
+| 0 | 4 | header `DAT_102940028` [?] | — |
 | 4 | 1 | enable (param_3) | — |
 | 5 | 3 | `0x00` | — |
 | 8 | 1 | data[0] | — |
-| 9 | 1 | data[1] (если длина > 1) | — |
-| 10 | 1 | data[2] (если длина > 2) | — |
+| 9 | 1 | data[1] (if length > 1) | — |
+| 10 | 1 | data[2] (if length > 2) | — |
 
-(data — вектор; копируется до 3 байт «magic» в смещения 8–10.)
+(data — a vector; up to 3 "magic" bytes are copied into offsets 8–10.)
 
 ### start_session(dev, payload, &out)
-Длинный (20 байт) SetRegister, заголовок `DAT_102940030` [?]. Запрос:
+Long (20 bytes) SetRegister, header `DAT_102940030` [?]. Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4 | заголовок `DAT_102940030` [?] | — |
-| 4 | 16 | payload (вектор, до 0x10 байт; хвост добивается нулями) | — |
+| 0 | 4 | header `DAT_102940030` [?] | — |
+| 4 | 16 | payload (vector, up to 0x10 bytes; the tail is padded with zeros) | — |
 
-Ответ: сверяется байт 3; `out ← resp[4]`.
+Response: byte 3 is checked; `out ← resp[4]`.
 
 ### set_passwd0(dev, payload, &out)
-Идентичен `start_session` по разметке, заголовок `DAT_102940038` [?]:
-payload (до 16 байт) в смещения 4–19, ответ `out ← resp[4]`, сверка по байту 3.
+Identical to `start_session` in layout, header `DAT_102940038` [?]:
+payload (up to 16 bytes) in offsets 4–19, response `out ← resp[4]`, check by byte 3.
 
 ---
 
-## MDF (multi-device features) и чтение информации
+## MDF (multi-device features) and reading of information
 
 ### mdf_get_info(dev, &b0, &b1, &b2)
-Короткий GetRegister, заголовок `DAT_102940040` [?]. Запрос (7 байт), байты 4–6 = 0.
-Ответ (сверка по байту 3):
+Short GetRegister, header `DAT_102940040` [?]. Request (7 bytes), bytes 4–6 = 0.
+Response (check by byte 3):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
 | 4 | 1 | b0 |
 | 5 | 1 | b1 |
 | 6 | 1 | b2 |
 
 ### mdf_disable_features(dev, mask) / mdf_enable_features(dev, mask)
-Короткие SetRegister, заголовки `DAT_102940048` / `DAT_102940050` [?]. Запрос (7 байт):
-байт 4 = mask (param_2), байты 5–6 = 0. Различаются только регистром (разные `DAT`).
+Short SetRegister, headers `DAT_102940048` / `DAT_102940050` [?]. Request (7 bytes):
+byte 4 = mask (param_2), bytes 5–6 = 0. Differ only in register (different `DAT`).
 
 ### read_unique_identifier_async(dev)
-Короткий GetRegister, заголовок `DAT_102940058` [?]. Запрос (7 байт), байты 4–6 = 0.
-Разбор ответа — в продолжении, не прослежен [?].
+Short GetRegister, header `DAT_102940058` [?]. Request (7 bytes), bytes 4–6 = 0.
+Parsing of the response — in the continuation, not traced [?].
 
 ### read_receiver_firmware_info_async(dev, entity)
-Короткий GetRegister, заголовок `DAT_102940060` [?]. Запрос (7 байт):
-байт 4 = entity (param_3), байты 5–6 = 0. Разбор ответа — в продолжении [?].
+Short GetRegister, header `DAT_102940060` [?]. Request (7 bytes):
+byte 4 = entity (param_3), bytes 5–6 = 0. Parsing of the response — in the continuation [?].
 
-### read_software_extra_information (две перегрузки)
-Обе используют заголовок `DAT_102940068` [?], короткий (7 байт), байты 4–6 = 0.
-- Перегрузка `@1001ef39c (…, int)`: строит 16-битный матч-ключ `(param_3<<8) | req[3]`
- (байт 3 запроса) — служебное, не влияет на разметку пакета.
-- Перегрузка `@1001efdd8 (…, &vec1, &vec2, &u16)`: сверяет байт 3 и разбирает ответ в две
- строки/вектора (vec1, vec2) и 16-битное значение (u16). Точные смещения полей ответа — в
- необработанной части [?].
+### read_software_extra_information (two overloads)
+Both use header `DAT_102940068` [?], short (7 bytes), bytes 4–6 = 0.
+- Overload `@1001ef39c (…, int)`: builds a 16-bit match key `(param_3<<8) | req[3]`
+ (byte 3 of the request) — service, does not affect the packet layout.
+- Overload `@1001efdd8 (…, &vec1, &vec2, &u16)`: checks byte 3 and parses the response into two
+ strings/vectors (vec1, vec2) and a 16-bit value (u16). The exact offsets of the response fields — in
+ the unprocessed part [?].
 
 ---
 
-## Не разобрано
+## Not analyzed
 
-- **Точные байты всех `DAT_1029xxxxx`** — то есть реальные sub-id и адреса регистров для
- всех методов, кроме `enter_dfu` и `short_register_bit_operation_async` (otool/чтение
- бинарника вне рамок задачи — «только текстовые файлы»). Структурно: байт 0 — report ID
- (из размера буфера), байт 1 — индекс устройства, байт 2 — sub-id, байт 3 — регистр.
-- **Разбор ответов в async-продолжениях (лямбдах)**: read_receiver_connection_state,
+- **The exact bytes of all `DAT_1029xxxxx`** — that is, the real sub-ids and register addresses for
+ all methods except `enter_dfu` and `short_register_bit_operation_async` (otool/reading of the
+ binary is out of scope for the task — "text files only"). Structurally: byte 0 — report ID
+ (from the buffer size), byte 1 — device index, byte 2 — sub-id, byte 3 — register.
+- **Parsing of responses in async continuations (lambdas)**: read_receiver_connection_state,
  read_pairing_info, ble_pro_read_pairing_info, read_dfu_control, read_unique_identifier_async,
- read_receiver_firmware_info_async, read_receiver_paired_device_name (сборка имени), и второй
- шаг (SetRegister) в short_register_bit_operation_async.
-- **enter_dfu**: судьба параметров p2..p5 (в прочитанном фрагменте не пишутся в буфер).
-- **read_receiver_paired_device_name vs read_pairing_info**: индекс в байте 5 против байта 4
- при одном регистре `DAT_10293ffe8`.
-- **ble_pro_pair**: смысл param_3 (предположительно тип BLE-адреса) и param_4.
-- **read_software_extra_information** (перегрузка @1001efdd8): точные смещения полей ответа.
+ read_receiver_firmware_info_async, read_receiver_paired_device_name (name assembly), and the second
+ step (SetRegister) in short_register_bit_operation_async.
+- **enter_dfu**: the fate of parameters p2..p5 (they are not written to the buffer in the read fragment).
+- **read_receiver_paired_device_name vs read_pairing_info**: index in byte 5 versus byte 4
+ with the same register `DAT_10293ffe8`.
+- **ble_pro_pair**: the meaning of param_3 (presumably the BLE address type) and param_4.
+- **read_software_extra_information** (overload @1001efdd8): the exact offsets of the response fields.

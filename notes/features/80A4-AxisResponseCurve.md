@@ -1,161 +1,161 @@
 # 0x80A4 AxisResponseCurve
 
-Класс: `devio::Feature80A4AxisResponseCurve` (синхронный, есть `onFeatureReport`).
+Class: `devio::Feature80A4AxisResponseCurve` (synchronous, has `onFeatureReport`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-Строк трассировки в классе нет; имена полей выведены из типов C++
-(`Info`, `AxisInfo`, `AxisPoint`, …) и помечены [?].
+There are no trace strings in the class; field names are inferred from the C++ types
+(`Info`, `AxisInfo`, `AxisPoint`, …) and marked [?].
 
-## Функция 0 — getInfo
+## Function 0 — getInfo
 
-Запрос: пустой (`cached=1`).
+Request: empty (`cached=1`).
 
-Ответ: первые 4 байта копируются сырьём (без перестановки) в структуру `Info`.
+Response: the first 4 bytes are copied raw (without reordering) into the `Info` structure.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4 | `Info` (4 байта, копируются как есть) [?] | raw / little-endian |
+| 0 | 4 | `Info` (4 bytes, copied as is) [?] | raw / little-endian |
 
-## Функция 1 — getAxisInfo
+## Function 1 — getAxisInfo
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
+| 0 | 1 | axis index | — |
 
-Ответ (поля `AxisInfo`, имена неизвестны):
+Response (fields of `AxisInfo`, names unknown):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле A [?] | — |
-| 1 | 2 | поле B [?] | big-endian |
-| 3 | 2 | поле C [?] | big-endian |
-| 5 | 1 | поле D [?] | — |
-| 6 | 2 | поле E [?] | big-endian |
-| 8 | 2 | поле F [?] | big-endian |
-| 10 | 1 | поле G [?] | — |
+| 0 | 1 | field A [?] | — |
+| 1 | 2 | field B [?] | big-endian |
+| 3 | 2 | field C [?] | big-endian |
+| 5 | 1 | field D [?] | — |
+| 6 | 2 | field E [?] | big-endian |
+| 8 | 2 | field F [?] | big-endian |
+| 10 | 1 | field G [?] | — |
 
-## Функция 2 — getAxisPoints
+## Function 2 — getAxisPoints
 
-Клиентский метод читает кривую постранично: в цикле шлёт функцию 2, запрашивая до
-`N` точек за раз (`N` = старший байт значения, полученного виртуальным вызовом слота
-`+0xb0`), пока не наберёт запрошенное число точек.
+The client method reads the curve page by page: in a loop it sends function 2, requesting up to
+`N` points at a time (`N` = the high byte of the value obtained from the virtual call of slot
+`+0xb0`), until it gathers the requested number of points.
 
-Запрос (один пакет, 4 байта):
+Request (one packet, 4 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
-| 1 | 2 | индекс первой точки (startIndex) | big-endian |
-| 3 | 1 | число точек в этом запросе | — |
+| 0 | 1 | axis index | — |
+| 1 | 2 | index of the first point (startIndex) | big-endian |
+| 3 | 1 | number of points in this request | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси [?] | — |
+| 0 | 1 | axis index [?] | — |
 | 1 | 2 | startIndex [?] | big-endian |
-| 3 | 1 | число возвращённых точек (сверяется с запросом) | — |
-| 4.. | 4 на точку | точки: два 16-бит значения (x, y) на точку | big-endian |
+| 3 | 1 | number of returned points (checked against the request) | — |
+| 4.. | 4 per point | points: two 16-bit values (x, y) per point | big-endian |
 
-## Функция 3 — startUpdate
+## Function 3 — startUpdate
 
-Открывает сессию обновления оси. Требует, чтобы внутреннее поле `this+0x150` было
-`0xFFFF` (нет активной сессии); при успехе туда пишется индекс оси (под мьютексом).
+Opens an axis update session. Requires the internal field `this+0x150` to be
+`0xFFFF` (no active session); on success the axis index is written there (under a mutex).
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
+| 0 | 1 | axis index | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 4 — setAxisPoints
+## Function 4 — setAxisPoints
 
-Пишет точки кривой. Требует открытой сессии (`this+0x150 != 0xFFFF`). Клиент
-разбивает вектор `AxisPoint` на пакеты по `M` точек (`M` = байт 2 значения слота
-`+0xb0`) и шлёт функцию 4 на каждый пакет.
+Writes curve points. Requires an open session (`this+0x150 != 0xFFFF`). The client
+splits the `AxisPoint` vector into packets of `M` points (`M` = byte 2 of the value from slot
+`+0xb0`) and sends function 4 for each packet.
 
-Запрос (один пакет):
+Request (one packet):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | число точек в пакете | — |
-| 1.. | 4 на точку | точки: два 16-бит значения (x, y) на точку | big-endian |
+| 0 | 1 | number of points in the packet | — |
+| 1.. | 4 per point | points: two 16-bit values (x, y) per point | big-endian |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 5 — stopUpdate
+## Function 5 — stopUpdate
 
-Запрос: пустой. Сбрасывает `this+0x150` в `0xFFFF` (под мьютексом).
+Request: empty. Resets `this+0x150` to `0xFFFF` (under a mutex).
 
-Ответ (проверка длины в коде — минимум 3 байта):
+Response (the length check in the code is at least 3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле A [?] | — |
-| 1 | 1 | поле B [?] | — |
-| 2 | 2 | поле C [?] | big-endian |
+| 0 | 1 | field A [?] | — |
+| 1 | 1 | field B [?] | — |
+| 2 | 2 | field C [?] | big-endian |
 
-## Функция 6 — resetAxis
+## Function 6 — resetAxis
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
+| 0 | 1 | axis index | — |
 
-Сбрасывает `this+0x150` в `0xFFFF`. Ответ не разбирается.
+Resets `this+0x150` to `0xFFFF`. The response is not decoded.
 
-## Функция 7 — getCalculatedValue
+## Function 7 — getCalculatedValue
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
-| 1 | 2 | входное значение | big-endian |
+| 0 | 1 | axis index | — |
+| 1 | 2 | input value | big-endian |
 
-Ответ (нужно минимум 5 байт):
+Response (requires at least 5 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле A [?] | — |
-| 1 | 2 | поле B [?] | big-endian |
-| 3 | 2 | поле C [?] | big-endian |
+| 0 | 1 | field A [?] | — |
+| 1 | 2 | field B [?] | big-endian |
+| 3 | 2 | field C [?] | big-endian |
 
-## Функция 8 — saveToNVS
+## Function 8 — saveToNVS
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
+| 0 | 1 | axis index | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 9 — reloadFromNVS
+## Function 9 — reloadFromNVS
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс оси | — |
+| 0 | 1 | axis index | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Нотификации — `onFeatureReport(event, data)`
+## Notifications — `onFeatureReport(event, data)`
 
-Два события (в коде — две ветки `Producer<Event>::produce`), оба читают 2 байта
-полезной нагрузки со смещения 0 (сырьём, без перестановки). Имена событий из строк
-класса — `onSaveComplete` и `onReloadComplete`; какое число соответствует какому,
-из кода однозначно не видно [?].
+Two events (in the code — two `Producer<Event>::produce` branches), both read 2 bytes
+of the payload from offset 0 (raw, without reordering). The event names from the class strings
+are `onSaveComplete` and `onReloadComplete`; which number corresponds to which
+is not unambiguously visible from the code [?].
 
-| Номер события | Payload | Событие |
+| Event number | Payload | Event |
 |---|---|---|
-| 1 | смещение 0, 2 байта (raw) | `onSaveComplete` / `onReloadComplete` [?] |
-| иное (ветка else) | смещение 0, 2 байта (raw) | второе из `onSaveComplete` / `onReloadComplete` [?] |
+| 1 | offset 0, 2 bytes (raw) | `onSaveComplete` / `onReloadComplete` [?] |
+| other (else branch) | offset 0, 2 bytes (raw) | the second of `onSaveComplete` / `onReloadComplete` [?] |

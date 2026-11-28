@@ -1,27 +1,27 @@
 # 0x1D4B WirelessStatus
 
-Класс: `devio::Feature1D4BWirelessStatus` (синхронный).
+Class: `devio::Feature1D4BWirelessStatus` (synchronous).
 
-Смещения считаются от байта 4 пакета (сразу после заголовка).
+Offsets are counted from byte 4 of the packet (right after the header).
 
-В классе есть только обработчик уведомлений — функций запроса/ответа нет (в
-`notes/02-feature-functions.md` таблица номеров функций для 0x1D4B также отсутствует).
+The class has only a notification handler — there are no request/response functions (the
+function-number table for 0x1D4B is also absent in `notes/02-feature-functions.md`).
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
-Метод получает номер события готовым аргументом (`onFeatureReport(int, const vector<Byte>&)`,
-трассировка `Feature1D4BWirelessStatus::onFeatureReport`); номер события в коде не
-проверяется (разбирается при любом номере). Нужно минимум 3 байта полезной нагрузки.
+The method receives the event number as a ready argument (`onFeatureReport(int, const vector<Byte>&)`,
+trace `Feature1D4BWirelessStatus::onFeatureReport`); the event number is not checked in the code
+(it is parsed for any number). At least 3 bytes of payload are required.
 
-| Данные | Размер | Поле | Порядок байт |
+| Data | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаг (bool: `== 1`) → `Report+0x18` | — |
-| 1 | 1 | флаг (bool: `== 1`) → `Report+0x19` | — |
-| 2 | 1 | флаг (bool: `== 1`) → `Report+0x1a` | — |
+| 0 | 1 | flag (bool: `== 1`) → `Report+0x18` | — |
+| 1 | 1 | flag (bool: `== 1`) → `Report+0x19` | — |
+| 2 | 1 | flag (bool: `== 1`) → `Report+0x1a` | — |
 
-Каждый байт приводится к bool по сравнению `== 1`. Имена трёх полей в коде отсутствуют [?].
-Собранный `Report` рассылается через `Producer<IIFeature1D4BWirelessStatus::Report>`.
+Each byte is cast to bool by the comparison `== 1`. The names of the three fields are absent in the code [?].
+The assembled `Report` is dispatched through `Producer<IIFeature1D4BWirelessStatus::Report>`.
 
-## Не разобрано
+## Not decoded
 
-- Имена и смысл трёх булевых полей (строк трассировки с именами нет).
+- The names and meaning of the three boolean fields (there are no trace strings with names).

@@ -1,256 +1,256 @@
 # 0x8123 ForceFeedback
 
-Класс: `devio::Feature8123ForceFeedback` (синхронный).
+Class: `devio::Feature8123ForceFeedback` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-Значения-с-плавающей-точкой кодируются как целые с фиксированным масштабом (×65535, ×32767
-или ×255) с насыщением; в таблицах указан исходный тип аргумента и порядок байт результата.
+Floating-point values are encoded as integers with a fixed scale (×65535, ×32767
+or ×255) with saturation; the tables give the source argument type and the byte order of the result.
 
-## Функция 0 — getInfo
+## Function 0 — getInfo
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 1 байт; читаются 2):
+Response (requires at least 1 byte; 2 are read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | поле (аргумент `unsigned int*` param_1) | — |
-| 1 | 1 | поле (аргумент `unsigned int*` param_2) | — |
+| 0 | 1 | field (argument `unsigned int*` param_1) | — |
+| 1 | 1 | field (argument `unsigned int*` param_2) | — |
 
-## Функция 1 — resetAll
+## Function 1 — resetAll
 
-Запрос: параметров нет. Ответ не читается (проверяется только успех).
+Request: no parameters. The response is not read (only success is checked).
 
-## Функция 2 — downloadEffect
+## Function 2 — downloadEffect
 
-Прямой метод отправки дескриптора эффекта. Запрос — вектор `std::vector<Byte>`, который
-передаётся как есть (его собирают помощники `downloadEffect*`, см. ниже).
+Direct method for sending the effect descriptor. The request is a vector `std::vector<Byte>`, which
+is passed as is (it is assembled by the `downloadEffect*` helpers, see below).
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | N | дескриптор эффекта (содержимое вектора param_2) | см. помощников |
+| 0 | N | effect descriptor (contents of vector param_2) | see helpers |
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | effectId — присвоенный устройством идентификатор (аргумент `unsigned int*`) | — |
+| 0 | 1 | effectId — identifier assigned by the device (argument `unsigned int*`) | — |
 
-## Функция 3 — setEffectState
+## Function 3 — setEffectState
 
-Запрос (2 байта; аргументы `unsigned int param_2`, `EffectState param_3`):
+Request (2 bytes; arguments `unsigned int param_2`, `EffectState param_3`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | effectId (param_2) | — |
 | 1 | 1 | state (`EffectState` param_3) | — |
 
-Ответ не читается.
+The response is not read.
 
-## Функция 4 — destroyEffect
+## Function 4 — destroyEffect
 
-Запрос (1 байт; аргумент `unsigned int param_1`):
+Request (1 byte; argument `unsigned int param_1`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | effectId | — |
 
-Ответ не читается.
+The response is not read.
 
-## Функция 5 — getAperture
+## Function 5 — getAperture
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 2 байта):
+Response (requires at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | aperture (аргумент `unsigned int*`) | big-endian |
+| 0 | 2 | aperture (argument `unsigned int*`) | big-endian |
 
-## Функция 6 — setAperture
+## Function 6 — setAperture
 
-Запрос (2 байта; аргумент `unsigned int`):
+Request (2 bytes; argument `unsigned int`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | aperture | big-endian |
 
-Ответ не читается.
+The response is not read.
 
-## Функция 7 — getGlobalGains
+## Function 7 — getGlobalGains
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 4 байта; каждое 16-битное значение делится на 65535.0 → float):
+Response (requires at least 4 bytes; each 16-bit value is divided by 65535.0 → float):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | gain1 (аргумент `float*` param_1) | big-endian |
-| 2 | 2 | gain2 (аргумент `float*` param_2) | big-endian |
+| 0 | 2 | gain1 (argument `float*` param_1) | big-endian |
+| 2 | 2 | gain2 (argument `float*` param_2) | big-endian |
 
-## Функция 8 — setGlobalGains
+## Function 8 — setGlobalGains
 
-Запрос (4 байта; аргументы `float param_1`, `float param_2`; каждое значение = float×65535,
-насыщение [0, 0xffff]):
+Request (4 bytes; arguments `float param_1`, `float param_2`; each value = float×65535,
+saturation [0, 0xffff]):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | gain1 | big-endian |
 | 2 | 2 | gain2 | big-endian |
 
-Ответ не читается.
+The response is not read.
 
-## Общий заголовок эффекта — packEffectHeader @ 10048aefc
+## Common effect header — packEffectHeader @ 10048aefc
 
-Собирает первые 6 байт дескриптора эффекта (аргументы: вектор, `unsigned int` effectId,
+Assembles the first 6 bytes of the effect descriptor (arguments: vector, `unsigned int` effectId,
 `EffectType`, `ForceAxis`, `bool`, `unsigned int` param_6, `unsigned int` param_7, `unsigned int`
-param_8). Этот же заголовок встроен в каждый помощник `downloadEffect*`:
+param_8). The same header is embedded in every `downloadEffect*` helper:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | effectId | — |
-| 1 | 1 | `EffectType` (биты 0–3) \| `ForceAxis` (биты 4–6) \| бит 7 = 0x80, если param_6 ≠ 0 | — |
+| 1 | 1 | `EffectType` (bits 0–3) \| `ForceAxis` (bits 4–6) \| bit 7 = 0x80 if param_6 ≠ 0 | — |
 | 2 | 2 | param_7 (duration? [?]) | big-endian |
 | 4 | 2 | param_8 (start delay? [?]) | big-endian |
 
-Имена `EffectType`, `ForceAxis` взяты из сигнатур кода; смысл 16-битных полей (длительность /
-задержка) из кода не подтверждён [?].
+The names `EffectType`, `ForceAxis` are taken from the code signatures; the meaning of the 16-bit fields (duration /
+delay) is not confirmed by the code [?].
 
-## Функция 2, помощник — downloadEffectCondition @ 10048b400
+## Function 2, helper — downloadEffectCondition @ 10048b400
 
-Собирает дескриптор длиной 0x12 (18 байт) и вызывает downloadEffect (функция 2). Все числовые
-поля — `float×32767` с насыщением, big-endian. Имён полей в коде нет (аргументы `param_N`) [?].
+Assembles a descriptor of length 0x12 (18 bytes) and calls downloadEffect (function 2). All numeric
+fields are `float×32767` with saturation, big-endian. There are no field names in the code (arguments `param_N`) [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | effectId | — |
-| 1 | 1 | type/axis/флаг (как в заголовке) | — |
-| 2 | 2 | param_12 (заголовок) | big-endian |
-| 4 | 2 | param_13 (заголовок) | big-endian |
-| 6 | 2 | param_1_00 ×32767, насыщение [0, 0xffff] (беззнаковое) | big-endian |
-| 8 | 2 | param_2 ×32767, насыщение [-0x8000, 0x7fff] (знаковое) | big-endian |
-| 10 | 2 | param_3 ×32767 (знаковое) | big-endian |
-| 12 | 2 | param_4 ×32767 (знаковое) | big-endian |
-| 14 | 2 | param_5 ×32767 (знаковое) | big-endian |
-| 16 | 2 | param_6 ×32767, насыщение [0, 0xffff] (беззнаковое) | big-endian |
+| 1 | 1 | type/axis/flag (as in the header) | — |
+| 2 | 2 | param_12 (header) | big-endian |
+| 4 | 2 | param_13 (header) | big-endian |
+| 6 | 2 | param_1_00 ×32767, saturation [0, 0xffff] (unsigned) | big-endian |
+| 8 | 2 | param_2 ×32767, saturation [-0x8000, 0x7fff] (signed) | big-endian |
+| 10 | 2 | param_3 ×32767 (signed) | big-endian |
+| 12 | 2 | param_4 ×32767 (signed) | big-endian |
+| 14 | 2 | param_5 ×32767 (signed) | big-endian |
+| 16 | 2 | param_6 ×32767, saturation [0, 0xffff] (unsigned) | big-endian |
 
-## Уведомление — ForceNotification @ onFeatureReport 10048a1ec
+## Notification — ForceNotification @ onFeatureReport 10048a1ec
 
-`devio::Feature8123ForceFeedback::onFeatureReport` разбирает входящий отчёт и эмитит
-`IIFeature8123ForceFeedback::ForceNotification` через `Producer<…>::produce(this+0xb0)`.
-(`size=1092` в заголовке — это длина машинного кода функции, а не размер пакета; раньше это
-было спутано.)
+`devio::Feature8123ForceFeedback::onFeatureReport` decodes the incoming report and emits
+`IIFeature8123ForceFeedback::ForceNotification` via `Producer<…>::produce(this+0xb0)`.
+(`size=1092` in the header is the machine-code length of the function, not the packet size; this was
+previously confused.)
 
-Раскладка полезной нагрузки простая:
+The payload layout is simple:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | N — число отсчётов силы | — |
-| 1 | N | N отсчётов силы, по одному байту (0–255 каждый) | — |
+| 0 | 1 | N — number of force samples | — |
+| 1 | N | N force samples, one byte each (0–255 each) | — |
 
-Потребителю уведомления данные отдаются как вектор из N 32-битных значений: каждый байт
-`payload[1+i]` расширяется нулями до `uint32` (`out[i] = (uint32)payload[1+i]`), порядок
-сохраняется.
+The data is handed to the notification consumer as a vector of N 32-bit values: each byte
+`payload[1+i]` is zero-extended to `uint32` (`out[i] = (uint32)payload[1+i]`), the order is
+preserved.
 
-**Почему это раньше выглядело как «NEON-перестановка».** Копирование-с-расширением компилятор
-развернул и векторизовал: полноблочные ветки (`N & 0xc0` — блоки по 0x40 байт для `N` до 0xC0),
-затем куски по 8 байт через `a64_TBL` (`AArch64 TBL`), затем скалярный «хвост». Это создавало
-десятки `CONCAT`/`uint6`-выражений и вид «перемешивания», но семантики там нет. Доказательства:
+**Why this previously looked like a "NEON reordering".** The copy-with-extension was unrolled and
+vectorized by the compiler: full-block branches (`N & 0xc0` — blocks of 0x40 bytes for `N` up to 0xC0),
+then chunks of 8 bytes via `a64_TBL` (`AArch64 TBL`), then a scalar "tail". This produced
+dozens of `CONCAT`/`uint6` expressions and the appearance of "shuffling", but there is no semantics there. Evidence:
 
-- Скалярный хвост `LAB_10048a494` делает ровно `*(uint*)(out + i*4) = (uint)payload[i+1]` —
- прямое расширение байта до `uint32` по порядку.
-- Проверки `bVar3 < 8`, `bVar3 < 0x40`, `N & 0xc0`, `N & 0xf8` — это выбор границ блоков
- развёртки (сколько обработать векторно, сколько скаляром), а не селекторы/поля протокола.
- Раньше байт 0 был ошибочно описан как «счётчик/селектор с проверками» — он просто длина N.
-- Индексные векторы `TBL` (`__DATA`, проверено `tools/readvm.py`):
- `10299f380 = 00 ff ff ff 01 ff ff ff 02 ff ff ff 03 ff ff ff` и
- `10299f390 = 04 ff ff ff 05 ff ff ff 06 ff ff ff 07 ff ff ff` — классический
- байт→`uint32` zero-extend (`0xff`-линии пишут ноль), без какой-либо перестановки.
+- The scalar tail `LAB_10048a494` does exactly `*(uint*)(out + i*4) = (uint)payload[i+1]` —
+ a direct byte-to-`uint32` extension in order.
+- The checks `bVar3 < 8`, `bVar3 < 0x40`, `N & 0xc0`, `N & 0xf8` are the selection of block boundaries
+ for the unrolling (how much to process vectorially, how much scalar), not selectors/protocol fields.
+ Previously byte 0 was mistakenly described as a "counter/selector with checks" — it is simply the length N.
+- The `TBL` index vectors (`__DATA`, verified with `tools/readvm.py`):
+ `10299f380 = 00 ff ff ff 01 ff ff ff 02 ff ff ff 03 ff ff ff` and
+ `10299f390 = 04 ff ff ff 05 ff ff ff 06 ff ff ff 07 ff ff ff` — a classic
+ byte→`uint32` zero-extend (the `0xff` lines write zero), without any reordering.
 
-Итог: это массив отсчётов силы переменной длины (по каналам/актуаторам), N в байте 0, далее
-N однобайтовых значений. Пакет не упакован и не перемешан.
+Conclusion: this is a variable-length array of force samples (by channel/actuator), N in byte 0, then
+N one-byte values. The packet is neither packed nor shuffled.
 
-## NEON-упаковка «magnitude» в помощниках эффектов — разобрано
+## NEON packing of "magnitude" in the effect helpers — decoded
 
-Помощники функции 2 (`downloadEffect*`) собирают дескриптор и зовут downloadEffect. В каждом
-есть «magnitude»-узел, который анализ кода рендерит как `NEON_smin`/`NEON_smax` с «перемешиванием».
-На деле это **две скалярные конвертации float→int, слитые в одну SIMD-операцию**:
+The function 2 helpers (`downloadEffect*`) assemble the descriptor and call downloadEffect. Each
+has a "magnitude" node, which code analysis renders as `NEON_smin`/`NEON_smax` with "shuffling".
+In reality this is **two scalar float→int conversions fused into a single SIMD operation**:
 
 ```
-v = CONCAT44( (int)(fB * scaleB), (int)(fA * scaleA) ) // 2 дорожки int32
-v = NEON_smin(v, верхняя_граница, 4) // насыщение сверху, элемент 4 байта
-v = NEON_smax(v, нижняя_граница, 4) // насыщение снизу
+v = CONCAT44( (int)(fB * scaleB), (int)(fA * scaleA) ) // 2 int32 lanes
+v = NEON_smin(v, upper_bound, 4) // saturate from above, element 4 bytes
+v = NEON_smax(v, lower_bound, 4) // saturate from below
 ```
 
-Константы (прочитаны `tools/readvm.py` из `__DATA`):
+Constants (read with `tools/readvm.py` from `__DATA`):
 
-| Адрес | Значение | Смысл |
+| Address | Value | Meaning |
 |---|---|---|
-| `DAT_10299f3a0` | `[32767.0, 255.0]` (два float) | масштаб дорожки 0 = ×32767, дорожки 1 = ×255 |
-| `DAT_10299f3a8` | `[0x7fff, 0xff]` (два int32) | верхние границы насыщения |
-| `DAT_10299f3b0` | `[-0x8000, 0]` (два int32) | нижние границы насыщения |
+| `DAT_10299f3a0` | `[32767.0, 255.0]` (two floats) | scale of lane 0 = ×32767, lane 1 = ×255 |
+| `DAT_10299f3a8` | `[0x7fff, 0xff]` (two int32) | upper saturation bounds |
+| `DAT_10299f3b0` | `[-0x8000, 0]` (two int32) | lower saturation bounds |
 
-Итого узел кодирует **пару**:
-- дорожка 0 = `fA × 32767`, насыщение `[-32768, 32767]` (знаковое 16-бит) → пишется big-endian:
- байт `N` = старший, байт `N+1` = младший;
-- дорожка 1 = `fB × 255`, насыщение `[0, 255]` (беззнаковое 8-бит) → пишется одним байтом `N+2`.
+In total the node encodes a **pair**:
+- lane 0 = `fA × 32767`, saturation `[-32768, 32767]` (signed 16-bit) → written big-endian:
+ byte `N` = high, byte `N+1` = low;
+- lane 1 = `fB × 255`, saturation `[0, 255]` (unsigned 8-bit) → written as a single byte `N+2`.
 
-Асимметрия (2 байта + 1 байт) реальна: это 16-битная величина + 8-битное значение, слитые в
-один `smin`/`smax` ради экономии. Ниже полные раскладки трёх помощников; числовые имена полей
-остаются `[?]` (в коде это `param_N`), но тип/масштаб/смещение/порядок байт восстановлены.
+The asymmetry (2 bytes + 1 byte) is real: it is a 16-bit magnitude + an 8-bit value, fused into
+one `smin`/`smax` for economy. Below are the full layouts of the three helpers; the numeric field names
+remain `[?]` (in the code they are `param_N`), but the type/scale/offset/byte order are recovered.
 
-### downloadEffectConstant @ 10048b01c — дескриптор 0x10 (16 байт)
+### downloadEffectConstant @ 10048b01c — descriptor 0x10 (16 bytes)
 
-| Смещение | Размер | Поле | Кодирование / порядок байт |
+| Offset | Size | Field | Encoding / byte order |
 |---|---|---|---|
 | 0 | 1 | effectId | — |
-| 1 | 1 | `EffectType`(биты 0–3) \| `ForceAxis`(4–6) \| бит 7=0x80 если флаг≠0 | — |
-| 2 | 2 | заголовок A `[?]` | big-endian |
-| 4 | 2 | заголовок B `[?]` | big-endian |
-| 6 | 2 | magnitude `[?]` = float×32767, насыщ. [-0x8000,0x7fff] | big-endian (NEON дорожка 0) |
-| 8 | 1 | уровень `[?]` = float×255, насыщ. [0,0xff] | — (NEON дорожка 1) |
+| 1 | 1 | `EffectType`(bits 0–3) \| `ForceAxis`(4–6) \| bit 7=0x80 if flag≠0 | — |
+| 2 | 2 | header A `[?]` | big-endian |
+| 4 | 2 | header B `[?]` | big-endian |
+| 6 | 2 | magnitude `[?]` = float×32767, sat. [-0x8000,0x7fff] | big-endian (NEON lane 0) |
+| 8 | 1 | level `[?]` = float×255, sat. [0,0xff] | — (NEON lane 1) |
 | 9 | 2 | `[?]` | big-endian |
-| 11 | 1 | `[?]` = float×255, насыщ. [0,0xff] (скаляр) | — |
+| 11 | 1 | `[?]` = float×255, sat. [0,0xff] (scalar) | — |
 | 12 | 2 | `[?]` | big-endian |
-| 14 | 2 | 0 (паддинг) | — |
+| 14 | 2 | 0 (padding) | — |
 
-### downloadEffectRamp @ 10048b60c — дескриптор 0x12 (18 байт)
+### downloadEffectRamp @ 10048b60c — descriptor 0x12 (18 bytes)
 
-| Смещение | Размер | Поле | Кодирование / порядок байт |
+| Offset | Size | Field | Encoding / byte order |
 |---|---|---|---|
 | 0 | 1 | effectId | — |
-| 1 | 1 | type/axis/флаг (как выше) | — |
-| 2 | 2 | заголовок A `[?]` | big-endian |
-| 4 | 2 | заголовок B `[?]` | big-endian |
-| 6 | 2 | `[?]` = float×32767, насыщ. [-0x8000,0x7fff] (скаляр) | big-endian |
-| 8 | 2 | magnitude `[?]` = float×32767, насыщ. [-0x8000,0x7fff] | big-endian (NEON дорожка 0) |
-| 10 | 1 | `[?]` = float×255, насыщ. [0,0xff] | — (NEON дорожка 1) |
+| 1 | 1 | type/axis/flag (as above) | — |
+| 2 | 2 | header A `[?]` | big-endian |
+| 4 | 2 | header B `[?]` | big-endian |
+| 6 | 2 | `[?]` = float×32767, sat. [-0x8000,0x7fff] (scalar) | big-endian |
+| 8 | 2 | magnitude `[?]` = float×32767, sat. [-0x8000,0x7fff] | big-endian (NEON lane 0) |
+| 10 | 1 | `[?]` = float×255, sat. [0,0xff] | — (NEON lane 1) |
 | 11 | 2 | `[?]` | big-endian |
-| 13 | 1 | `[?]` = float×255, насыщ. [0,0xff] (скаляр) | — |
+| 13 | 1 | `[?]` = float×255, sat. [0,0xff] (scalar) | — |
 | 14 | 2 | `[?]` | big-endian |
-| 16 | 2 | 0 (паддинг) | — |
+| 16 | 2 | 0 (padding) | — |
 
-### downloadEffectPeriodic @ 10048b1c0 — дескриптор 0x16 (22 байта)
+### downloadEffectPeriodic @ 10048b1c0 — descriptor 0x16 (22 bytes)
 
-| Смещение | Размер | Поле | Кодирование / порядок байт |
+| Offset | Size | Field | Encoding / byte order |
 |---|---|---|---|
 | 0 | 1 | effectId | — |
-| 1 | 1 | type/axis/флаг | — |
-| 2 | 2 | заголовок A `[?]` | big-endian |
-| 4 | 2 | заголовок B `[?]` | big-endian |
-| 6 | 2 | `[?]` = float×32767, насыщ. [-0x8000,0x7fff] (скаляр) | big-endian |
-| 8 | 2 | `[?]` = float×32767, насыщ. [-0x8000,0x7fff] (скаляр) | big-endian |
+| 1 | 1 | type/axis/flag | — |
+| 2 | 2 | header A `[?]` | big-endian |
+| 4 | 2 | header B `[?]` | big-endian |
+| 6 | 2 | `[?]` = float×32767, sat. [-0x8000,0x7fff] (scalar) | big-endian |
+| 8 | 2 | `[?]` = float×32767, sat. [-0x8000,0x7fff] (scalar) | big-endian |
 | 10 | 2 | `[?]` | big-endian |
-| 12 | 2 | magnitude `[?]` = float×32767, насыщ. [-0x8000,0x7fff] | big-endian (NEON дорожка 0) |
-| 14 | 1 | `[?]` = float×255, насыщ. [0,0xff] | — (NEON дорожка 1) |
+| 12 | 2 | magnitude `[?]` = float×32767, sat. [-0x8000,0x7fff] | big-endian (NEON lane 0) |
+| 14 | 1 | `[?]` = float×255, sat. [0,0xff] | — (NEON lane 1) |
 | 15 | 2 | `[?]` | big-endian |
-| 17 | 1 | `[?]` = float×255, насыщ. [0,0xff] (скаляр) | — |
+| 17 | 1 | `[?]` = float×255, sat. [0,0xff] (scalar) | — |
 | 18 | 2 | `[?]` | big-endian |
-| 20 | 2 | `[?]` = float×32767, насыщ. [0,0xffff] (беззнаковое, скаляр) | big-endian |
+| 20 | 2 | `[?]` = float×32767, sat. [0,0xffff] (unsigned, scalar) | big-endian |
 
-Все NEON-узлы в 0x8123 (и уведомление, и magnitude в запросах) теперь разобраны. Нерасшифрованными
-остаются только **смысловые имена** числовых полей `[?]` — их нет в бинарнике (аргументы
-безымянные `param_N`), это предел самих артефактов, а не кода.
+All NEON nodes in 0x8123 (both the notification and the magnitude in requests) are now decoded. The only
+undecoded things that remain are the **semantic names** of the numeric `[?]` fields — they are not in the
+binary (the arguments are unnamed `param_N`), which is the limit of the artifacts themselves, not of the code.

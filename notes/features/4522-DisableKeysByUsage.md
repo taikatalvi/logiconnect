@@ -1,53 +1,53 @@
 # 0x4522 DisableKeysByUsage
 
-Класс: `devio::Feature4522DisableKeysByUsage` (синхронные методы через vtable `+0x18`).
+Class: `devio::Feature4522DisableKeysByUsage` (synchronous methods via vtable `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Имена полей в коде отсутствуют (аргументы безымянные, типы — `int&`, `std::vector<int>`). Трассировочных строк в классе нет.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Field names are absent in the code (arguments are unnamed, types are `int&`, `std::vector<int>`). There are no trace strings in the class.
 
-## Функция 0 — GetCapabilities
+## Function 0 — GetCapabilities
 
-Синхронный вызов `+0x18`, func 0. Параметров нет.
+Synchronous call `+0x18`, func 0. No parameters.
 
-Ответ (нужно минимум 1 байт, иначе `ErrorStatus = 2`):
+Response (at least 1 byte required, otherwise `ErrorStatus = 2`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | число (аргумент `int&`); максимальное число отключаемых клавиш [?] | — |
+| 0 | 1 | number (argument `int&`); maximum number of disableable keys [?] | — |
 
-## Функция 1 — DisableKeys
+## Function 1 — DisableKeys
 
-Синхронный вызов `+0x18`, func 1. Аргумент — `std::vector<int>` (список usage-кодов клавиш).
-Из каждого `int` в параметры пишется только младший байт. За один пакет отправляется не более 15 usage-байт; если в векторе больше элементов, остаток досылается рекурсивно (повторный вызов `DisableKeys` через `+0xb8`).
+Synchronous call `+0x18`, func 1. Argument — `std::vector<int>` (list of key usage codes).
+From each `int` only the low byte is written into the parameters. No more than 15 usage bytes are sent per packet; if the vector has more elements, the remainder is sent recursively (a repeated call to `DisableKeys` via `+0xb8`).
 
-Запрос (до 15 байт):
+Request (up to 15 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | usage-код клавиши 0 (младший байт `int`) | — |
-| 1 | 1 | usage-код клавиши 1 | — |
-| … | 1 | … (до 15 штук) | — |
+| 0 | 1 | usage code of key 0 (low byte of `int`) | — |
+| 1 | 1 | usage code of key 1 | — |
+| … | 1 | … (up to 15 of them) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 2 — EnableKeys
+## Function 2 — EnableKeys
 
-Синхронный вызов `+0x18`, func 2. Аргумент — `std::vector<int>`.
-Перед отправкой читается максимум из `GetCapabilities` (вызов `+0xb0`); число отправляемых байт ограничивается `min(размер вектора, максимум)`. В параметры пишется младший байт каждого `int`.
+Synchronous call `+0x18`, func 2. Argument — `std::vector<int>`.
+Before sending, the maximum is read from `GetCapabilities` (call `+0xb0`); the number of sent bytes is limited to `min(vector size, maximum)`. The low byte of each `int` is written into the parameters.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | usage-код клавиши 0 (младший байт `int`) | — |
-| … | 1 | … (до значения из GetCapabilities) | — |
+| 0 | 1 | usage code of key 0 (low byte of `int`) | — |
+| … | 1 | … (up to the value from GetCapabilities) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 3 — EnableAllKeys
+## Function 3 — EnableAllKeys
 
-Синхронный вызов `+0x18`, func 3. Параметров нет. Ответ не разбирается.
+Synchronous call `+0x18`, func 3. No parameters. The response is not decoded.
 
-## Уведомления
+## Notifications
 
-Нет (`onFeatureReport`/`onUnexpectedResponse` в классе отсутствуют).
+None (`onFeatureReport`/`onUnexpectedResponse` are absent from the class).

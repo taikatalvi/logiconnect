@@ -1,103 +1,103 @@
 # 0x807B RpmLedPattern
 
-Класс: `devio::Feature807BRpmLedPattern` (синхронный — вызовы через vtable слот `+0x18`,
-лямбда-файла нет). Источник:.
+Class: `devio::Feature807BRpmLedPattern` (synchronous — calls through vtable slot `+0x18`,
+no lambda file). Source:.
 
-Смещения считаются от байта 4 пакета (после заголовка).
+Offsets are counted from byte 4 of the packet (after the header).
 
-Цвета упаковываются `LedHelper::{Pack,Unpack}{Rgb888,Mono8,Mono1}` по типу LED из Info.ledType.
+Colors are packed by `LedHelper::{Pack,Unpack}{Rgb888,Mono8,Mono1}` according to the LED type from Info.ledType.
 
-`this` кэширует структуру Info; её отдаёт хелпер vtable `+0xb0` (обёртка над GetInfo),
-который заполняет 5-байтовый буфер (в коде виден как `undefined4 local_48` + `uchar local_44`).
+`this` caches the Info structure; it is handed out by the helper at vtable `+0xb0` (a wrapper over GetInfo),
+which fills a 5-byte buffer (visible in the code as `undefined4 local_48` + `uchar local_44`).
 
-## Функция 0 — GetInfo
+## Function 0 — GetInfo
 
-Сигнатура: `GetInfo(Info*)`.
+Signature: `GetInfo(Info*)`.
 
-Запрос: пустой (последний аргумент транспорта `1`).
+Request: empty (last transport argument `1`).
 
-Ответ (нужно минимум 5 байт): копируется 4 байта + ещё 1 байт.
+Response (requires at least 5 bytes): 4 bytes + 1 more byte are copied.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | count A [?] | — |
 | 1 | 1 | count B [?] | — |
-| 2 | 1 | maxNameLength — макс. длина имени паттерна | — |
+| 2 | 1 | maxNameLength — max pattern name length | — |
 | 3 | 1 | ledType: 1=Rgb888, 2=Mono8, 3=Mono1 | — |
-| 4 | 1 | ledCount — число LED в паттерне (count для Pack/Unpack) | — |
+| 4 | 1 | ledCount — number of LEDs in the pattern (count for Pack/Unpack) | — |
 
-Проверка допустимого индекса паттерна в других функциях: `index <= byte0 + byte1`
-(сумма count A и count B) [?].
+Valid pattern index check in other functions: `index <= byte0 + byte1`
+(sum of count A and count B) [?].
 
-## Функция 1 — GetPatternColors
+## Function 1 — GetPatternColors
 
-Сигнатура: `GetPatternColors(unsigned char, PatternType*, std::vector<unsigned int>*)`.
+Signature: `GetPatternColors(unsigned char, PatternType*, std::vector<unsigned int>*)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | patternIndex | — |
 
-Ответ (нужно минимум 3 байта): байт 0 пропускается (эхо индекса? [?]), байт 1 = PatternType,
-байты 2+ = упакованные цвета (count = Info.ledCount, формат по Info.ledType) → вектор `uint`.
+Response (requires at least 3 bytes): byte 0 is skipped (echo of the index? [?]), byte 1 = PatternType,
+bytes 2+ = packed colors (count = Info.ledCount, format by Info.ledType) → `uint` vector.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | эхо/служебный байт [?] | — |
+| 0 | 1 | echo/service byte [?] | — |
 | 1 | 1 | patternType | — |
-| 2 | ledCount×(1..3) | упакованные цвета | — |
+| 2 | ledCount×(1..3) | packed colors | — |
 
-## Функция 2 — SetPatternColors
+## Function 2 — SetPatternColors
 
-Сигнатура: `SetPatternColors(unsigned char patternIndex, PatternType, std::vector<unsigned int> const&)`.
+Signature: `SetPatternColors(unsigned char patternIndex, PatternType, std::vector<unsigned int> const&)`.
 
-Проверка: `patternIndex <= Info.byte0 + Info.byte1`, иначе отказ. Буфер собирается так:
-цвета пакуются (PackRgb888/Mono8/Mono1 по ledType), затем в начало вставляется patternType,
-затем в начало — индекс. Итог:
+Check: `patternIndex <= Info.byte0 + Info.byte1`, otherwise rejected. The buffer is assembled as follows:
+colors are packed (PackRgb888/Mono8/Mono1 by ledType), then patternType is inserted at the front,
+then the index at the front. Result:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | patternIndex | — |
 | 1 | 1 | patternType | — |
-| 2 | ledCount×(1..3) | упакованные цвета | — |
+| 2 | ledCount×(1..3) | packed colors | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 3 — GetPatternName
+## Function 3 — GetPatternName
 
-Сигнатура: `GetPatternName(unsigned char, std::string*)`.
+Signature: `GetPatternName(unsigned char, std::string*)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | patternIndex | — |
 
-Ответ (нужно минимум 2 байта): байт 0 пропускается [?], байт 1 = длина имени (nameLen),
-байты 2..2+nameLen = символы имени → std::string.
+Response (requires at least 2 bytes): byte 0 is skipped [?], byte 1 = name length (nameLen),
+bytes 2..2+nameLen = name characters → std::string.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | эхо/служебный байт [?] | — |
+| 0 | 1 | echo/service byte [?] | — |
 | 1 | 1 | nameLen | — |
-| 2 | nameLen | символы имени (ASCII) | — |
+| 2 | nameLen | name characters (ASCII) | — |
 
-## Функция 4 — SetPatternName
+## Function 4 — SetPatternName
 
-Сигнатура: `SetPatternName(unsigned char patternIndex, std::string const&)`.
+Signature: `SetPatternName(unsigned char patternIndex, std::string const&)`.
 
-Проверка: `patternIndex <= Info.byte0 + Info.byte1`. Длина имени усекается до Info.maxNameLength.
-Буфер: нули, затем:
+Check: `patternIndex <= Info.byte0 + Info.byte1`. The name length is truncated to Info.maxNameLength.
+Buffer: zeros, then:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | patternIndex | — |
-| 1 | 1 | nameLen (усечённая длина) | — |
-| 2 | nameLen | символы имени (ASCII) | — |
+| 1 | 1 | nameLen (truncated length) | — |
+| 2 | nameLen | name characters (ASCII) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.

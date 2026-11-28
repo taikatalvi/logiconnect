@@ -1,87 +1,87 @@
 # 0x1F20 ADCMeasurement
 
-Класс: `devio::Feature1F20ADCMeasurement` (синхронный). Вызовы через слот vtable `+0x18`, номер функции — второй аргумент.
+Class: `devio::Feature1F20ADCMeasurement` (synchronous). Calls through vtable slot `+0x18`, the function number is the second argument.
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Функции 3 и 4 доступны только при версии фичи ≥ 4 (`this+0x110`, см. `hasExtendedSettings`).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Functions 3 and 4 are available only at feature version ≥ 4 (`this+0x110`, see `hasExtendedSettings`).
 
-## Функция 0 — GetDeviceState
+## Function 0 — GetDeviceState
 
-Сигнатура: `GetDeviceState(DeviceState&, int param)`. Запрос отправляется только если `(param & 0xF0) == 0`.
+Signature: `GetDeviceState(DeviceState&, int param)`. The request is sent only if `(param & 0xF0) == 0`.
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | младший nibble параметра (`param & 0xF`) — селектор [?] | — |
+| 0 | 1 | low nibble of param (`param & 0xF`) — selector [?] | — |
 
-Ответ (минимум 3 байта):
+Response (at least 3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | измеренное значение (ADC) | big-endian |
-| 2 | бит 0 | флаг → DeviceState[3] [?] | — |
-| 2 | бит 1 | флаг → DeviceState[2] [?] | — |
-| 2 | бит 2 | флаг → DeviceState[4] [?] | — |
-| 2 | бит 3 | флаг → DeviceState[5] [?] | — |
+| 0 | 2 | measured value (ADC) | big-endian |
+| 2 | bit 0 | flag → DeviceState[3] [?] | — |
+| 2 | bit 1 | flag → DeviceState[2] [?] | — |
+| 2 | bit 2 | flag → DeviceState[4] [?] | — |
+| 2 | bit 3 | flag → DeviceState[5] [?] | — |
 
-## Функция 1 — GetNvSleepTimeout
+## Function 1 — GetNvSleepTimeout
 
-Запрос: без параметров (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ (минимум 1 байт):
+Response (at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 1 | timeout | — |
-
-## Функция 2 — SetNvSleepTimeout
-
-Сигнатура: `SetNvSleepTimeout(uchar)`. Ответ не разбирается.
-
-Запрос (буфер 1 байт):
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | timeout | — |
 
-## Функция 3 — GetExtendedSettings
+## Function 2 — SetNvSleepTimeout
 
-Только при версии фичи ≥ 4. Запрос: без параметров.
+Signature: `SetNvSleepTimeout(uchar)`. The response is not parsed.
 
-Ответ (минимум 2 байта):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | SettingsFlags (весь байт) | — |
-| 1 | бит 0 | значение настройки — читается только если бит 0 байта 0 выставлен [?] | — |
+| 0 | 1 | timeout | — |
 
-## Функция 4 — SetExtendedSetting
+## Function 3 — GetExtendedSettings
 
-Сигнатура: `SetExtendedSetting(SettingsFlags param_2, uchar param_3)`. Только при версии ≥ 4.
-Команда отправляется только если `param_2 == 1`. Ответ не разбирается.
+Only at feature version ≥ 4. Request: no parameters.
 
-Запрос (буфер 2 байта, обнулён):
+Response (at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | 1 (идентификатор настройки = значение `param_2`) [?] | — |
-| 1 | 1 | значение (`param_3`) | — |
+| 0 | 1 | SettingsFlags (whole byte) | — |
+| 1 | bit 0 | setting value — read only if bit 0 of byte 0 is set [?] | — |
 
-## Уведомления — onFeatureReport
+## Function 4 — SetExtendedSetting
 
-`onFeatureReport(int event, vector<Byte>)`: обрабатывается только событие **0** при длине ≥ 4 байт.
-Публикует `IIFeature1F20ADCMeasurement::Report`. Структура совпадает с ответом функции 0:
+Signature: `SetExtendedSetting(SettingsFlags param_2, uchar param_3)`. Only at version ≥ 4.
+The command is sent only if `param_2 == 1`. The response is not parsed.
 
-| Смещение | Размер | Поле | Порядок байт |
+Request (2-byte buffer, zeroed):
+
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | измеренное значение (ADC) | big-endian |
-| 2 | бит 0 | флаг [?] | — |
-| 2 | бит 1 | флаг [?] | — |
-| 2 | бит 2 | флаг [?] | — |
-| 2 | бит 3 | флаг [?] | — |
+| 0 | 1 | 1 (setting identifier = value of `param_2`) [?] | — |
+| 1 | 1 | value (`param_3`) | — |
 
-## Не разобрано
+## Notifications — onFeatureReport
 
-- `hasExtendedSettings` — локальный помощник (`версия ≥ 4`), не команда.
-- Пропущены `cacheFeatureVersion`, `version`, деструкторы (по правилам задачи).
+`onFeatureReport(int event, vector<Byte>)`: only event **0** is handled, at a length ≥ 4 bytes.
+Publishes `IIFeature1F20ADCMeasurement::Report`. The structure matches the response of function 0:
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 2 | measured value (ADC) | big-endian |
+| 2 | bit 0 | flag [?] | — |
+| 2 | bit 1 | flag [?] | — |
+| 2 | bit 2 | flag [?] | — |
+| 2 | bit 3 | flag [?] | — |
+
+## Not decoded
+
+- `hasExtendedSettings` — a local helper (`version ≥ 4`), not a command.
+- `cacheFeatureVersion`, `version`, destructors are skipped (per the task rules).

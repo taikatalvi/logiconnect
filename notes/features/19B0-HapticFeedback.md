@@ -1,102 +1,102 @@
 # 0x19B0 HapticFeedback
 
-Класс: `devio::Feature19B0HapticFeedback` (асинхронный).
+Class: `devio::Feature19B0HapticFeedback` (asynchronous).
 
-Запросы шлются через слот vtable `+0x38` (`&resp, this, <func>, &params, <flag>,...`). Номера
-функций видны прямо в вызовах и совпадают с notes/02. Разбор ответа — в лямбдах.
-Смещения — от байта 4 пакета.
+Requests are sent through vtable slot `+0x38` (`&resp, this, <func>, &params, <flag>,...`). The function
+numbers are visible directly in the calls and match notes/02. Response parsing is in lambdas.
+Offsets — from byte 4 of the packet.
 
-## Функция 0 — getCapabilities
+## Function 0 — getCapabilities
 
-Запрос: без параметров (5-й аргумент вызова `+0x38` здесь равен 1, в остальных методах 0 [?]).
+Request: no parameters (the 5th argument of the `+0x38` call is 1 here, 0 in the other methods [?]).
 
-Ответ (`GetCapabilitiesResponse`, нужно минимум 8 байт). Байт 0 не читается:
+Response (`GetCapabilitiesResponse`, at least 8 bytes needed). Byte 0 is not read:
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 1 | биты 0–3 | 4 отдельных признака [?] | — |
-| 2 | 1 | режим/enum (есть switch по значению) [?] | — |
+| 1 | bits 0–3 | 4 individual flags [?] | — |
+| 2 | 1 | mode/enum (there is a switch over the value) [?] | — |
 | 3 | 1 | count [?] | — |
-| 4 | бит 3 | признак [?] | — |
-| 5 | биты 0–3 | признаки [?] | — |
-| 6 | биты 0–7 | признаки [?] | — |
-| 7 | биты 0–7 | признаки [?] | — |
+| 4 | bit 3 | flag [?] | — |
+| 5 | bits 0–3 | flags [?] | — |
+| 6 | bits 0–7 | flags [?] | — |
+| 7 | bits 0–7 | flags [?] | — |
 
-Все поля — биты/байты возможностей; имена из кода не выводятся [?]. Есть дополнительная
-обработка списка (вектор), в таблицу не вынесена.
+All fields are capability bits/bytes; names cannot be derived from the code [?]. There is additional
+processing of a list (vector), not put into the table.
 
-## Функция 1 — getHapticConfig
+## Function 1 — getHapticConfig
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (`HapticConfiguration`, нужно минимум 2 байта):
+Response (`HapticConfiguration`, at least 2 bytes needed):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | бит 0 | flag0 [?] | — |
-| 0 | бит 1 | flag1 [?] | — |
+| 0 | bit 0 | flag0 [?] | — |
+| 0 | bit 1 | flag1 [?] | — |
 | 1 | 1 | value [?] | — |
 
-## Функция 2 — setHapticConfig
+## Function 2 — setHapticConfig
 
-Запрос (буфер 2 байта), из `HapticConfiguration` (param) и `int`:
+Request (2-byte buffer), from `HapticConfiguration` (param) and an `int`:
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 1 | config: байт 0; бит 1 выставляется, если второе поле конфигурации != 0 [?] | — |
-| 1 | 1 | int-параметр (младший байт) [?] | — |
+| 0 | 1 | config: byte 0; bit 1 is set if the second configuration field != 0 [?] | — |
+| 1 | 1 | int parameter (low byte) [?] | — |
 
-Ответ: тот же разбор, что у функции 1 (byte0 бит0, byte0 бит1, byte1).
+Response: the same parsing as function 1 (byte0 bit0, byte0 bit1, byte1).
 
-## Функция 3 — getHapticInfo
+## Function 3 — getHapticInfo
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (`GetHapticInfoResponse`, нужно минимум 2 байта; при нехватке дополняется нулями):
+Response (`GetHapticInfoResponse`, at least 2 bytes needed; padded with zeros if insufficient):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | hapticInfo [?] | — |
 
-## Функция 4 — playHapticWaveForm
+## Function 4 — playHapticWaveForm
 
-Запрос (буфер 2 байта):
+Request (2-byte buffer):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | HapticWaveFormId | — |
 | 1 | 1 | bool (param_2) [?] | — |
 
-Ответ (нужно минимум 2 байта):
+Response (at least 2 bytes needed):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | [?] | — |
 | 1 | 1 | [?] | — |
 
-## Функция 5 — stopHapticWaveForm
+## Function 5 — stopHapticWaveForm
 
-Запрос: без параметров. Ответ: лямбда полезную нагрузку не разбирает.
+Request: no parameters. Response: the lambda does not decode the payload.
 
-## Функция 6 — getPlayingWaveForm
+## Function 6 — getPlayingWaveForm
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужно минимум 2 байта):
+Response (at least 2 bytes needed):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | waveFormId [?] | — |
 | 1 | 1 | [?] | — |
 
-## Уведомления
+## Notifications
 
-`onFeatureReport(event, data)` — два события (`Report::onHapticInfoEvent`,
+`onFeatureReport(event, data)` — two events (`Report::onHapticInfoEvent`,
 `Report::onWaveformInfoEvent`):
 
-| Событие | Payload | Порядок |
+| Event | Payload | Order |
 |---|---|---|
-| 1 | байт 0, байт 1 | — |
-| иное (0) | байт 0 | — |
+| 1 | byte 0, byte 1 | — |
+| other (0) | byte 0 | — |
 
-Какое имя событию соответствует какому номеру — из кода однозначно не видно [?].
+Which name corresponds to which event number is not unambiguously visible in the code [?].

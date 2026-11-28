@@ -1,83 +1,83 @@
 # 0x0001 FeatureSet
 
-Класс: `devio::Feature0001FeatureSet` (асинхронный).
+Class: `devio::Feature0001FeatureSet` (asynchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-В обоих методах поведение зависит от значения, которое возвращает виртуальный вызов
-`this->vtable[+0x88]` (судя по использованию — протокол фичи). Особая ветка — значение 4.
-Ниже оно называется «протокол 4»; что это Centurion — предположение [?].
+In both methods the behavior depends on the value returned by the virtual call
+`this->vtable[+0x88]` (judging by its use — the feature protocol). The special branch is value 4.
+Below it is called "protocol 4"; that it is Centurion is a guess [?].
 
-## Функция 0 — GetCount
+## Function 0 — GetCount
 
-Номер функции взят из `notes/02-feature-functions.md`: в коде аргументы вызова
-слота `+0x38` не восстановлено (`(**(code **)(*in_x0 + 0x38))(&local_260)`), так что
-в коде номер напрямую не виден [?].
+The function number is taken from `notes/02-feature-functions.md`: in the code the call arguments
+of slot `+0x38` are not recovered (`(**(code **)(*in_x0 + 0x38))(&local_260)`), so in the code the
+number is not directly visible [?].
 
-Запрос: параметров нет (вектор параметров остаётся пустым) [?] — по той же причине.
+Request: no parameters (the parameter vector stays empty) [?] — for the same reason.
 
-Ответ (нужен минимум 1 байт; пустой ответ дополняется до 1 байта):
+Response (at least 1 byte required; an empty response is padded to 1 byte):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
 | 0 | 1 | count |
 
-Строка трассировки: `GetCount(* count = %d)`.
-При протоколе 4 и ненулевом значении библиотека возвращает `count - 1`.
+Trace string: `GetCount(* count = %d)`.
+With protocol 4 and a nonzero value, the library returns `count - 1`.
 
-Синхронная обёртка `GetCount(unsigned int*)` просто ждёт результат асинхронной.
+The synchronous wrapper `GetCount(unsigned int*)` simply waits for the result of the asynchronous one.
 
-## Функция 1 — GetFeatureId
+## Function 1 — GetFeatureId
 
-Запрос (вызов `+0x38` с номером 1 виден в коде):
+Request (the call of `+0x38` with number 1 is visible in the code):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
 | 0 | 1 | featureIndex |
 
-При протоколе 4 перед отправкой под мьютексом просматривается кэш (дерево по `this+0xf8`,
-ключ — индекс фичи); что происходит при попадании, не читал [?].
+With protocol 4, before sending, the cache is examined under a mutex (a tree at `this+0xf8`,
+key — the feature index); what happens on a hit was not read [?].
 
-Ответ, обычный случай (протокол не 4; ответ короче 5 байт дополняется до 5):
+Response, normal case (protocol not 4; a response shorter than 5 bytes is padded to 5):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | featureID, big-endian |
-| 2 | 1 | флаги: бит 7, бит 6, бит 5 — три отдельных признака |
+| 2 | 1 | flags: bit 7, bit 6, bit 5 — three separate attributes |
 | 3 | 1 | version |
 
-Ответ при протоколе 4 (несколько записей за один ответ):
+Response with protocol 4 (several records in one response):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | число записей N |
-| 1 + 4·i | 2 | featureID записи i, big-endian |
-| 3 + 4·i | 1 | флаги записи i: биты 7, 6, 5 и дополнительно бит 4 |
-| 4 + 4·i | 1 | version записи i |
+| 0 | 1 | number of records N |
+| 1 + 4·i | 2 | featureID of record i, big-endian |
+| 3 + 4·i | 1 | flags of record i: bits 7, 6, 5 and additionally bit 4 |
+| 4 + 4·i | 1 | version of record i |
 
-Запись 0 — ответ на запрошенный индекс. Записи 1..N-1 кладутся в кэш под ключами
-`featureIndex + i` (поэтому следующие индексы можно не запрашивать).
-Бит 4 читается только при протоколе 4, иначе признак всегда 0.
+Record 0 is the response to the requested index. Records 1..N-1 are placed into the cache under keys
+`featureIndex + i` (so the following indices need not be requested).
+Bit 4 is read only with protocol 4, otherwise the attribute is always 0.
 
-Строка трассировки:
+Trace string:
 `GetFeatureID(featureIndex, *featureID, *engineeringHidden, *swHidden, *obsolete, *profile, *version)`.
 
-Соответствие битов именам: в структуре результата после featureID признаки лежат в порядке
-бит 5, бит 6, бит 7, бит 4. Если порядок полей структуры совпадает с порядком в трассировке,
-то бит 5 = engineeringHidden, бит 6 = swHidden, бит 7 = obsolete, бит 4 = profile [?] —
-аргументы вызова трассировки анализ кода не показала, так что это только сопоставление порядков.
+Correspondence of bits to names: in the result structure, after featureID the attributes lie in the order
+bit 5, bit 6, bit 7, bit 4. If the order of the structure fields matches the order in the trace,
+then bit 5 = engineeringHidden, bit 6 = swHidden, bit 7 = obsolete, bit 4 = profile [?] —
+the code analysis did not reveal the arguments of the trace call, so this is only a matching of orders.
 
-Синхронная обёртка `GetFeatureID(index, uint* id, bool*, bool*, bool*, uint* version, bool*)`
-(в таблице номеров отмечена `?`) своей команды не шлёт: вызывает асинхронный
-`GetFeatureId` (слот `+0xb8`) и раскладывает результат: три `bool` подряд — биты 5, 6, 7,
-последний `bool` — бит 4.
+The synchronous wrapper `GetFeatureID(index, uint* id, bool*, bool*, bool*, uint* version, bool*)`
+(marked `?` in the number table) does not send its own command: it calls the asynchronous
+`GetFeatureId` (slot `+0xb8`) and unpacks the result: three `bool`s in a row — bits 5, 6, 7,
+the last `bool` — bit 4.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.
 
-## Не разобрано
+## Not decoded
 
-- Номер функции и пустота параметров `GetCount` напрямую в коде не видны (см. выше).
-- Ветка попадания в кэш в `GetFeatureId` при протоколе 4.
-- Соответствие битов флагов именам из трассировки.
+- The function number and the emptiness of the `GetCount` parameters are not directly visible in the code (see above).
+- The cache-hit branch in `GetFeatureId` with protocol 4.
+- The correspondence of the flag bits to the names from the trace.

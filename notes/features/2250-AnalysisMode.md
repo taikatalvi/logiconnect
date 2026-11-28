@@ -1,58 +1,58 @@
 # 0x2250 AnalysisMode
 
-Класс: `devio::Feature2250AnalysisMode` (синхронный; неожиданные/асинхронные ответы
-обрабатывает `onUnexpectedResponse`).
+Class: `devio::Feature2250AnalysisMode` (synchronous; unexpected/asynchronous responses
+are handled by `onUnexpectedResponse`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — getAnalysisMode
+## Function 0 — getAnalysisMode
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 2 байта, недостающие дополняются нулями):
+Response (at least 2 bytes required, missing ones are zero-padded):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | режим анализа включён (`!= 0`) | — |
-| 1 | 1 | бит 0 — дополнительный булев признак [?] | — |
+| 0 | 1 | analysis mode enabled (`!= 0`) | — |
+| 1 | 1 | bit 0 — additional boolean flag [?] | — |
 
-## Функция 1 — setAnalysisMode
+## Function 1 — setAnalysisMode
 
-Перед отправкой вызывается `Feature::set_configured`.
+Before sending, `Feature::set_configured` is called.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | режим анализа (bool) | — |
+| 0 | 1 | analysis mode (bool) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 2 — getAnalysisData
+## Function 2 — getAnalysisData
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 16 байт):
+Response (at least 16 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 4 | posX | big-endian |
 | 4 | 4 | negX | big-endian |
 | 8 | 4 | posY | big-endian |
 | 12 | 4 | negY | big-endian |
 
-Имена из трассировки: `posX, negX, posY, negY` (строка ошибочно подписана как
-`Feature2130RatchetWheel::getAnalysisData`, но класс здесь 2250).
+Names from the trace: `posX, negX, posY, negY` (the log string is erroneously labeled
+`Feature2130RatchetWheel::getAnalysisData`, but the class here is 2250).
 
-## Нотификации — onUnexpectedResponse(func, swid, data)
+## Notifications — onUnexpectedResponse(func, swid, data)
 
-При `func == 2` разбирает полезную нагрузку так же, как `getAnalysisData` (4×u32
-big-endian, нужно минимум 16 байт), и публикует `Event {posX, negX, posY, negY}`; в объект
-также кладётся `swid`. Есть ветвь для короткого/пустого `data`, которая формирует `Event`
-из булева признака в смещении 0. Трассировка: `func=%d, swid=0x%x`.
+When `func == 2` it decodes the payload the same way as `getAnalysisData` (4×u32
+big-endian, at least 16 bytes required), and publishes `Event {posX, negX, posY, negY}`; `swid`
+is also placed into the object. There is a branch for a short/empty `data` that builds an `Event`
+from the boolean flag at offset 0. Trace: `func=%d, swid=0x%x`.
 
-## Не разобрано
+## Not decoded
 
-- Смысл бита 0 в смещении 1 ответа `getAnalysisMode`.
-- Полная структура `Event` в ветви короткого ответа `onUnexpectedResponse`.
+- The meaning of bit 0 at offset 1 of the `getAnalysisMode` response.
+- The full structure of `Event` in the short-response branch of `onUnexpectedResponse`.

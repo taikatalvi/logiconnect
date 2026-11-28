@@ -1,93 +1,93 @@
-# Транспорт devio (Logi Options+ 2.9.1013853, агент, arm64)
+# devio transport (Logi Options+ 2.9.1013853, agent, arm64)
 
-Адреса — виртуальные адреса arm64-среза.
+Addresses are virtual addresses of the arm64 slice.
 
-Статус пометок: **[код]** — прочитано в коде, **[строки]** — выведено из строк
-логов, **[?]** — не проверено.
+Marker status: **[code]** — read from the code, **[strings]** — inferred from log
+strings, **[?]** — not verified.
 
-## Слои
+## Layers
 
-| Слой | Классы | Назначение |
+| Layer | Classes | Purpose |
 |---|---|---|
-| ОС | `MacOSBus`, `MacOSDevice` | IOKit HID: перечисление, отчёты, Bluetooth |
-| Шина | `UnifyingBus`/`UnifyingDevice`, `BleppBus`/`BleppDevice`, `AccessoryBus`, `BtSerialBus`, `CombinerBus` | ресиверы, BLE напрямую, аксессуары |
-| Запрос | `DeviceRequest` | один запрос-ответ, сверка, многопакетность |
-| Устройство | `Device`, `FeatureMap` | определение протокола, таблица фич, SWID |
-| Фича | `Feature`, `FeatureXXXXName` | сборка команды, разбор ответа |
-| HID++ 1.0 | `HPP10Command` | регистры ресивера, pairing, DFU |
-| Centurion | `CenturionPacketLayer`, `CenturionTransport`, `Feature0003CentPPBridge` | отдельный протокол [?] |
+| OS | `MacOSBus`, `MacOSDevice` | IOKit HID: enumeration, reports, Bluetooth |
+| Bus | `UnifyingBus`/`UnifyingDevice`, `BleppBus`/`BleppDevice`, `AccessoryBus`, `BtSerialBus`, `CombinerBus` | receivers, BLE directly, accessories |
+| Request | `DeviceRequest` | one request-response, matching, multi-packet |
+| Device | `Device`, `FeatureMap` | protocol detection, feature table, SWID |
+| Feature | `Feature`, `FeatureXXXXName` | command assembly, response parsing |
+| HID++ 1.0 | `HPP10Command` | receiver registers, pairing, DFU |
+| Centurion | `CenturionPacketLayer`, `CenturionTransport`, `Feature0003CentPPBridge` | separate protocol [?] |
 
-## Заголовок команды — `Feature::createFeatureCommand` @ 1001dc9c0 [код]
+## Command header — `Feature::createFeatureCommand` @ 1001dc9c0 [code]
 
 ```
-байт 0 report ID 0x10, 0x11 или 0x13
-байт 1 индекс устр. 0xFF по умолчанию
-байт 2 индекс фичи поле Feature+0x8c
-байт 3 (функция << 4) | SWID
-байт 4+ параметры
+byte 0  report ID  0x10, 0x11 or 0x13
+byte 1  device idx 0xFF by default
+byte 2  feature idx  field Feature+0x8c
+byte 3  (function << 4) | SWID
+byte 4+ parameters
 ```
 
-- Report ID выбирается по полю протокола фичи (`Feature+0xa4`): значение 5 даёт `0x13`,
- остальные — `0x10`.
-- Если итоговая длина при `0x10` больше 7 байт, report ID меняется на `0x11`.
-- SWID берётся виртуальным вызовом у устройства (слот vtable `+0xc0`).
+- The report ID is chosen by the feature's protocol field (`Feature+0xa4`): value 5 gives `0x13`,
+  the rest — `0x10`.
+- If the resulting length at `0x10` is more than 7 bytes, the report ID changes to `0x11`.
+- The SWID is taken by a virtual call on the device (vtable slot `+0xc0`).
 
-## Индекс устройства [код]
+## Device index [code]
 
-- `0xFF` — значение по умолчанию в заголовке.
-- `UnifyingDevice::write` @ 1002af02c перезаписывает байт 1 значением
- `(поле +0x1c0) + 1`, то есть номер слота ресивера плюс один.
+- `0xFF` — the default value in the header.
+- `UnifyingDevice::write` @ 1002af02c overwrites byte 1 with the value
+  `(field +0x1c0) + 1`, i.e. the receiver slot number plus one.
 
-## SWID [код + строки]
+## SWID [code + strings]
 
-- `DeviceRequest::set_swid` @ 1001c9a74: младшие 4 бита байта 3.
-- `Device::swid_with_update` меняет SWID (`changing swid from 0x%x to 0x%x`).
-- При неожиданном ответе с нашим SWID библиотека меняет SWID и шлёт ping; ответы с чужим
- SWID считаются ответами другого ПО и игнорируются.
+- `DeviceRequest::set_swid` @ 1001c9a74: the low 4 bits of byte 3.
+- `Device::swid_with_update` changes the SWID (`changing swid from 0x%x to 0x%x`).
+- On an unexpected response carrying our SWID, the library changes the SWID and sends a ping; responses with a foreign
+  SWID are treated as responses from other software and ignored.
 
-## Ping — `DeviceRequest::build_ping_request` @ 1001cea60 [код]
+## Ping — `DeviceRequest::build_ping_request` @ 1001cea60 [code]
 
-| Протокол (enum) | Report ID | Длина | Байт 3 | Контрольные данные |
+| Protocol (enum) | Report ID | Length | Byte 3 | Control data |
 |---|---|---|---|---|
-| 3 | 0x10 | 7 | `0x10 \| swid` | байт 6 |
-| 5 | 0x13 | 12 | `0x20 \| swid` | байты 4–11: значение, +1, … +7 |
-| остальные | 0x10 | 7 | `0x10 \| swid` | байт 4 |
+| 3 | 0x10 | 7 | `0x10 \| swid` | byte 6 |
+| 5 | 0x13 | 12 | `0x20 \| swid` | bytes 4–11: value, +1, … +7 |
+| others | 0x10 | 7 | `0x10 \| swid` | byte 4 |
 
-Байты 1–2 всегда `FF 00`: индекс устройства по умолчанию и корневая фича.
-Имена значений `FeatureProtocol` пока не сопоставлены [?].
+Bytes 1–2 are always `FF 00`: the default device index and the root feature.
+The `FeatureProtocol` value names are not yet mapped [?].
 
-## Сверка ответа — `DeviceRequest::matches_response` @ 1001c9a94 [код]
+## Response matching — `DeviceRequest::matches_response` @ 1001c9a94 [code]
 
-- Обычный ответ: совпадают байты 1, 2, 3 запроса и ответа (`matchCmdHeader`).
-- Байт 2 ответа `0xFF` — ошибка HID++ 2.0: байты 3 и 4 ответа равны байтам 2 и 3 запроса.
-- Байт 2 ответа `0x8F` — ошибка HID++ 1.0: та же сверка; дополнительно принимается ответ
- с индексом устройства 0 на запрос с индексом `0xFF`.
-- У запроса может быть список смещений параметров (`+0x68..+0x70`), которые тоже должны
- совпасть в ответе (`sendFeatureCommandWithMatch`).
+- Normal response: bytes 1, 2, 3 of the request and response match (`matchCmdHeader`).
+- Response byte 2 = `0xFF` — HID++ 2.0 error: response bytes 3 and 4 equal request bytes 2 and 3.
+- Response byte 2 = `0x8F` — HID++ 1.0 error: the same matching; additionally a response with
+  device index 0 is accepted for a request with index `0xFF`.
+- A request may carry a list of parameter offsets (`+0x68..+0x70`) that must also
+  match in the response (`sendFeatureCommandWithMatch`).
 
-## Длинные сообщения, report ID 0x13 — `DeviceRequest::next_command_packet` @ 1001ced28 [код]
+## Long messages, report ID 0x13 — `DeviceRequest::next_command_packet` @ 1001ced28 [code]
 
-После 4-байтового заголовка идёт байт последовательности, затем данные:
+After the 4-byte header comes a sequence byte, then the data:
 
 ```
-бит 7 (0x80) первый пакет
-бит 6 (0x40) последний пакет
-бит 5 (0x20) выставлен всегда [назначение ?]
-биты 0–3 номер пакета (для первого — 0)
+bit 7 (0x80) first packet
+bit 6 (0x40) last packet
+bit 5 (0x20) always set [purpose ?]
+bits 0–3 packet number (0 for the first)
 ```
 
-Размер порции — поле запроса `+0x138`, число пакетов — `+0x134`. Сборка ответа —
-`DeviceRequest::set_vlp_response` @ 1001ca018 (не разобрана) [?].
+The chunk size is request field `+0x138`, the number of packets `+0x134`. Response reassembly —
+`DeviceRequest::set_vlp_response` @ 1001ca018 (not decoded) [?].
 
-## Размер полезной нагрузки [код]
+## Payload size [code]
 
-`Device::feature_payload_per_packet(DeviceInterface)` — поиск в `std::map` по интерфейсу.
-Карту заполняет `MacOSDevice::set_report_id_type_payload`, беря максимум по report ID
-интерфейса из HID-дескриптора.
+`Device::feature_payload_per_packet(DeviceInterface)` — a lookup in a `std::map` by interface.
+The map is filled by `MacOSDevice::set_report_id_type_payload`, taking the maximum over the interface's
+report IDs from the HID descriptor.
 
-## Не разобрано
+## Not decoded
 
-- значения `FeatureProtocol` и `DeviceInterface`;
-- `Device::probe_protocol` @ 1000db2fc целиком (в нём есть шаг `TargetSw probe`);
-- usage page и report ID, по которым `MacOSBus` выбирает коллекции;
-- Centurion и BLE (`BleppBus`).
+- the `FeatureProtocol` and `DeviceInterface` values;
+- `Device::probe_protocol` @ 1000db2fc in full (it contains a `TargetSw probe` step);
+- the usage page and report ID by which `MacOSBus` selects collections;
+- Centurion and BLE (`BleppBus`).

@@ -1,57 +1,57 @@
 # 0x0008 SwitchAndKeepAlive
 
-Класс: `devio::Feature0008SwitchAndKeepAlive` (синхронный).
+Class: `devio::Feature0008SwitchAndKeepAlive` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — getTimeoutRange
+## Function 0 — getTimeoutRange
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 4 байта):
+Response (at least 4 bytes required):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | timeoutMin, big-endian |
 | 2 | 2 | timeoutMax, big-endian |
 
-Строка трассировки: `getTimeoutRange(*timeoutMin = %d, *timeoutMax = %d)`.
-Единицы измерения из кода не видны [?].
+Trace string: `getTimeoutRange(*timeoutMin = %d, *timeoutMax = %d)`.
+The units of measurement are not visible from the code [?].
 
-## Функция 1 — keepAlive
+## Function 1 — keepAlive
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | requestedTimeout, big-endian |
 
-Ответ (нужно минимум 2 байта):
+Response (at least 2 bytes required):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | finalTimeout, big-endian |
 
-Строка трассировки: `keepAlive(*requestedTimeout = %d, *finalTimeout = %d)`.
+Trace string: `keepAlive(*requestedTimeout = %d, *finalTimeout = %d)`.
 
-## Функция 2 — terminate
+## Function 2 — terminate
 
-Запрос: параметров нет. Ответ не разбирается.
+Request: no parameters. The response is not parsed.
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
-Метод получает номер события готовым аргументом (`onFeatureReport(int event_id, const
-vector<Byte>&)`, трассировка `onFeatureReport(event_id=%d)`).
+The method receives the event number as a ready argument (`onFeatureReport(int event_id, const
+vector<Byte>&)`, trace `onFeatureReport(event_id=%d)`).
 
-| Событие | Данные | Действие |
+| Event | Data | Action |
 |---|---|---|
-| 0 | не читаются | подписчикам `Producer<IIFeature0008SwitchAndKeepAlive::Event>` рассылается событие без параметров |
-| остальные | — | игнорируются |
+| 0 | not read | an event without parameters is dispatched to the `Producer<IIFeature0008SwitchAndKeepAlive::Event>` subscribers |
+| others | — | ignored |
 
-Имя вызываемого у подписчика метода — в строке `IFeature0008SwitchAndKeepAlive::…`
-(57 символов), которую код показал только ссылкой на символ, полный текст не
-виден [?].
+The name of the method called on the subscriber is in the string `IFeature0008SwitchAndKeepAlive::…`
+(57 characters), which the code showed only as a reference to a symbol, the full text is not
+visible [?].
 
-## Не разобрано
+## Not decoded
 
-- Смысл события 0 (имя колбэка не видно) и единицы таймаута.
+- The meaning of event 0 (the callback name is not visible) and the timeout units.

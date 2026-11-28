@@ -1,77 +1,77 @@
 # 0x1004 UnifiedBattery
 
-Класс: `devio::Feature1004UnifiedBattery` (синхронный).
+Class: `devio::Feature1004UnifiedBattery` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-Несколько функций берут версию фичи виртуальным вызовом (слот vtable `+0x78`) и по ней
-решают, какие байты ответа читать и какова минимальная длина.
+Several functions obtain the feature version via a virtual call (vtable slot `+0x78`) and use it
+to decide which response bytes to read and what the minimum length is.
 
-## Функция 0 — GetCapabilities
+## Function 0 — GetCapabilities
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ. Минимум: 2 байта при версии ≤ 2, 3 байта при версии ≥ 3.
+Response. Minimum: 2 bytes at version ≤ 2, 3 bytes at version ≥ 3.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | supportedLevels | — |
 | 1 | 1 | capabilities | — |
-| 2 | 1 | третье поле (uint) — читается только при версии ≥ 3, иначе 0 | — |
+| 2 | 1 | third field (uint) — read only at version ≥ 3, otherwise 0 | — |
 
-Имена полей — из типов аргументов (`SupportedLevels`, `Capabilities`); третий аргумент
-`unsigned int*` без имени [?].
+Field names — from the argument types (`SupportedLevels`, `Capabilities`); the third argument
+`unsigned int*` is unnamed [?].
 
-## Функция 1 — GetStatus
+## Function 1 — GetStatus
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ. Минимальная длина берётся из таблицы по версии (`DAT_1029656a0[version]` для
-версий 0–4), при версии ≥ 5 — 6 байт.
+Response. The minimum length is taken from a table by version (`DAT_1029656a0[version]` for
+versions 0–4), at version ≥ 5 — 6 bytes.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | stateOfCharge [?] (аргумент `unsigned int*`, без имени) | — |
-| 1 | 1 (битовое) | batteryLevel (см. ниже) | — |
+| 0 | 1 | stateOfCharge [?] (argument `unsigned int*`, unnamed) | — |
+| 1 | 1 (bitwise) | batteryLevel (see below) | — |
 | 2 | 1 | chargingStatus | — |
 | 3 | 1 | externalPowerStatus | — |
-| 4 | 1 | fastChargingStatus — читается только при версии ≥ 4, иначе 0 | — |
-| 5 | 1 | removableBatteryStatus — читается только при версии ≥ 5, иначе 0 | — |
+| 4 | 1 | fastChargingStatus — read only at version ≥ 4, otherwise 0 | — |
+| 5 | 1 | removableBatteryStatus — read only at version ≥ 5, otherwise 0 | — |
 
-Декодирование байта 1 в `batteryLevel` (приоритет младших бит):
+Decoding of byte 1 into `batteryLevel` (priority of the low bits):
 
-| Условие | Значение batteryLevel |
+| Condition | batteryLevel value |
 |---|---|
-| бит 0 установлен | 0 |
-| иначе бит 1 установлен | 1 |
-| иначе бит 2 установлен | 2 |
-| иначе бит 3 установлен | 3 |
+| bit 0 set | 0 |
+| else bit 1 set | 1 |
+| else bit 2 set | 2 |
+| else bit 3 set | 3 |
 
-Имена полей — из типов аргументов (`BatteryLevel`, `ChargingStatus`, `ExternalPowerStatus`,
+Field names — from the argument types (`BatteryLevel`, `ChargingStatus`, `ExternalPowerStatus`,
 `FastChargingStatus`, `RemovableBatteryStatus`).
 
-## Функция 2 — ShowBatteryStatus
+## Function 2 — ShowBatteryStatus
 
-Запрос: параметров нет. Ответ не разбирается.
+Request: no parameters. The response is not parsed.
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
-Обрабатывается только событие 0 (`param_1 != 0` → пропуск). Явной проверки минимальной
-длины в этом методе нет [?]; читаются байты 0–5.
+Only event 0 is handled (`param_1 != 0` → skip). There is no explicit minimum-length check
+in this method [?]; bytes 0–5 are read.
 
-| Событие | Данные | Размер | Поле | Порядок байт |
+| Event | Data | Size | Field | Byte order |
 |---|---|---|---|---|
 | 0 | 0 | 1 | stateOfCharge [?] | — |
-| 0 | 1 | 1 (битовое) | batteryLevel (декодируется как в функции 1) | — |
+| 0 | 1 | 1 (bitwise) | batteryLevel (decoded as in function 1) | — |
 | 0 | 2 | 4 | chargingStatus / externalPowerStatus / fastChargingStatus / removableBatteryStatus [?] | — |
-| остальные | — | — | игнорируются | — |
+| others | — | — | ignored | — |
 
-Байты 2–5 читаются одним 32-битным словом и маскируются константой `DAT_102964e48`,
-затем раскладываются по полям структуры. Порядок полей соответствует функции 1 [?].
-Собранный `BatteryStatus` рассылается через
+Bytes 2–5 are read as a single 32-bit word and masked with the constant `DAT_102964e48`,
+then distributed across the structure fields. The field order matches function 1 [?].
+The assembled `BatteryStatus` is dispatched through
 `Producer<IIFeature1004UnifiedBattery::BatteryStatus>`.
 
-## Не разобрано
+## Not decoded
 
-- Точная раскладка маски `DAT_102964e48` по байтам 2–5 в уведомлении.
-- Значения таблицы минимальных длин `DAT_1029656a0` по версиям.
+- The exact layout of the `DAT_102964e48` mask across bytes 2–5 in the notification.
+- The values of the minimum-length table `DAT_1029656a0` by version.

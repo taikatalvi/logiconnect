@@ -1,92 +1,92 @@
 # 0x00D1 ResumableDFU
 
-Класс: `devio::Feature00d1ResumableDFU` (асинхронный).
+Class: `devio::Feature00d1ResumableDFU` (asynchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Общий разбор статуса — CreateDfuStatusData
+## Common status parsing — CreateDfuStatusData
 
-Используется для ответов функций, идущих через `SendStatusCommand`, и для уведомления.
-Нужно минимум 3 байта, иначе `DevioExceptionCommandResponseTooShort`.
+Used for the responses of functions going through `SendStatusCommand`, and for the notification.
+At least 3 bytes required, otherwise `DevioExceptionCommandResponseTooShort`.
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | первое поле результата; имя в коде не видно [?] |
-| 1 | 1 | второе поле результата; оно же выбирает формат остатка (код статуса [?]) |
-| 2… | переменный | зависит от байта 1, см. ниже |
+| 0 | 1 | the first result field; the name is not visible in the code [?] |
+| 1 | 1 | the second result field; it also selects the format of the remainder (status code [?]) |
+| 2… | variable | depends on byte 1, see below |
 
-| Байт 1 | Числовое поле | Сырые данные результата |
+| Byte 1 | Numeric field | Raw result data |
 |---|---|---|
-| 6 | смещение 2, 4 байта, big-endian | со смещения 6 до конца |
-| 3 | смещение 2, 2 байта, big-endian | со смещения 2 до конца (включая эти два байта) |
-| 2 | смещение 2, 2 байта, big-endian | со смещения 4 до конца |
-| другое | нет (0) | со смещения 2 до конца |
+| 6 | offset 2, 4 bytes, big-endian | from offset 6 to the end |
+| 3 | offset 2, 2 bytes, big-endian | from offset 2 to the end (including these two bytes) |
+| 2 | offset 2, 2 bytes, big-endian | from offset 4 to the end |
+| other | none (0) | from offset 2 to the end |
 
-Смысл числового поля и значений 2, 3, 6 в коде не назван [?].
+The meaning of the numeric field and of the values 2, 3, 6 is not named in the code [?].
 
-## Функция 0 — GetCapabilities
+## Function 0 — GetCapabilities
 
-Вызов `+0x38` с номером функции 0 виден явно.
+The `+0x38` call with function number 0 is visible explicitly.
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (проверки длины в лямбде нет):
+Response (there is no length check in the lambda):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | единственный байт структуры `Capabilities`, сохраняется как есть; разбивка на биты не видна [?] |
+| 0 | 1 | the single byte of the `Capabilities` structure, saved as is; the breakdown into bits is not visible [?] |
 
-## Функции 1–4 — через SendStatusCommand [?]
+## Functions 1–4 — via SendStatusCommand [?]
 
-`SendStatusCommand(int n, vector<Byte> params)` шлёт запрос через слот `+0x38`, но аргументы этого
-вызова в коде потеряны. Методы ниже вызывают его с `n` = 1, 2, 3, 4; то, что `n` — номер
-функции, — вывод, а не наблюдение [?]. Ответ во всех четырёх случаях разбирает
-`CreateDfuStatusData` (см. выше).
+`SendStatusCommand(int n, vector<Byte> params)` sends a request via slot `+0x38`, but the arguments of this
+call are lost in the code. The methods below call it with `n` = 1, 2, 3, 4; that `n` is the function
+number is an inference, not an observation [?]. The response in all four cases is parsed by
+`CreateDfuStatusData` (see above).
 
 ### n = 1 — StartDfu
 
-Запрос (16 байт, буфер обнуляется):
+Request (16 bytes, the buffer is zeroed):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | первый байт `StartDfuParams`; имя не видно [?] |
-| 1 | до 10 | байты из вектора в `StartDfuParams` (+8); копируется не больше 10, остаток — нули |
-| 11 | 5 | нули |
+| 0 | 1 | the first byte of `StartDfuParams`; the name is not visible [?] |
+| 1 | up to 10 | bytes from the vector into `StartDfuParams` (+8); no more than 10 are copied, the remainder — zeros |
+| 11 | 5 | zeros |
 
 ### n = 2 — GetDfuStatus
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | единственный байт `GetDfuStatusParams`; имя не видно [?] |
+| 0 | 1 | the single byte of `GetDfuStatusParams`; the name is not visible [?] |
 
 ### n = 3 — ApplyDfu
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | байт 0 `ApplyDfuParams`; имя не видно [?] |
-| 1 | 1 | бит 0 — байт 1 `ApplyDfuParams`, бит 1 — байт 2 `ApplyDfuParams` (в коде `p[2] << 9 \| p[1] << 8` в 16-битном слове little-endian); имена не видны [?] |
+| 0 | 1 | byte 0 of `ApplyDfuParams`; the name is not visible [?] |
+| 1 | 1 | bit 0 — byte 1 of `ApplyDfuParams`, bit 1 — byte 2 of `ApplyDfuParams` (in the code `p[2] << 9 \| p[1] << 8` in a 16-bit little-endian word); the names are not visible [?] |
 
 ### n = 4 — TransferDfuData
 
-Метод — 12-байтовая обёртка, сразу вызывает `SendStatusCommand(…, 4)`. Какие байты
-`TransferDfuDataParams` уходят в запрос, в коде не видно.
+The method is a 12-byte wrapper, immediately calling `SendStatusCommand(…, 4)`. Which bytes of
+`TransferDfuDataParams` go into the request is not visible in the code.
 
-## Уведомления
+## Notifications
 
 `onFeatureReport(event, data)`:
 
-| Событие | Данные |
+| Event | Data |
 |---|---|
-| 0 | пустой отчёт → код ошибки 2; иначе разбирается `CreateDfuStatusData` (таблицы выше), результат уходит подписчикам `IIFeature00d1ResumableDFU::Report` (имя метода в строке обрезано [?]) |
+| 0 | an empty report → error code 2; otherwise parsed by `CreateDfuStatusData` (the tables above), the result goes to the subscribers of `IIFeature00d1ResumableDFU::Report` (the method name in the string is truncated [?]) |
 
-Другие номера событий игнорируются.
+Other event numbers are ignored.
 
-## Не разобрано
+## Not decoded
 
-- Номер функции в `SendStatusCommand` (аргументы вызова `+0x38` не сохранены в коде).
-- `TransferDfuData` — раскладка запроса.
-- Имена полей статуса, `Capabilities`, `StartDfuParams`, `GetDfuStatusParams`, `ApplyDfuParams`.
+- The function number in `SendStatusCommand` (the arguments of the `+0x38` call are not preserved in the code).
+- `TransferDfuData` — the request layout.
+- The names of the status fields, `Capabilities`, `StartDfuParams`, `GetDfuStatusParams`, `ApplyDfuParams`.

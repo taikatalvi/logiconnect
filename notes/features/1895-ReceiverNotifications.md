@@ -1,121 +1,121 @@
 # 0x1895 ReceiverNotifications
 
-Класс: `devio::Feature1895ReceiverNotifications` (асинхронный).
+Class: `devio::Feature1895ReceiverNotifications` (asynchronous).
 .
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Команды уходят через слот vtable `+0x38` (номер функции — первый числовой аргумент
-вызова), разбор ответа — в lambda-телах. Lambda бросают
-`DevioExceptionCommandResponseTooShort` при недостаточной длине.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Commands go out through vtable slot `+0x38` (the function number is the first numeric argument
+of the call), response parsing is in lambda bodies. The lambdas throw
+`DevioExceptionCommandResponseTooShort` on insufficient length.
 
-## Функция 0 — getCapabilities
+## Function 0 — getCapabilities
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (lambda @ 10036d880): проверяется только непустота (иначе
-`getCapabilities: response too short`); байты не разбираются, поля не извлекаются [?].
+Response (lambda @ 10036d880): only non-emptiness is checked (otherwise
+`getCapabilities: response too short`); the bytes are not decoded, fields are not extracted [?].
 
-## Функция 1 — getConnectionState
+## Function 1 — getConnectionState
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (lambda @ 10036f01c; нужно минимум 2 байта):
+Response (lambda @ 10036f01c; at least 2 bytes needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | connectionState — значение [?] | сырые байты (как есть) |
+| 0 | 2 | connectionState — value [?] | raw bytes (as is) |
 
-## Функция 2 — fakeDeviceArrival
+## Function 2 — fakeDeviceArrival
 
-Запрос: параметров нет. Перед отправкой проверяет, что ресивер включён (иначе
-исключение `fakeDeviceArrival: receiver not enabled`).
+Request: no parameters. Before sending it checks that the receiver is enabled (otherwise
+the exception `fakeDeviceArrival: receiver not enabled`).
 
-Ответ (lambda @ 10036ff14): `future<void>`, байты не разбираются.
+Response (lambda @ 10036ff14): `future<void>`, the bytes are not decoded.
 
-## Функция 3 — getHidppReporting
+## Function 3 — getHidppReporting
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (lambda @ 100372498, `ReceiverStatusFlags`; нужен минимум 1 байт):
+Response (lambda @ 100372498, `ReceiverStatusFlags`; at least 1 byte needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | flags — сохраняются только биты 0 и 2 (`flags & 5`) | — |
+| 0 | 1 | flags — only bits 0 and 2 are kept (`flags & 5`) | — |
 
-(Вторая lambda @ 1003733ac — вложенный then, лишь пробрасывает значение.)
+(The second lambda @ 1003733ac — a nested then, only forwards the value.)
 
-## Функция 4 — _setHidppReporting
+## Function 4 — _setHidppReporting
 
-Вызывается через `+0x38`, но результат ожидается синхронно (`future::get`).
+Called through `+0x38`, but the result is awaited synchronously (`future::get`).
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | flags — значение `ReceiverStatusFlags` (как есть) | — |
+| 0 | 1 | flags — a `ReceiverStatusFlags` value (as is) | — |
 
-Ответ (нужен минимум 1 байт; строка ошибки `setHidppReporting: response too short`):
+Response (at least 1 byte needed; error string `setHidppReporting: response too short`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | возвращённые flags — интерпретируются биты 0 и 1 для обновления внутреннего состояния (поля +0x2f0/+0x2f1) | — |
+| 0 | 1 | returned flags — bits 0 and 1 are interpreted to update internal state (fields +0x2f0/+0x2f1) | — |
 
-## Функция 5 — getRSSI
+## Function 5 — getRSSI
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | deviceIndex (аргумент метода) | — |
+| 0 | 1 | deviceIndex (method argument) | — |
 
-Ответ (lambda @ 100375f5c; нужно минимум 2 байта):
+Response (lambda @ 100375f5c; at least 2 bytes needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | deviceIndex — сверяется с запросом (иначе mismatch) | — |
-| 1 | 1 | RSSI — значение [?] | — |
+| 0 | 1 | deviceIndex — checked against the request (otherwise mismatch) | — |
+| 1 | 1 | RSSI — value [?] | — |
 
-## Уведомления
+## Notifications
 
 ### onFeatureReport(event, data) @ 100365b34
 
-Событие 1 — `deviceConnectionNotification` (нужно минимум 5 байт). Строка трассировки:
+Event 1 — `deviceConnectionNotification` (at least 5 bytes needed). Trace string:
 `deviceConnectionNotification: idx=%u, proto=0x%02x, info=0x%02x, pid=0x%04x`.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | idx | — |
 | 1 | 1 | proto | — |
-| 2 | 1 | info (мл. полубайт `& 0xf`, ст. полубайт `>> 4`; бит 6 — признак) | — |
-| 3 | 2 | pid | сырые байты (как есть) |
+| 2 | 1 | info (low nibble `& 0xf`, high nibble `>> 4`; bit 6 — a flag) | — |
+| 3 | 2 | pid | raw bytes (as is) |
 
-Событие 0 — `deviceDisconnectionNotification` (нужно минимум 2 байта). Строка
-трассировки: `deviceDisconnectionNotification: idx=%u, type=0x%02x`.
+Event 0 — `deviceDisconnectionNotification` (at least 2 bytes needed). Trace
+string: `deviceDisconnectionNotification: idx=%u, type=0x%02x`.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | idx | — |
 | 1 | 1 | type | — |
 
-Иные номера событий → лог `unexpected id`; нехватка длины → `... invalid data size`.
+Other event numbers → log `unexpected id`; insufficient length → `... invalid data size`.
 
 ### onUnexpectedResponse(func, swid, data) @ 100368b0c
 
-Логирует `onUnexpectedResponse(func=%d, swid=0x%x)`. Обрабатывает только `func == 4` с
-непустыми данными: lambda @ 100376ee4 читает байт по смещению 2 данных (flags) и по его
-битам (`& 3`, `& 0xc`) пересобирает `ReceiverStatusFlags`, синхронизируя внутреннее
-состояние HID++-репортинга. Отдельного события наружу не эмитит (внутренняя
-переустановка состояния) [?].
+Logs `onUnexpectedResponse(func=%d, swid=0x%x)`. Handles only `func == 4` with
+non-empty data: lambda @ 100376ee4 reads the byte at offset 2 of the data (flags) and from its
+bits (`& 3`, `& 0xc`) reassembles `ReceiverStatusFlags`, synchronizing the internal
+HID++ reporting state. It emits no separate event outward (an internal
+state reset) [?].
 
-## Расхождения с notes/02
+## Discrepancies with notes/02
 
-Нет. Номера функций 0, 1, 2, 3, 4, 5 (getCapabilities, getConnectionState,
-fakeDeviceArrival, getHidppReporting, _setHidppReporting, getRSSI) совпадают; методы,
-помеченные `?` в notes/02, — служебные (см. ниже).
+None. Function numbers 0, 1, 2, 3, 4, 5 (getCapabilities, getConnectionState,
+fakeDeviceArrival, getHidppReporting, _setHidppReporting, getRSSI) match; the methods
+marked `?` in notes/02 are service methods (see below).
 
-## Не разобрано
+## Not decoded
 
 - `enableReceiver`, `disableReceiver`, `isReceiverEnabled`, `enumerate`, `onReenumerate`,
  `ensureWirelessNotificationsEnabled`, `_updateInternalFlags`,
- `updateHidppReportingByFlags` — оркестрация и доступ к регистрам ресивера (HID++ 1.0),
- не фич-функции 0x1895; проводной формат фич-пакетов к ним не относится, не разбирал.
+ `updateHidppReportingByFlags` — orchestration and access to receiver registers (HID++ 1.0),
+ not 0x1895 feature functions; the wire format of feature packets does not apply to them, not decoded.

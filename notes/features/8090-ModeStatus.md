@@ -1,45 +1,45 @@
 # 0x8090 ModeStatus
 
-Класс: `devio::Feature8090ModeStatus` (синхронный).
+Class: `devio::Feature8090ModeStatus` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — GetModeStatus
+## Function 0 — GetModeStatus
 
-Запрос: пустой. `cached = 0`.
+Request: empty. `cached = 0`.
 
-Ответ (нужно минимум 2 байта):
+Response (requires at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | ModeStatus — сырое копирование (без перестановки) | little-endian |
+| 0 | 2 | ModeStatus — raw copy (without reordering) | little-endian |
 
-## Функция 1 — SetModeStatus
+## Function 1 — SetModeStatus
 
-Запрос (`cached = 0`) — 4 байта, сырое копирование структуры `ModeStatus`
-(`vector::__append` 4 нулей, затем `*buf = *(uint32*)ModeStatus`):
+Request (`cached = 0`) — 4 bytes, raw copy of the `ModeStatus` structure
+(`vector::__append` of 4 zeros, then `*buf = *(uint32*)ModeStatus`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4 | ModeStatus (4 байта из структуры) | little-endian |
+| 0 | 4 | ModeStatus (4 bytes from the structure) | little-endian |
 
-Чтение (функция 0) берёт из структуры только 2 байта, а запись отправляет 4 —
-назначение старших 2 байт из кода не видно [?]. Ответ не разбирается.
+The read (function 0) takes only 2 bytes from the structure, while the write sends 4 —
+the purpose of the upper 2 bytes is not visible in the code [?]. The response is not decoded.
 
-## Функция 2 — GetDevConfig
+## Function 2 — GetDevConfig
 
-Запрос: пустой. `cached = 0`.
+Request: empty. `cached = 0`.
 
-Ответ (нужно минимум 2 байта):
+Response (requires at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | DevCapability — сырое копирование (без перестановки) | little-endian |
+| 0 | 2 | DevCapability — raw copy (without reordering) | little-endian |
 
-## Нотификации
+## Notifications
 
-`onFeatureReport(int, vector)` — обрабатывается только событие `param_1 == 0` с нагрузкой
-≥ 2 байт. Из начала нагрузки читается 4-байтовое слово (хотя проверка требует лишь 2 байт)
-и сырым копированием передаётся в объект `IIFeature8090ModeStatus::Report`
-(коллбэк `onStatusReport`). Отправляется через `Producer<...::Report>`.
+`onFeatureReport(int, vector)` — only the event `param_1 == 0` with a payload
+≥ 2 bytes is handled. A 4-byte word is read from the start of the payload (although the check
+requires only 2 bytes) and passed by raw copy into the `IIFeature8090ModeStatus::Report` object
+(`onStatusReport` callback). Sent via `Producer<...::Report>`.

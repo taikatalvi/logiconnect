@@ -1,119 +1,119 @@
 # 0x1815 HostsInfos
 
-Класс: `devio::Feature1815HostsInfos` (синхронный).
+Class: `devio::Feature1815HostsInfos` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Все команды вызываются через слот `+0x18` (последний аргумент 0).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+All commands are called through slot `+0x18` (last argument 0).
 
-## Функция 0 — GetFeatureInfos
+## Function 0 — GetFeatureInfos
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 4 байта):
+Response (at least 4 bytes needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | capabilityMask | big-endian |
 | 2 | 1 | nbHost | — |
 | 3 | 1 | currHost | — |
 
-Строка трассировки: `GetFeatureInfos( *capabilityMask = %d, *nbHost = %d, *currHost = %d )`.
+Trace string: `GetFeatureInfos( *capabilityMask = %d, *nbHost = %d, *currHost = %d )`.
 
-## Функция 1 — GetHostInfos
+## Function 1 — GetHostInfos
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | currHost (hostIndex из аргумента метода) | — |
+| 0 | 1 | currHost (hostIndex from the method argument) | — |
 
-Ответ (нужно минимум 6 байт, читаются байты 0–5 как шесть однобайтовых величин):
+Response (at least 6 bytes needed, bytes 0–5 are read as six single-byte values):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | байт 0 [?] | — |
-| 1 | 1 | байт 1 [?] | — |
-| 2 | 1 | байт 2 [?] | — |
-| 3 | 1 | байт 3 [?] | — |
-| 4 | 1 | байт 4 [?] | — |
-| 5 | 1 | байт 5 [?] | — |
+| 0 | 1 | byte 0 [?] | — |
+| 1 | 1 | byte 1 [?] | — |
+| 2 | 1 | byte 2 [?] | — |
+| 3 | 1 | byte 3 [?] | — |
+| 4 | 1 | byte 4 [?] | — |
+| 5 | 1 | byte 5 [?] | — |
 
-Строка трассировки называет только `currHost = %d status = %d`; какому из шести байт
-соответствует `status`, из кода не видно [?].
+The trace string names only `currHost = %d status = %d`; which of the six bytes
+corresponds to `status` is not visible in the code [?].
 
-## Функция 2 — GetHostDescriptor
+## Function 2 — GetHostDescriptor
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | аргумент 1 (hostIndex?) [?] | — |
-| 1 | 1 | аргумент 2 (индекс дескриптора?) [?] | — |
+| 0 | 1 | argument 1 (hostIndex?) [?] | — |
+| 1 | 1 | argument 2 (descriptor index?) [?] | — |
 
-Ответ (нужно минимум 16 байт): весь ответ целиком копируется в вектор вызывающего
-(без перестановки байт).
+Response (at least 16 bytes needed): the entire response is copied into the caller's vector
+(without byte reordering).
 
-## Функция 3 — GetHostFriendlyName
+## Function 3 — GetHostFriendlyName
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | аргумент 1 (hostIndex?) [?] | — |
-| 1 | 1 | аргумент 2 (смещение в имени?) [?] | — |
+| 0 | 1 | argument 1 (hostIndex?) [?] | — |
+| 1 | 1 | argument 2 (offset in the name?) [?] | — |
 
-Ответ (нужно минимум 2 байта): первые 2 байта ответа пропускаются (заголовок —
-вероятно эхо hostIndex + смещение [?]), остаток (байты 2+) отдаётся вызывающему как
-кусок имени.
+Response (at least 2 bytes needed): the first 2 bytes of the response are skipped (header —
+probably an echo of hostIndex + offset [?]), the remainder (bytes 2+) is given to the caller as
+a chunk of the name.
 
-Вторая перегрузка `GetHostFriendlyName` @ 100340914 (≈ std::string) собирает имя
-целиком, вызывая функцию 3 в цикле с растущим смещением; к формату пакета не добавляет
-ничего нового.
+The second overload `GetHostFriendlyName` @ 100340914 (≈ std::string) assembles the name
+in full, calling function 3 in a loop with a growing offset; it adds nothing new
+to the packet format.
 
-## Функция 4 — SetHostFriendlyName
+## Function 4 — SetHostFriendlyName
 
-Запрос (буфер 16 байт):
+Request (16-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | hostIndex (аргумент 1) | — |
-| 1 | 1 | смещение в имени (аргумент 2) | — |
-| 2 | до 14 | кусок имени из переданного вектора (обрезается до 14 байт) | — |
+| 0 | 1 | hostIndex (argument 1) | — |
+| 1 | 1 | offset in the name (argument 2) | — |
+| 2 | up to 14 | chunk of the name from the passed vector (truncated to 14 bytes) | — |
 
-Ответ не разбирается. Пустой вектор имени → ошибка (errcode 0x2e).
+The response is not decoded. An empty name vector → error (errcode 0x2e).
 
-## Функция 5 — MoveHost
+## Function 5 — MoveHost
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | аргумент 1 (hostIndex?) [?] | — |
-| 1 | 1 | аргумент 2 (новая позиция?) [?] | — |
+| 0 | 1 | argument 1 (hostIndex?) [?] | — |
+| 1 | 1 | argument 2 (new position?) [?] | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 6 — DeleteHost
+## Function 6 — DeleteHost
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | hostIndex (аргумент метода) | — |
+| 0 | 1 | hostIndex (method argument) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 7 — GetHostOSVersion
+## Function 7 — GetHostOSVersion
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | hostIndex (аргумент метода) | — |
+| 0 | 1 | hostIndex (method argument) | — |
 
-Ответ (нужно минимум 7 байт):
+Response (at least 7 bytes needed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | hostIndexOut | — |
 | 1 | 1 | OSType | — |
@@ -121,27 +121,27 @@
 | 3 | 2 | OSMinorVersion | big-endian |
 | 5 | 2 | OSPatchVersion | big-endian |
 
-Строка трассировки:
+Trace string:
 `GetHostOSVersion( *hostIndexOut = %d, *OSType = %d, *OSMajorVersion = %d, *OSMinorVersion = %d, *OSPatchVersion = %d )`.
 
-## Функция 8 — SetHostOSVersion
+## Function 8 — SetHostOSVersion
 
-Запрос (буфер 7 байт):
+Request (7-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | hostIndex | — |
 | 1 | 1 | OSType | — |
-| 2 | 1 | OSMajorVersion (младший байт аргумента) | — |
+| 2 | 1 | OSMajorVersion (low byte of the argument) | — |
 | 3 | 2 | OSMinorVersion | big-endian |
 | 5 | 2 | OSPatchVersion | big-endian |
 
-Поля сопоставлены по симметрии с функцией 7. Ответ не разбирается.
+The fields are mapped by symmetry with function 7. The response is not decoded.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+The class has no `onFeatureReport`.
 
-## Расхождения с notes/02
+## Discrepancies with notes/02
 
-Нет. Номера функций 0–8 совпадают с таблицей.
+None. Function numbers 0–8 match the table.

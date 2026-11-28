@@ -1,252 +1,252 @@
 # 0x2202 ExtendedAdjustableDPI
 
-Класс: `devio::Feature2202ExtendedAdjustableDPI` (синхронный, с нотификациями через
+Class: `devio::Feature2202ExtendedAdjustableDPI` (synchronous, with notifications through
 `onFeatureReport`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — GetSensorCount
+## Function 0 — GetSensorCount
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (needs at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorCount | — |
 
-## Функция 1 — GetSensorCapabilities
+## Function 1 — GetSensorCapabilities
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
 
-Ответ (нужно минимум 3 байта):
+Response (needs at least 3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | sensorIndex (сверяется с запросом) | — |
-| 1 | 1 | счётчик (число уровней DPI? [?]) | — |
-| 2 | 1 | флаги: биты 0,1,2,3 раскладываются в 4 отдельных булевых признака [?] | — |
+| 0 | 1 | sensorIndex (checked against the request) | — |
+| 1 | 1 | counter (number of DPI levels? [?]) | — |
+| 2 | 1 | flags: bits 0,1,2,3 are decomposed into 4 separate boolean values [?] | — |
 
-Назначение байта 1 и имена битовых флагов из кода не видны [?].
+The purpose of byte 1 and the names of the bit flags are not visible from the code [?].
 
-## Функция 2 — GetSensorDpiRanges
+## Function 2 — GetSensorDpiRanges
 
-Вызывается в цикле: третий байт запроса (индекс порции) инкрементируется, пока
-в ответе не встретится терминатор `0x0000`.
+Called in a loop: the third request byte (chunk index) is incremented until the
+terminator `0x0000` appears in the response.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 1 | sensorIndex | — |
-| 1 | 1 | направление (direction) [?] | — |
-| 2 | 1 | индекс порции (dpiRangeReqIdx, растёт в цикле) | — |
-
-Ответ (нужно ≥6 байт, длина нечётная → ошибка):
-
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 1 | sensorIndex (сверяется) | — |
-| 1 | 1 | направление (сверяется) | — |
-| 2 | 1 | индекс порции (сверяется) | — |
-| 3.. | 2 каждое | значения диапазона DPI, пара за парой | big-endian |
-
-Разбор как в 0x2201: `0x0000` завершает; пара со старшим байтом `0xE0` — «шаг»,
-попадает в отдельный вектор.
-
-## Функция 3 — GetSensorDpiList
-
-Запрос:
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
-| 1 | 1 | направление (direction) [?] | — |
+| 1 | 1 | direction [?] | — |
+| 2 | 1 | chunk index (dpiRangeReqIdx, grows in the loop) | — |
 
-Ответ (нужно ≥6 байт, длина нечётная → ошибка):
+Response (needs ≥6 bytes, odd length → error):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | sensorIndex (сверяется) | — |
-| 1 | 1 | направление (сверяется) | — |
-| 2.. | 2 каждое | список DPI, `0x0000` завершает | big-endian |
+| 0 | 1 | sensorIndex (checked) | — |
+| 1 | 1 | direction (checked) | — |
+| 2 | 1 | chunk index (checked) | — |
+| 3.. | 2 each | DPI range values, pair by pair | big-endian |
 
-## Функция 4 — GetSensorLodList
+Parsing as in 0x2201: `0x0000` terminates; a pair with the high byte `0xE0` is the "step",
+and goes into a separate vector.
 
-Запрос:
+## Function 3 — GetSensorDpiList
 
-| Смещение | Размер | Поле | Порядок байт |
+Request:
+
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
+| 1 | 1 | direction [?] | — |
 
-Ответ: число ожидаемых байт берётся из `GetSensorCapabilities` (слот `+0xb8`, байт 1 —
-число уровней DPI). Длина данных должна покрывать это число.
+Response (needs ≥6 bytes, odd length → error):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | sensorIndex (сверяется) | — |
-| 1.. | 1 каждое | список LOD, по одному байту на уровень DPI | — |
+| 0 | 1 | sensorIndex (checked) | — |
+| 1 | 1 | direction (checked) | — |
+| 2.. | 2 each | DPI list, `0x0000` terminates | big-endian |
 
-## Функция 5 — GetSensorDpiParameters
+## Function 4 — GetSensorLodList
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
 
-Ответ (нужно минимум 10 байт):
+Response: the number of expected bytes is taken from `GetSensorCapabilities` (slot `+0xb8`, byte 1 —
+the number of DPI levels). The data length must cover this number.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | sensorIndex (сверяется) | — |
+| 0 | 1 | sensorIndex (checked) | — |
+| 1.. | 1 each | LOD list, one byte per DPI level | — |
+
+## Function 5 — GetSensorDpiParameters
+
+Request:
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 1 | sensorIndex | — |
+
+Response (needs at least 10 bytes):
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 1 | sensorIndex (checked) | — |
 | 1 | 2 | dpi | big-endian |
 | 3 | 2 | defaultDpi | big-endian |
-| 5 | 2 | поле [?] | big-endian |
-| 7 | 2 | поле [?] | big-endian |
-| 9 | 1 | поле [?] | — |
+| 5 | 2 | field [?] | big-endian |
+| 7 | 2 | field [?] | big-endian |
+| 9 | 1 | field [?] | — |
 
-Имена полей смещений 5,7,9 из кода однозначно не выводятся [?].
+The names of the fields at offsets 5,7,9 cannot be unambiguously inferred from the code [?].
 
-## Функция 6 — SetSensorDpiParameters
+## Function 6 — SetSensorDpiParameters
 
-Аргумент — упакованная структура `DpiParameters` (передаётся в регистрах). Перед сборкой
-запрос читает `GetSensorCapabilities` (слот `+0xb8`): байты 1 и 2 возможностей решают,
-включать ли поля в смещениях 3 и 5 (иначе пишутся нули). Буфер 6 байт.
+The argument is a packed `DpiParameters` structure (passed in registers). Before assembly the
+request reads `GetSensorCapabilities` (slot `+0xb8`): bytes 1 and 2 of the capabilities decide
+whether to include the fields at offsets 3 and 5 (otherwise zeros are written). Buffer is 6 bytes.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
 | 1 | 2 | dpi | big-endian |
-| 3 | 2 | второе значение dpi (только если позволяет capability, иначе 0) [?] | big-endian |
-| 5 | 1 | байт (lod? только если позволяет capability) [?] | — |
+| 3 | 2 | second dpi value (only if the capability allows, otherwise 0) [?] | big-endian |
+| 5 | 1 | byte (lod? only if the capability allows) [?] | — |
 
-Ответ: сверяется только смещение 0 (sensorIndex).
+Response: only offset 0 (sensorIndex) is checked.
 
-## Функция 7 — ShowSensorDpiStatus
+## Function 7 — ShowSensorDpiStatus
 
-Аргумент — упакованная структура `SensorDpiStatus` (4 байта). В запрос копируется как есть,
-байт за байтом (без перестановки).
+The argument is a packed `SensorDpiStatus` structure (4 bytes). It is copied into the request as is,
+byte by byte (without swapping).
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
-| 1 | 3 | поля структуры SensorDpiStatus [?] | little-endian (сырое копирование) |
+| 1 | 3 | fields of the SensorDpiStatus structure [?] | little-endian (raw copy) |
 
-Ответ: сверяется только смещение 0 (sensorIndex).
+Response: only offset 0 (sensorIndex) is checked.
 
-## Функция 8 — GetDpiCalibrationInfo
+## Function 8 — GetDpiCalibrationInfo
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
 
-Ответ (нужно минимум 11 байт):
+Response (needs at least 11 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | sensorIndex (сверяется) | — |
-| 1 | 1 | поле [?] | — |
-| 2 | 2 | поле [?] | big-endian |
-| 4 | 2 | поле [?] | big-endian |
-| 6 | 2 | поле [?] | big-endian |
-| 8 | 2 | поле [?] | little-endian (сырое копирование, без перестановки) |
-| 10 | 1 | поле [?] | — |
+| 0 | 1 | sensorIndex (checked) | — |
+| 1 | 1 | field [?] | — |
+| 2 | 2 | field [?] | big-endian |
+| 4 | 2 | field [?] | big-endian |
+| 6 | 2 | field [?] | big-endian |
+| 8 | 2 | field [?] | little-endian (raw copy, without swapping) |
+| 10 | 1 | field [?] | — |
 
-Имена полей из кода не выводятся [?]. Обратить внимание: смещение 8 копируется без
-перестановки байт, в отличие от 2/4/6.
+The field names cannot be inferred from the code [?]. Note: offset 8 is copied without
+byte swapping, unlike 2/4/6.
 
-## Функция 9 — StartDpiCalibration
+## Function 9 — StartDpiCalibration
 
-Аргумент — упакованная структура `StartDpiCalibrationInfo`. Буфер 8 байт.
+The argument is a packed `StartDpiCalibrationInfo` structure. Buffer is 8 bytes.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 1 | sensorIndex | — |
-| 1 | 1 | поле [?] | — |
-| 2 | 2 | поле [?] | big-endian |
-| 4 | 4 | поля [?] | little-endian (сырое копирование) |
-
-Разбивка структуры неочевидна (смещения 2–3 пишутся с перестановкой, 4–7 — как есть) [?].
-Ответ: сверяется только смещение 0 (sensorIndex).
-
-## Функция 10 — SetDpiCalibration
-
-Сигнатура `(uint8_t, uint8_t, int16_t)`. Буфер 4 байта.
-
-Запрос:
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | sensorIndex | — |
-| 1 | 1 | поле (ось/направление калибровки?) [?] | — |
-| 2 | 2 | значение калибровки (знаковое int16) | big-endian |
+| 1 | 1 | field [?] | — |
+| 2 | 2 | field [?] | big-endian |
+| 4 | 4 | fields [?] | little-endian (raw copy) |
 
-Ответ: сверяется только смещение 0 (sensorIndex).
+The breakdown of the structure is not obvious (offsets 2–3 are written with swapping, 4–7 as is) [?].
+Response: only offset 0 (sensorIndex) is checked.
 
-## Нотификации — onFeatureReport
+## Function 10 — SetDpiCalibration
 
-`onFeatureReport(int param_1, vector const& payload)`. `param_1` — номер события
-(event id); обрабатываются ровно два: `param_1 == 0` и `param_1 == 1`. Обе ветви
-требуют минимум 6 байт нагрузки, иначе выход без публикации. Собранный объект `Event`
-(32 байта: vtable + два константных дескриптора типа + один 8-байтовый слот данных)
-публикуется через `Producer<...::Event>` на `this + 0xb0`. Разные ветви используют
-разные vtable (`PTR____func_102e90168` для события 0, `PTR____func_102e90228` для
-события 1) — это два разных подтипа `Event`.
+Signature `(uint8_t, uint8_t, int16_t)`. Buffer is 4 bytes.
 
-Весь разбор скалярный; `*p>>8 | *p<<8` (строка 1582) — обычный байт-своп u16 в
-big-endian, NEON/векторных перестановок нет (ср. прецедент 0x8123).
+Request:
 
-### Событие 0 (`param_1 == 0`)
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 1 | sensorIndex | — |
+| 1 | 1 | field (calibration axis/direction?) [?] | — |
+| 2 | 2 | calibration value (signed int16) | big-endian |
 
-Байты нагрузки `p0..p5` раскладываются скалярно (строки 1640–1652). u16 — big-endian.
+Response: only offset 0 (sensorIndex) is checked.
 
-| Смещение | Размер | Поле | Порядок байт |
+## Notifications — onFeatureReport
+
+`onFeatureReport(int param_1, vector const& payload)`. `param_1` is the event number
+(event id); exactly two are handled: `param_1 == 0` and `param_1 == 1`. Both branches
+require at least 6 bytes of payload, otherwise they exit without publishing. The assembled `Event` object
+(32 bytes: vtable + two constant type descriptors + one 8-byte data slot) is
+published through `Producer<...::Event>` at `this + 0xb0`. The different branches use
+different vtables (`PTR____func_102e90168` for event 0, `PTR____func_102e90228` for
+event 1) — these are two different subtypes of `Event`.
+
+The whole parse is scalar; `*p>>8 | *p<<8` (line 1582) is an ordinary u16 byte swap to
+big-endian, there are no NEON/vector permutations (cf. the precedent 0x8123).
+
+### Event 0 (`param_1 == 0`)
+
+The payload bytes `p0..p5` are decomposed scalarly (lines 1640–1652). u16 is big-endian.
+
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | [?] (sensorIndex?) | — |
-| 1 | 2 | [?] значение (DPI?) | big-endian |
-| 3 | 2 | [?] значение | big-endian |
+| 1 | 2 | [?] value (DPI?) | big-endian |
+| 3 | 2 | [?] value | big-endian |
 | 5 | 1 | [?] | — |
 
-Во внутренний слот данные ложатся как `p0` в байт 0, `BE(p1,p2)` в байты 2–3,
-`BE(p3,p4)` в байты 4–5, `p5` в байт 6 (байт 1 и 7 — нули).
+Into the internal slot the data is placed as `p0` in byte 0, `BE(p1,p2)` in bytes 2–3,
+`BE(p3,p4)` in bytes 4–5, `p5` in byte 6 (bytes 1 and 7 are zeros).
 
-### Событие 1 (`param_1 == 1`)
+### Event 1 (`param_1 == 1`)
 
-Строки 1579–1595. Байты `p2..p3` явно разворачиваются в big-endian (строка 1582),
-`p0`/`p1` берутся как отдельные байты (без своп-пары).
+Lines 1579–1595. Bytes `p2..p3` are explicitly expanded to big-endian (line 1582),
+`p0`/`p1` are taken as separate bytes (without a swap pair).
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | [?] (sensorIndex?) | — |
 | 1 | 1 | [?] (direction / dpiLevel?) | — |
-| 2 | 2 | [?] DPI; спец. значение `0x8000` см. ниже | big-endian |
-| 4 | 2 | [?] значение | big-endian |
+| 2 | 2 | [?] DPI; the special value `0x8000` see below | big-endian |
+| 4 | 2 | [?] value | big-endian |
 
-Если u16 в смещении 2 равен `0x8000`, то значение DPI обнуляется, а во внутреннем
-объекте взводится отдельный булев флаг (бит 32 слота данных); байты 4–5 при этом не
-копируются. `0x8000` — признак-сентинел (смысл из кода не выводится [?]). В обычном
-случае данные ложатся: `p0`→байт0, `p1`→байт1, `BE(p2,p3)`→байты2–3, флаг→байт4,
-`BE(p4,p5)`→байты6–7.
+If the u16 at offset 2 equals `0x8000`, then the DPI value is zeroed, and in the internal
+object a separate boolean flag is set (bit 32 of the data slot); bytes 4–5 are then not
+copied. `0x8000` is a sentinel marker (its meaning is not inferred from the code [?]). In the normal
+case the data is placed: `p0`→byte0, `p1`→byte1, `BE(p2,p3)`→bytes2–3, flag→byte4,
+`BE(p4,p5)`→bytes6–7.
 
-## Не разобрано
+## Not decoded
 
-- Имена битовых флагов `GetSensorCapabilities` (функция 1) и назначение байта-счётчика.
-- Имена полей `GetSensorDpiParameters` (смещения 5,7,9), `GetDpiCalibrationInfo`
- и структур `StartDpiCalibrationInfo`, `SensorDpiStatus`.
-- `onFeatureReport`: раскладка байтов обоих событий восстановлена (см. выше), но имена
- полей в коде отсутствуют — есть только позиция/размер/порядок байт. Смысл сентинела
- `0x8000` и назначение байтов `p0`/`p1` из кода не выводятся [?].
+- The names of the `GetSensorCapabilities` bit flags (function 1) and the purpose of the counter byte.
+- The names of the `GetSensorDpiParameters` fields (offsets 5,7,9), `GetDpiCalibrationInfo`,
+ and the `StartDpiCalibrationInfo`, `SensorDpiStatus` structures.
+- `onFeatureReport`: the byte layout of both events is reconstructed (see above), but the field
+ names are absent in the code — only position/size/byte order are available. The meaning of the sentinel
+ `0x8000` and the purpose of bytes `p0`/`p1` are not inferred from the code [?].

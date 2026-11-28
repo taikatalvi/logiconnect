@@ -1,37 +1,37 @@
 # 0x1E00 EnableHiddenFeatures
 
-Класс: `devio::Feature1E00EnableHiddenFeatures` (синхронный; команды через слот vtable +0x18).
+Class: `devio::Feature1E00EnableHiddenFeatures` (synchronous; commands through vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetEnableHiddenFeatures
+## Function 0 — GetEnableHiddenFeatures
 
-Сигнатура: `GetEnableHiddenFeatures(bool& out)`. Номер функции 0 жёстко зашит в вызове слота +0x18.
+Signature: `GetEnableHiddenFeatures(bool& out)`. Function number 0 is hard-coded in the slot +0x18 call.
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужно минимум 1 байт, иначе код ошибки 2 и строка «response too short»):
+Response (needs at least 1 byte, otherwise error code 2 and the string "response too short"):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | состояние: `out = (байт == 1)` | — |
+| 0 | 1 | state: `out = (byte == 1)` | — |
 
-## Функция 1 — SetEnableHiddenFeatures
+## Function 1 — SetEnableHiddenFeatures
 
-Сигнатура: `SetEnableHiddenFeatures(bool enable)`. Номер функции 1 жёстко зашит.
+Signature: `SetEnableHiddenFeatures(bool enable)`. Function number 1 is hard-coded.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | enable (0/1) | — |
 
-Ответ: проверяется только наличие минимум 1 байта (иначе код ошибки 2); значение не разбирается.
+Response: only the presence of at least 1 byte is checked (otherwise error code 2); the value is not parsed.
 
-## Уведомления
+## Notifications
 
-Обработчика `onFeatureReport` в классе нет.
+There is no `onFeatureReport` handler in the class.
 
-## Не разобрано
+## Not decoded
 
-- Нет (оба метода разобраны).
+- None (both methods are decoded).

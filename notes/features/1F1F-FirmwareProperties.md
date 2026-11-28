@@ -1,129 +1,129 @@
 # 0x1F1F FirmwareProperties
 
-Класс: `devio::Feature1F1FFirmwareProperties` (синхронный). Вызовы через слот vtable `+0x18`, номер функции — второй аргумент.
+Class: `devio::Feature1F1FFirmwareProperties` (synchronous). Calls through vtable slot `+0x18`, the function number is the second argument.
 
-> Внимание: feature id `0x1F1F` общий у двух классов. Разбор отдельного свойства (кодеки буфера, значения, min/max) — в `1F1F-FirmwareProperty.md`.
+> Note: feature id `0x1F1F` is shared by two classes. The parsing of an individual property (buffer codecs, values, min/max) is in `1F1F-FirmwareProperty.md`.
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Многие методы принимают объект `IFeature1F1FFirmwareProperty` и используют его виртуальные методы:
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Many methods accept an `IFeature1F1FFirmwareProperty` object and use its virtual methods:
 `+0x18` — index, `+0xa8` — setName, `+0xb0` — setInfo, `+0xb8` — getCurrMinMaxFromBuffer,
-`+0xc0` — getCurrFromBuffer, `+0xc8` — setCurrToBuffer. Их разбор — в соседнем файле.
+`+0xc0` — getCurrFromBuffer, `+0xc8` — setCurrToBuffer. Their analysis is in the neighboring file.
 
-## Функция 0 — GetCount
+## Function 0 — GetCount
 
-Запрос: без параметров (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ (минимум 1 байт):
+Response (at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | count — число свойств | — |
+| 0 | 1 | count — number of properties | — |
 
-Трассировка: `Feature1F1FFirmwareProperties::GetCount(*count = %d)`.
+Trace: `Feature1F1FFirmwareProperties::GetCount(*count = %d)`.
 
-## Функция 1 — GetInfo
+## Function 1 — GetInfo
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс свойства (из `property.index`) | — |
+| 0 | 1 | property index (from `property.index`) | — |
 
-Ответ (минимум 16 байт; байт 0 должен совпасть с индексом свойства):
+Response (at least 16 bytes; byte 0 must match the property index):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс (эхо) | — |
-| 1 | бит 7 | булев флаг → setInfo arg2 (readOnly?) [?] | — |
-| 2 | бит 0 | булев флаг → setInfo arg3 [?] | — |
-| 2 | бит 1 | булев флаг → setInfo arg1 [?] | — |
-| 3 | 12 | буфер для `getCurrMinMaxFromBuffer`: current/min/max | см. ниже |
+| 0 | 1 | index (echo) | — |
+| 1 | bit 7 | boolean flag → setInfo arg2 (readOnly?) [?] | — |
+| 2 | bit 0 | boolean flag → setInfo arg3 [?] | — |
+| 2 | bit 1 | boolean flag → setInfo arg1 [?] | — |
+| 3 | 12 | buffer for `getCurrMinMaxFromBuffer`: current/min/max | see below |
 
-`getCurrMinMaxFromBuffer` читает три 4-байтовых целых по под-смещениям 0/4/8 (т.е. байты ответа 3–6, 7–10, 11–14) прямым разыменованием `int*` → **little-endian**: current, min, max.
-Байт типа/размера данных (nibble размера + тип int32/float), который `setInfo` ожидает четвёртым аргументом, в коде вызова не виден — в коде видно только 3 булевых аргумента [?]. Откуда берётся dataSize, из этого метода не установлено.
+`getCurrMinMaxFromBuffer` reads three 4-byte integers at sub-offsets 0/4/8 (i.e. response bytes 3–6, 7–10, 11–14) by direct dereference of `int*` → **little-endian**: current, min, max.
+The data type/size byte (size nibble + int32/float type) that `setInfo` expects as its fourth argument is not visible in the call code — only 3 boolean arguments are visible in the code [?]. Where dataSize comes from is not established from this method.
 
-## Функция 2 — GetName
+## Function 2 — GetName
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс свойства | — |
+| 0 | 1 | property index | — |
 
-Ответ (минимум 16 байт; байт 0 — эхо индекса):
+Response (at least 16 bytes; byte 0 is the index echo):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс (эхо) | — |
-| 1 | до конца | ASCII-строка имени (посимвольно, с 1-го байта) | — |
+| 0 | 1 | index (echo) | — |
+| 1 | to the end | ASCII name string (char by char, from byte 1) | — |
 
-Собранная строка передаётся в `property.setName` (`+0xa8`).
+The assembled string is passed to `property.setName` (`+0xa8`).
 
-## Функция 3 — GetValue
+## Function 3 — GetValue
 
-Запрос (буфер 2 байта):
+Request (2-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс свойства | — |
+| 0 | 1 | property index | — |
 | 1 | 1 | 0xFF | — |
 
-Ответ (минимум 16 байт; байт 0 — эхо индекса):
+Response (at least 16 bytes; byte 0 is the index echo):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс (эхо) | — |
-| 2 | 4 | текущее значение (`getCurrFromBuffer`, смещение 2) | little-endian (копируется побайтно, читается как int32/float) |
+| 0 | 1 | index (echo) | — |
+| 2 | 4 | current value (`getCurrFromBuffer`, offset 2) | little-endian (copied byte by byte, read as int32/float) |
 
-## Функция 4 — SetValue
+## Function 4 — SetValue
 
-Запрос (буфер 16 байт, обнулён):
+Request (16-byte buffer, zeroed):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс свойства | — |
-| 1 | 1 | 4 (размер данных?) [?] | — |
-| 2 | 4 | записываемое значение (`setCurrToBuffer`, смещение 2) | little-endian (побайтно из int32/float) |
+| 0 | 1 | property index | — |
+| 1 | 1 | 4 (data size?) [?] | — |
+| 2 | 4 | value to write (`setCurrToBuffer`, offset 2) | little-endian (byte by byte from int32/float) |
 | 6 | 1 | 0xFF | — |
-| 7 | 9 | нули (паддинг) | — |
+| 7 | 9 | zeros (padding) | — |
 
-Ответ (минимум 16 байт; байт 0 — эхо индекса): значение читается `getCurrFromBuffer` со смещения 2 (4 байта, little-endian), как в функции 3.
+Response (at least 16 bytes; byte 0 is the index echo): the value is read by `getCurrFromBuffer` from offset 2 (4 bytes, little-endian), as in function 3.
 
-## Функция 5 — Subscribe
+## Function 5 — Subscribe
 
-Запрос (буфер 2 байта):
+Request (2-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс свойства | — |
+| 0 | 1 | property index | — |
 | 1 | 1 | 0xFF | — |
 
-Ответ: минимум 16 байт, байт 0 должен совпасть с индексом. Поля не разбираются (возвращается bool-успех).
+Response: at least 16 bytes, byte 0 must match the index. The fields are not parsed (a bool success is returned).
 
-## Функция 6 — Unsubscribe
+## Function 6 — Unsubscribe
 
-Идентична функции 5, но номер функции 6.
+Identical to function 5, but with function number 6.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс свойства | — |
+| 0 | 1 | property index | — |
 | 1 | 1 | 0xFF | — |
 
-Ответ: минимум 16 байт, байт 0 — эхо индекса; поля не разбираются.
+Response: at least 16 bytes, byte 0 is the index echo; the fields are not parsed.
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
-`onFeatureReport(int event, vector<Byte>)`. Обрабатывается только событие **0**.
-Полезная нагрузка — список записей, завершаемый байтом `0xFF`:
+`onFeatureReport(int event, vector<Byte>)`. Only event **0** is handled.
+The payload is a list of entries, terminated by the byte `0xFF`:
 
-- байт по текущему смещению = индекс свойства (если `0xFF` — конец списка);
-- со смещения `(текущее + 2)` идёт значение свойства (`getCurrFromBuffer`), длиной `dataSizeInBytes` байт;
-- следующая запись начинается со смещения `(текущее + 2 + dataSizeInBytes)`.
+- the byte at the current offset = property index (if `0xFF` — end of list);
+- at offset `(current + 2)` the property value (`getCurrFromBuffer`) starts, of length `dataSizeInBytes` bytes;
+- the next entry begins at offset `(current + 2 + dataSizeInBytes)`.
 
-То есть каждая запись: `[индекс][1 байт пропуск][значение dataSize байт]`. Значение читается little-endian.
+That is, each entry is: `[index][1 skip byte][value, dataSize bytes]`. The value is read little-endian.
 
-## Не разобрано / composite
+## Not decoded / composite
 
-- `GetAll` — не отдельная HID++-команда: вызывает `GetCount`, создаёт объекты свойств и в цикле зовёт `GetValue`/`GetInfo` (`+0xc0`/`+0xb8`) для каждого индекса. Отладочный вывод `printf("props: %u\n")`.
-- `GetPropertyCount`, `GetPropertyAt` — локальные аксессоры к вектору свойств (`this+0x110..0x118`), не команды.
-- Точный источник байта размера/типа данных для `setInfo` (см. функцию 1) [?].
+- `GetAll` — not a separate HID++ command: it calls `GetCount`, creates property objects, and in a loop calls `GetValue`/`GetInfo` (`+0xc0`/`+0xb8`) for each index. Debug output `printf("props: %u\n")`.
+- `GetPropertyCount`, `GetPropertyAt` — local accessors to the property vector (`this+0x110..0x118`), not commands.
+- The exact source of the data size/type byte for `setInfo` (see function 1) [?].

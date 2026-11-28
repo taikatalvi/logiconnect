@@ -1,136 +1,136 @@
 # 0x1890 RfTest
 
-Класс: `devio::Feature1890RfTest` (синхронный; команды через слот vtable +0x18).
+Class: `devio::Feature1890RfTest` (synchronous; commands via vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Ниже описана только раскладка байтов на проводе. Имена полей взяты из строк
-проверок (`xTrace2a`): устройство отвергает channel вне диапазона 0 < channel < 78
-(`param ≤ 0x4e`/`< 0x4f`) и значение power `0x10`. Поля без имени помечены `[?]`.
-Все методы перед отправкой вызывают `Feature::set_configured`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Below only the on-the-wire byte layout is described. Field names are taken from the strings
+of the checks (`xTrace2a`): the device rejects a channel outside the range 0 < channel < 78
+(`param ≤ 0x4e`/`< 0x4f`) and the power value `0x10`. Unnamed fields are marked `[?]`.
+All methods call `Feature::set_configured` before sending.
 
-Примечание: в двух методах (функции 0 и 5) код принял первый передаваемый
-параметр за `this`, поэтому в сигнатуре на один `unsigned int` больше; раскладка ниже
-дана по фактическим записям в буфер.
+Note: in two methods (functions 0 and 5) the code mistook the first passed
+parameter for `this`, so the signature has one extra `unsigned int`; the layout below
+is given per the actual writes into the buffer.
 
-## Функция 0 — RFSendPeriodicMsg
+## Function 0 — RFSendPeriodicMsg
 
-Буфер 13 байт. Возвращает значение через `unsigned int& out`.
+Buffer 13 bytes. Returns a value via `unsigned int& out`.
 
-Запрос (13 байт):
+Request (13 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 4 | p_addr [?] | big-endian |
 | 4 | 1 | [?] | — |
 | 5 | 1 | channel (0 < channel < 78) | — |
-| 6 | 1 | power (значение 0x10 запрещено) | — |
+| 6 | 1 | power (the value 0x10 is forbidden) | — |
 | 7 | 1 | [?] | — |
 | 8 | 1 | [?] | — |
 | 9 | 2 | [?] | big-endian |
 | 11 | 1 | [?] | — |
-| 12 | 1 | [?] (значение из стека) | — |
+| 12 | 1 | [?] (value from the stack) | — |
 
-Ответ (нужно минимум 2 байта, иначе код ошибки 2):
+Response (at least 2 bytes needed, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | счётчик/результат → `out` [?] | big-endian |
+| 0 | 2 | counter/result → `out` [?] | big-endian |
 
-## Функция 1 — RFTxCW
+## Function 1 — RFTxCW
 
-Буфер 6 байт.
+Buffer 6 bytes.
 
-Запрос (6 байт):
+Request (6 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | channel (0 < channel < 78) | — |
-| 1 | 1 | power (значение 0x10 запрещено) | — |
+| 1 | 1 | power (the value 0x10 is forbidden) | — |
 | 2 | 2 | [?] | big-endian |
 | 4 | 1 | [?] | — |
 | 5 | 1 | [?] | — |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 2 — RFRxContinuous
+## Function 2 — RFRxContinuous
 
-Буфер 6 байт, раскладка идентична функции 1 (channel, power, 2-байтовое поле BE, два байта).
+Buffer 6 bytes, layout identical to function 1 (channel, power, 2-byte BE field, two bytes).
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 3 — SetRfTxCWSweep
+## Function 3 — SetRfTxCWSweep
 
-Буфер 8 байт.
+Buffer 8 bytes.
 
-Запрос (8 байт):
+Request (8 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | channelMin (0 < channelMin < 78) | — |
 | 1 | 1 | channelMax (0 < channelMax < 78) | — |
-| 2 | 1 | power (значение 0x10 запрещено) | — |
+| 2 | 1 | power (the value 0x10 is forbidden) | — |
 | 3 | 1 | [?] | — |
 | 4 | 1 | [?] | — |
 | 5 | 1 | [?] | — |
 | 6 | 2 | [?] | big-endian |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 4 — SetRfRxContinuousSweep
+## Function 4 — SetRfRxContinuousSweep
 
-Буфер 8 байт, раскладка идентична функции 3
-(channelMin, channelMax, power, три байта [?], 2-байтовое поле BE).
+Buffer 8 bytes, layout identical to function 3
+(channelMin, channelMax, power, three bytes [?], 2-byte BE field).
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 5 — RFSendPeriodicMsgNoAck
+## Function 5 — RFSendPeriodicMsgNoAck
 
-Буфер 13 байт, раскладка идентична функции 0:
+Buffer 13 bytes, layout identical to function 0:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 4 | p_addr [?] | big-endian |
 | 4 | 1 | [?] | — |
 | 5 | 1 | channel (0 < channel < 78) | — |
-| 6 | 1 | power (значение 0x10 запрещено) | — |
+| 6 | 1 | power (the value 0x10 is forbidden) | — |
 | 7 | 1 | [?] | — |
 | 8 | 1 | [?] | — |
 | 9 | 2 | [?] | big-endian |
 | 11 | 1 | [?] | — |
-| 12 | 1 | [?] (значение из стека) | — |
+| 12 | 1 | [?] (value from the stack) | — |
 
-Ответ: не разбирается (в отличие от функции 0).
+Response: not decoded (unlike function 0).
 
-## Функция 6 — RFReceivePeriodicMsg
+## Function 6 — RFReceivePeriodicMsg
 
-Буфер 11 байт.
+Buffer 11 bytes.
 
-Запрос (11 байт):
+Request (11 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 4 | p_addr [?] | big-endian |
 | 4 | 1 | [?] | — |
 | 5 | 1 | channel (0 < channel < 78) | — |
-| 6 | 1 | power (значение 0x10 запрещено) | — |
+| 6 | 1 | power (the value 0x10 is forbidden) | — |
 | 7 | 1 | [?] | — |
 | 8 | 2 | [?] | big-endian |
 | 10 | 1 | [?] | — |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 7 — RFSendPeriodicFullyDutyMsg
+## Function 7 — RFSendPeriodicFullyDutyMsg
 
-Буфер 6 байт, раскладка идентична функциям 1/2
-(channel, power, 2-байтовое поле BE, два байта [?]).
+Buffer 6 bytes, layout identical to functions 1/2
+(channel, power, 2-byte BE field, two bytes [?]).
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Уведомления
+## Notifications
 
-Обработчика `onFeatureReport` в классе нет.
+The class has no `onFeatureReport` handler.
 
-## Не разобрано
+## Not decoded
 
-- Имена и смысл безымянных байтов во всех функциях (трассировка называет только
- channel/channelMin/channelMax и power через тексты проверок диапазона).
+- Names and meaning of the unnamed bytes in all functions (the trace names only
+ channel/channelMin/channelMax and power, via the range-check texts).

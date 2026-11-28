@@ -1,106 +1,106 @@
 # 0x0003 CentPPBridge
 
-Класс: `devio::Feature0003CentPPBridge` (асинхронный, команды через слот vtable +0x38).
+Class: `devio::Feature0003CentPPBridge` (asynchronous, commands via vtable slot +0x38).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-Внимание: идентификатор 0x0003 в `notes/02-feature-functions.md` встречается дважды
-(CentPPBridge и FirmwareInfo) — это разные классы; здесь описан только CentPPBridge.
+Note: the identifier 0x0003 appears twice in `notes/02-feature-functions.md`
+(CentPPBridge and FirmwareInfo) — these are different classes; only CentPPBridge is described here.
 
-Строк трассировки с именами полей запросов/ответов в классе нет. Имя «MTU» взято из текстов
-ошибок (`Fragment size (…) is greater than MTU (…)`, `mtu is 0. No devices are connected…`).
+There are no trace strings with field names of requests/responses in the class. The name "MTU" is taken from
+error texts (`Fragment size (…) is greater than MTU (…)`, `mtu is 0. No devices are connected…`).
 
-## Функция 0 — getConnectionInfo
+## Function 0 — getConnectionInfo
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (если короче 5 байт — дополняется нулями до 5 байт):
+Response (if shorter than 5 bytes — padded with zeros to 5 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | MTU — поле `ConnectionInfo` +0x00 (16 бит); 0 означает «нет подключённых устройств» (текст исключения в `enableHub`) | big-endian |
-| 2 | 2 | поле `ConnectionInfo` +0x08; имени в коде нет [?]. То же по смыслу значение приходит в событии 0. В лямбдах `announceDeviceChanges` есть трассировка `remote Centurion device of 0x%04x` — возможно, это оно [?] | big-endian |
-| 4 | 1 | поле `ConnectionInfo` +0x10 (расширяется до 32 бит); имени в коде нет [?] | — |
+| 0 | 2 | MTU — `ConnectionInfo` field +0x00 (16 bits); 0 means "no connected devices" (exception text in `enableHub`) | big-endian |
+| 2 | 2 | `ConnectionInfo` field +0x08; there is no name in the code [?]. The same value by meaning arrives in event 0. In the `announceDeviceChanges` lambdas there is a trace `remote Centurion device of 0x%04x` — possibly this is it [?] | big-endian |
+| 4 | 1 | `ConnectionInfo` field +0x10 (extended to 32 bits); there is no name in the code [?] | — |
 
-Поля +0x00 и +0x10 кэшируются в объекте (`this+0x1d0` — MTU, `this+0x1d4` — байт 4).
+Fields +0x00 and +0x10 are cached in the object (`this+0x1d0` — MTU, `this+0x1d4` — byte 4).
 
-## Функция 1 — sendFragment
+## Function 1 — sendFragment
 
-Сигнатура: `sendFragment(IIFeature0003CentPPBridge::Message)`. `Message` — байт (+0) и вектор
-байт (+8/+0x10).
+Signature: `sendFragment(IIFeature0003CentPPBridge::Message)`. `Message` is a byte (+0) and a vector
+of bytes (+8/+0x10).
 
-Перед отправкой: если кэшированный MTU равен 0, синхронно выполняется `getConnectionInfo` и
-кэш обновляется. Если длина данных больше MTU — команда не шлётся, возвращается исключение
-`DevioExceptionCentppInvalidSize` (код 0x61).
+Before sending: if the cached MTU equals 0, `getConnectionInfo` is executed synchronously and
+the cache is updated. If the data length is greater than the MTU — the command is not sent, the exception
+`DevioExceptionCentppInvalidSize` (code 0x61) is returned.
 
-Запрос (2 байта заголовка + данные):
+Request (2 bytes of header + data):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | старшие 4 бита — первый байт `Message` (имени нет [?]; в событии 1 тот же ниббл); младшие 4 бита — биты 11..8 длины данных | — |
-| 1 | 1 | биты 7..0 длины данных | — |
-| 2 | длина | данные `Message` [?] — после двух байт заголовка идёт вставка в вектор, но её аргументы в коде потеряны; что вставляются именно данные сообщения, вывод по смыслу | как есть |
+| 0 | 1 | upper 4 bits — the first byte of `Message` (no name [?]; the same nibble in event 1); lower 4 bits — bits 11..8 of the data length | — |
+| 1 | 1 | bits 7..0 of the data length | — |
+| 2 | length | `Message` data [?] — after the two header bytes there is an insert into the vector, but its arguments are lost in the code; that it is the message data that is inserted is inferred | as is |
 
-Длина, таким образом, 12-битная, big-endian, делит байт 0 с 4-битным полем.
+The length is thus 12-bit, big-endian, sharing byte 0 with a 4-bit field.
 
-Ответ: не разбирается (лямбда забирает вектор ответа и освобождает его, не читая).
+Response: not parsed (the lambda takes the response vector and frees it without reading).
 
-## Уведомления (onFeatureReport)
+## Notifications (onFeatureReport)
 
-Номер события приходит в метод готовым аргументом (`int`); здесь он из байта 3 не вычисляется.
-Обрабатываются события 0 и 1, остальные молча игнорируются.
+The event number arrives in the method as a ready argument (`int`); here it is not computed from byte 3.
+Events 0 and 1 are handled, the rest are silently ignored.
 
-### Событие 0 — изменение состояния подключения (`ConnectionStateChangedEvent`)
+### Event 0 — connection state change (`ConnectionStateChangedEvent`)
 
-Данные приводятся ровно к 2 байтам (короче — дополняются нулями, длиннее — обрезаются).
+The data is coerced to exactly 2 bytes (shorter — padded with zeros, longer — truncated).
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-битное значение; имени нет [?]. Попадает в `ConnectionInfo` +0x08, т. е. соответствует байтам 2–3 ответа функции 0 | big-endian |
+| 0 | 2 | 16-bit value; no name [?]. It goes into `ConnectionInfo` +0x08, i.e. it corresponds to bytes 2–3 of the function 0 response | big-endian |
 
-Дальше:
+Then:
 
-- если хаб включён (флаг `this+0x1d8`, ставится в лямбде `enableHub`): собирается
- `ConnectionInfo` {MTU из кэша, значение из события, кэшированный байт 4} и вызывается
- `announceDeviceChanges`;
-- если хаб не включён и значение ≠ 0: вызывается виртуальный метод +0xc0, результат
- (`future<void>`) игнорируется; какой это метод — не установил [?] (`getConnectionInfo` — это
+- if the hub is enabled (flag `this+0x1d8`, set in the `enableHub` lambda): a
+ `ConnectionInfo` is assembled {MTU from the cache, value from the event, cached byte 4} and
+ `announceDeviceChanges` is called;
+- if the hub is not enabled and the value ≠ 0: virtual method +0xc0 is called, the result
+ (`future<void>`) is ignored; which method this is was not determined [?] (`getConnectionInfo` is
  +0xb0);
-- в любом случае порождается `ConnectionStateChangedEvent` с этим значением.
+- in any case a `ConnectionStateChangedEvent` with this value is generated.
 
-### Событие 1 — входящий фрагмент (`MessageEvent`)
+### Event 1 — incoming fragment (`MessageEvent`)
 
-Формат зеркален запросу функции 1.
+The format mirrors the function 1 request.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | старшие 4 бита — первое поле `MessageEvent` (тот же ниббл, что в `Message`); младшие 4 бита — биты 11..8 длины | — |
-| 1 | 1 | биты 7..0 длины | — |
-| 2 | длина | данные, копируются в вектор `MessageEvent` | как есть |
+| 0 | 1 | upper 4 bits — the first field of `MessageEvent` (the same nibble as in `Message`); lower 4 bits — bits 11..8 of the length | — |
+| 1 | 1 | bits 7..0 of the length | — |
+| 2 | length | data, copied into the `MessageEvent` vector | as is |
 
-Особенность обработки длины: буфер сначала приводится к размеру `байт1 + 2` (дополняется нулями
-или обрезается; пустой/однобайтовый пакет — к 2 байтам), то есть тут учитывается только младший
-байт длины. А копируется затем `((байт0 & 0x0F) << 8) | байт1` байт начиная со смещения 2.
-Если младший ниббл байта 0 не нулевой, копирование выйдет за границу подготовленного буфера —
-в коде проверки на это не видно.
+A detail of the length handling: the buffer is first coerced to the size `byte1 + 2` (padded with zeros
+or truncated; an empty/one-byte packet — to 2 bytes), i.e. here only the low byte of the length is taken into
+account. Then `((byte0 & 0x0F) << 8) | byte1` bytes are copied starting from offset 2.
+If the low nibble of byte 0 is nonzero, the copy will go beyond the boundary of the prepared buffer —
+there is no check for this visible in the code.
 
-## Методы без собственных команд
+## Methods without own commands
 
-- `enableHub` — в `notes/02-feature-functions.md` помечен `?`, и это верно: собственной команды
- нет. Просит устройство стать хабом (vtable устройства +0x210), затем вызывает
- `getConnectionInfo` (функция 0); в лямбде: MTU == 0 → исключение `mtu is 0. No devices are
- connected so cannot enable hub.`, иначе кэширует MTU и байт 4, ставит флаг `this+0x1d8`,
- подписывается на запросы переэнумерации и вызывает `announceDeviceChanges`.
-- `onReenumerate` — вызывает `getConnectionInfo` (функция 0), результат передаёт в
+- `enableHub` — marked `?` in `notes/02-feature-functions.md`, and this is correct: there is no own command.
+ It asks the device to become a hub (device vtable +0x210), then calls
+ `getConnectionInfo` (function 0); in the lambda: MTU == 0 → exception `mtu is 0. No devices are
+ connected so cannot enable hub.`, otherwise it caches MTU and byte 4, sets the flag `this+0x1d8`,
+ subscribes to reenumeration requests, and calls `announceDeviceChanges`.
+- `onReenumerate` — calls `getConnectionInfo` (function 0), passes the result to
  `announceDeviceChanges`.
 
-## Не разобрано
+## Not decoded
 
-- `announceDeviceChanges` (в таблице номеров помечен `?`) — основное тело не разобрано в коде:
- в файле его тело не восстановлено (автоматический анализ завершился ошибкой).
- Шлёт ли он какие-либо команды — неизвестно. Две его лямбды есть, читал только строки
- трассировки: `Adding remote Centurion device of 0x%04x to manager` и
- `Adding remote Centurion device of 0x%04x (index %u) to the accessory bus`; разбора байт
- HID++-ответа по этим строкам не видно, построчно тела не читал.
-- Имена полей `ConnectionInfo` +0x08 и +0x10 и 4-битного поля в `Message` / `MessageEvent`.
-- Какой метод стоит за vtable +0xc0 в обработке события 0.
+- `announceDeviceChanges` (marked `?` in the number table) — the main body is not decoded in the code:
+ its body is not recovered in the file (the automatic analysis finished with an error).
+ Whether it sends any commands is unknown. Its two lambdas exist, I only read the trace
+ strings: `Adding remote Centurion device of 0x%04x to manager` and
+ `Adding remote Centurion device of 0x%04x (index %u) to the accessory bus`; no parsing of HID++
+ response bytes is visible from these strings, I did not read the bodies line by line.
+- The names of the `ConnectionInfo` fields +0x08 and +0x10 and of the 4-bit field in `Message` / `MessageEvent`.
+- Which method stands behind vtable +0xc0 in the handling of event 0.

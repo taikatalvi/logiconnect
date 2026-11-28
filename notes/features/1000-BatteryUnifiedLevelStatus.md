@@ -1,49 +1,49 @@
 # 0x1000 BatteryUnifiedLevelStatus
 
-Класс: `devio::Feature1000BatteryUnifiedLeveStatus` (синхронный; имя класса в бинаре
-написано с опечаткой — «Leve» без «l»).
+Class: `devio::Feature1000BatteryUnifiedLeveStatus` (synchronous; the class name in the binary
+is misspelled — "Leve" without the "l").
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetBatteryLevelStatus
+## Function 0 — GetBatteryLevelStatus
 
-Запрос: параметров нет (вызов с пустым вектором, флаг кэша 0).
+Request: no parameters (called with an empty vector, cache flag 0).
 
-Ответ (нужно минимум 3 байта):
+Response (minimum 3 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | batteryDischargeLevel | — |
 | 1 | 1 | batteryDischargeNextLevel | — |
 | 2 | 1 | batteryStatus | — |
 
-Строка трассировки: `GetBatteryLevelStatus(*BatteryDischargeLevel = %d, *BatteryDischargeNextLevel = %d, *BatteryStatus = %d)`.
+Trace string: `GetBatteryLevelStatus(*BatteryDischargeLevel = %d, *BatteryDischargeNextLevel = %d, *BatteryStatus = %d)`.
 
-## Функция 1 — GetBatteryCapability
+## Function 1 — GetBatteryCapability
 
-Запрос: параметров нет (вызов с пустым вектором, флаг кэша 1).
+Request: no parameters (called with an empty vector, cache flag 1).
 
-Ответ (нужно минимум 5 байт):
+Response (minimum 5 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | numberOfLevels | — |
 | 1 | 1 | flags | — |
 | 2 | 2 | nominalBatteryLife | big-endian |
 | 4 | 1 | batteryCriticalLevel | — |
 
-Строка трассировки: `GetBatteryCapability(*NumberOfLevels = %d, *Flags = %d, *NominalBatteryLife = %d, *BatteryCriticalLevel = %d)`.
+Trace string: `GetBatteryCapability(*NumberOfLevels = %d, *Flags = %d, *NominalBatteryLife = %d, *BatteryCriticalLevel = %d)`.
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
-Метод получает номер события готовым аргументом (`onFeatureReport(int, const vector<Byte>&)`);
-в коде номер события не проверяется (разбирается при любом номере).
+The method receives the event number as a ready argument (`onFeatureReport(int, const vector<Byte>&)`);
+in the code the event number is not checked (it is parsed for any number).
 
-| Данные | Размер | Поле | Порядок байт |
+| Data | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | batteryDischargeLevel | — |
 | 1 | 1 | batteryDischargeNextLevel | — |
 | 2 | 1 | batteryStatus | — |
 
-Нужно минимум 3 байта полезной нагрузки. Структура совпадает с ответом функции 0.
-Собранный `Report` рассылается через `Producer<IIFeature1000BatteryUnifiedLevelStatus::Report>`.
+Minimum 3 bytes of payload required. The structure matches the function 0 response.
+The assembled `Report` is dispatched through `Producer<IIFeature1000BatteryUnifiedLevelStatus::Report>`.

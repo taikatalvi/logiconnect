@@ -1,97 +1,97 @@
 # 0x6500 Gestures
 
-Класс: `devio::Feature6500Gestures` (синхронный, с уведомлениями).
+Class: `devio::Feature6500Gestures` (synchronous, with notifications).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Имена полей взяты из трассировочных строк `xTrace2a`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Field names are taken from the `xTrace2a` trace strings.
 
-## Функция 0 — GetGestureCount
+## Function 0 — GetGestureCount
 
-Запрос: без параметров (последний аргумент vtable-вызова = 1, т.е. кэшируемый).
+Request: no parameters (the last argument of the vtable call = 1, i.e. cached).
 
-Ответ (нужен минимум 1 байт):
+Response (at least 1 byte required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | gesture_count | — |
 
-## Функция 1 — GetGestureIDInfo
+## Function 1 — GetGestureIDInfo
 
-Запрос (2 байта, `operator_new(2)`):
+Request (2 bytes, `operator_new(2)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | gesture_index | — |
-| 1 | 1 | зарезервировано, 0 | — |
+| 1 | 1 | reserved, 0 | — |
 
-Ответ (нужно минимум 5 байт):
+Response (at least 5 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | gesture_id | big-endian |
 | 2 | 2 | task_id | big-endian |
 | 4 | 1 | flags | — |
 
-## Функция 2 — IsEnabled
+## Function 2 — IsEnabled
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | gesture_id | big-endian |
 
-Ответ (нужно минимум 3 байта):
+Response (at least 3 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 2 | 1 | enabled | — |
 
-(Байты 0–1 ответа не читаются.)
+(Bytes 0–1 of the response are not read.)
 
-## Функция 3 — Enable
+## Function 3 — Enable
 
-Запрос (3 байта):
+Request (3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | gesture_id | big-endian |
 | 2 | 1 | enable | — |
 
-Ответ: не разбирается (только признак успеха).
+Response: not decoded (only a success flag).
 
-## Функция 4 — GetGestureParam
+## Function 4 — GetGestureParam
 
-Запрос (4 байта):
+Request (4 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | param_1 [?] (вероятно gesture_id) | big-endian |
-| 2 | 2 | param_2 [?] (вероятно индекс параметра) | big-endian |
+| 0 | 2 | param_1 [?] (probably gesture_id) | big-endian |
+| 2 | 2 | param_2 [?] (probably parameter index) | big-endian |
 
-Имена этих двух аргументов в трассировке не названы — помечены [?].
+The names of these two arguments are not named in the trace — marked [?].
 
-Ответ: байты, начиная со смещения 4 (после 4-байтового эха заголовка запроса),
-копируются как есть в выходной вектор (`param[...]`), без интерпретации.
+Response: the bytes starting from offset 4 (after the 4-byte echo of the request header)
+are copied as is into the output vector (`param[...]`), without interpretation.
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
-Аргумент `event_id` (param_1) **не используется**: разбирается сама полезная нагрузка
-(минимум 4 байта), которая может содержать несколько записей подряд.
+The `event_id` argument (param_1) **is not used**: the payload itself is decoded
+(at least 4 bytes), which may contain several consecutive records.
 
-Формат одной записи:
+Format of a single record:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | gesture_id | big-endian |
-| 2 | 1 | старший нибл = EventType, младший нибл = длина payload (N) | — |
+| 2 | 1 | high nibble = EventType, low nibble = payload length (N) | — |
 | 3 | N | payload | — |
 
-Следующая запись начинается со смещения `3 + N`; при переходе за границу печатается
-«additional uncompressed packet coming up!» (разбор до 16 байт).
+The next record begins at offset `3 + N`; on crossing the boundary it prints
+"additional uncompressed packet coming up!" (decoding up to 16 bytes).
 
-Диспетчеризация по `gesture_id`:
+Dispatch by `gesture_id`:
 
-| gesture_id | Обработчик |
+| gesture_id | Handler |
 |---|---|
 | 0x7101 | handleTapEvent |
 | 0x7801, 0x7802 | handleScrollEvent |
@@ -99,25 +99,25 @@
 | 0x7b02 | handleZoomEvent |
 | 0x7c02 | handleRotateEvent |
 
-Значения EventType (из логики обработчиков): 1 = начало, 2 = продолжение (накопление),
-3 = обновление с координатами.
+EventType values (from the handler logic): 1 = start, 2 = continuation (accumulation),
+3 = update with coordinates.
 
-Разбор payload по обработчикам (все 16-битные значения — big-endian, со знаком):
+Payload decoding by handler (all 16-bit values are big-endian, signed):
 
-- **handleTapEvent** (0x7101): координаты не разбираются; в отчёт идут gesture_id и
- EventType.
-- **handleScrollEvent** (0x7801/0x7802): при EventType==3 читает
- payload[0..1] = dx, payload[2..3] = dy, payload[4] = доп. байт.
-- **handleSwipeEvent** (0x7902..0x7904): при EventType==3 читает
- payload[0..1] = dx, payload[2..3] = dy, payload[4] = доп. байт; при EventType==1
- вычисляет направление (up/down/left/right по знаку и модулю dx/dy), кэширует в this+0x110
- и кладёт в отчёт.
-- **handleZoomEvent** (0x7b02): при EventType==1 начальное значение = payload[0..1]
- (кэш this+0x114/+0x118); при EventType==2 аккумулирует this+0x118 += payload[0..1];
- в отчёт идут начальное и текущее значения.
-- **handleRotateEvent** (0x7c02): то же, что zoom, но с кэшем this+0x11c/+0x120.
+- **handleTapEvent** (0x7101): coordinates are not decoded; gesture_id and
+ EventType go into the report.
+- **handleScrollEvent** (0x7801/0x7802): when EventType==3 it reads
+ payload[0..1] = dx, payload[2..3] = dy, payload[4] = additional byte.
+- **handleSwipeEvent** (0x7902..0x7904): when EventType==3 it reads
+ payload[0..1] = dx, payload[2..3] = dy, payload[4] = additional byte; when EventType==1
+ it computes the direction (up/down/left/right by the sign and magnitude of dx/dy), caches it in this+0x110
+ and places it in the report.
+- **handleZoomEvent** (0x7b02): when EventType==1 the initial value = payload[0..1]
+ (cache this+0x114/+0x118); when EventType==2 it accumulates this+0x118 += payload[0..1];
+ the initial and current values go into the report.
+- **handleRotateEvent** (0x7c02): same as zoom, but with the cache this+0x11c/+0x120.
 
-## Не разобрано
+## Not decoded
 
-- `SetGestureParam` указан в `notes/02-feature-functions.md`, но в коде класса
- отдельной функции с таким именем нет (нет заголовка); номер функции не определён.
+- `SetGestureParam` is listed in `notes/02-feature-functions.md`, but in the class code
+ there is no separate function with that name (no header); the function number is not determined.

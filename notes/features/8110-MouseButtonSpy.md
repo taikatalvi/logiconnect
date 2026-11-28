@@ -1,57 +1,57 @@
 # 0x8110 MouseButtonSpy
 
-Класс: `devio::Feature8110MouseButtonSpy` (синхронный, есть `onFeatureReport`).
+Class: `devio::Feature8110MouseButtonSpy` (synchronous, has `onFeatureReport`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
-Строк трассировки нет.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+There are no trace strings.
 
-## Функция 0 — GetButtonCount
+## Function 0 — GetButtonCount
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | число кнопок | — |
+| 0 | 1 | number of buttons | — |
 
-## Функция 1 — StartSpy
+## Function 1 — StartSpy
 
-Запрос: пустой. Ответ не разбирается (только признак непустого ответа).
+Request: empty. The response is not decoded (only an indicator of a non-empty response).
 
-## Функция 2 — StopSpy
+## Function 2 — StopSpy
 
-Запрос: пустой. Ответ не разбирается.
+Request: empty. The response is not decoded.
 
-## Функция 3 — GetButtonMap
+## Function 3 — GetButtonMap
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 16 байт): 16 байт карты кнопок копируются в выходной вектор.
+Response (requires at least 16 bytes): 16 bytes of the button map are copied into the output vector.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 16 | карта кнопок (16 байт) | — |
+| 0 | 16 | button map (16 bytes) | — |
 
-## Функция 4 — SetButtonMap
+## Function 4 — SetButtonMap
 
-Запрос: 16 байт карты кнопок (буфер выделен на 16 байт, входной вектор копируется в
-него). Указатель конца вектора в коде стоит на +2 байта и не обновляется после
-копирования — вероятно артефакт кода, полезная нагрузка — 16-байтная карта [?].
+Request: 16 bytes of the button map (the buffer is allocated for 16 bytes, the input vector is copied into
+it). The vector's end pointer in the code is at +2 bytes and is not updated after the
+copy — probably a code artifact, the payload is the 16-byte map [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 16 | карта кнопок (16 байт) | — |
+| 0 | 16 | button map (16 bytes) | — |
 
-Ответ: нужно минимум 16 байт (только признак успеха).
+Response: requires at least 16 bytes (only a success indicator).
 
-## Нотификации — `onFeatureReport(event, data)` — спай нажатий
+## Notifications — `onFeatureReport(event, data)` — button-press spy
 
-Обрабатывается только событие `0`; требуется полезная нагрузка не меньше 8 байт.
-Читается 16-бит значение со смещения 0 (big-endian) — состояние кнопок; формируется
-`Report::onButtonReport`. Остальные байты payload в этой сборке не разбираются.
+Only event `0` is handled; a payload of at least 8 bytes is required.
+A 16-bit value is read from offset 0 (big-endian) — the button state; a
+`Report::onButtonReport` is formed. The remaining payload bytes are not decoded in this build.
 
-| Номер события | Payload | Событие |
+| Event number | Payload | Event |
 |---|---|---|
-| 0 | смещение 0, 2 байта, big-endian (состояние кнопок) | `Report::onButtonReport` |
+| 0 | offset 0, 2 bytes, big-endian (button state) | `Report::onButtonReport` |

@@ -1,43 +1,43 @@
 # 0x6012 Gestures
 
-Класс: `devio::Feature6012Gestures` (синхронный).
+Class: `devio::Feature6012Gestures` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-Фича работает с «Win8 touchpad FW items» — набором булевых признаков, упакованных
-по 4 штуки в один байт (используются только младшие биты 3..0).
+The feature works with "Win8 touchpad FW items" — a set of boolean flags, packed
+4 at a time into one byte (only the low bits 3..0 are used).
 
-## Функция 0 — GetTouchpadWin8FWItems
+## Function 0 — GetTouchpadWin8FWItems
 
-Запрос (1 байт, `operator_new(1)`):
+Request (1 byte, `operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | зарезервировано, всегда 0 | — |
+| 0 | 1 | reserved, always 0 | — |
 
-Ответ (нужно минимум 4 байта):
+Response (at least 4 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | items[0..3] — 4 булевых признака (бит 3 → элемент 0, бит 2 → элемент 1, бит 1 → элемент 2, бит 0 → элемент 3) | — |
-| 1 | 1 | items[4..7] — те же 4 бита | — |
+| 0 | 1 | items[0..3] — 4 boolean flags (bit 3 → element 0, bit 2 → element 1, bit 1 → element 2, bit 0 → element 3) | — |
+| 1 | 1 | items[4..7] — the same 4 bits | — |
 | 2 | 1 | items[8..11] | — |
 | 3 | 1 | items[12..15] | — |
 
-Каждый байт раскладывается на 4 отдельных байт-булей структуры `Gestures6012`.
+Each byte is unpacked into 4 separate boolean bytes of the `Gestures6012` structure.
 
-## Функция 1 — SetTouchpadWin8FWItems
+## Function 1 — SetTouchpadWin8FWItems
 
-Запрос (1 байт, `operator_new(1)`): 4 булевых признака упаковываются в биты 3..0,
-бит 3 = первый признак … бит 0 = четвёртый. Биты 7..4 не используются.
+Request (1 byte, `operator_new(1)`): 4 boolean flags are packed into bits 3..0,
+bit 3 = first flag … bit 0 = fourth. Bits 7..4 are not used.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | items[0..3] — 4 булевых признака (бит 3 → элемент 0 … бит 0 → элемент 3) | — |
+| 0 | 1 | items[0..3] — 4 boolean flags (bit 3 → element 0 … bit 0 → element 3) | — |
 
-Ответ: проверяется только длина (минимум 4 байта), поля не читаются — метод возвращает
-лишь признак успеха.
+Response: only the length is checked (at least 4 bytes), the fields are not read — the method returns
+only a success flag.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` присутствует, но тело — пустая заглушка (size=4). Событий нет.
+`onFeatureReport` is present, but the body is an empty stub (size=4). There are no events.

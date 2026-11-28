@@ -1,25 +1,25 @@
-# Protobuf-модель приложения
+# Application protobuf model
 
-Это слой данных/IPC приложения, **не** провод HID++. Провод HID++ устроен по-своему
-(см. `01-transport.md`), protobuf здесь не используется — IPC идёт JSON-кадрами
-(см. `04-ui-mapping.md`).
+This is the application's data/IPC layer, **not** the HID++ wire. The HID++ wire works its own way
+(see `01-transport.md`); protobuf is not used here — IPC goes over JSON frames
+(see `04-ui-mapping.md`).
 
-## Каталог типов
+## Type catalog
 
-Полный список имён сообщений и enum'ов (990 штук), извлечённый из строк бинарника, — в
-[`_protobuf_types.txt`](_protobuf_types.txt). Он показывает всю модель данных: `accounts`,
+The full list of message and enum names (990 of them), extracted from the binary's strings, is in
+[`_protobuf_types.txt`](_protobuf_types.txt). It shows the whole data model: `accounts`,
 `applications`, `audio`, `devices`, `macros`, `profiles_v2`, `firmware_lighting`,
-`integrations`, `presentation`, `siminput`, `settings_backup`, `touchpad`, `wireless` и др.
+`integrations`, `presentation`, `siminput`, `settings_backup`, `touchpad`, `wireless`, etc.
 
-## Декодированные дескрипторы
+## Decoded descriptors
 
-`FileDescriptorProto`, встроенные в агент, выдернуты скриптом
-[`tools/carve_protos.py`](../tools/carve_protos.py) и декодированы `protoc` в
-`proto_decoded/*.fdp.txt`. Метод частичный: у большинства файлов удалось вытащить только
-шапку (имя, пакет, импорты); с телами сообщений декодировались `applications`, `offer`,
-`multiroller` (их `.fdp.txt` содержат `message_type`/`field` с настоящими именами полей).
-Остальные `.fdp.txt` полезны только заголовком и списком зависимостей.
+The `FileDescriptorProto`s embedded in the agent were pulled by the script
+[`tools/carve_protos.py`](../tools/carve_protos.py) and decoded with `protoc` into
+`proto_decoded/*.fdp.txt`. The method is partial: for most files only the
+header could be extracted (name, package, imports); with message bodies, `applications`, `offer`,
+and `multiroller` decoded (their `.fdp.txt` contain `message_type`/`field` with real field names).
+The remaining `.fdp.txt` are useful only for their header and dependency list.
 
-Ограничение честно: надёжно достать все ~50 proto-файлов этим методом не вышло — бинарный
-поиск границы блоба обрывается на списке импортов. Полный каталог имён (выше) это
-компенсирует на уровне «что вообще есть», но без номеров полей для недекодированных файлов.
+An honest limitation: reliably extracting all ~50 proto files with this method did not work — the binary
+search for the blob boundary breaks off at the import list. The full name catalog (above) compensates for this
+at the "what exists at all" level, but without field numbers for the undecoded files.

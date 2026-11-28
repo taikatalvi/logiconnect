@@ -1,37 +1,37 @@
 # 0x1800 GenericTest
 
-Класс: `devio::Feature1800GenericTest` (синхронный; команды через слот vtable +0x18).
+Class: `devio::Feature1800GenericTest` (synchronous; commands through vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Строк трассировки с именами полей в классе нет, имена взяты из сигнатур методов.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+There are no trace strings with field names in the class; the names are taken from the method signatures.
 
-## Функция 0 — sendCommand
+## Function 0 — sendCommand
 
-Сигнатура: `sendCommand(Byte command, std::vector<Byte> data, std::vector<Byte>* resp)`.
-Номер функции 0 жёстко зашит в вызове слота +0x18.
+Signature: `sendCommand(Byte command, std::vector<Byte> data, std::vector<Byte>* resp)`.
+Function number 0 is hard-coded in the slot +0x18 call.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | command (первый аргумент `Byte`) | — |
-| 1 | длина data | data — байты вектора как есть | — |
+| 0 | 1 | command (the first argument `Byte`) | — |
+| 1 | length of data | data — the vector bytes as is | — |
 
-Ответ (нужно минимум 1 байт, иначе код ошибки 2):
+Response (minimum 1 byte required, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | эхо command: должно совпасть с отправленным байтом (иначе ошибка) | — |
-| 1 | до конца ответа | полезные данные — копируются в выходной вектор `resp` как есть | — |
+| 0 | 1 | echo of command: must match the sent byte (otherwise an error) | — |
+| 1 | to end of response | payload data — copied into the output vector `resp` as is | — |
 
-## Уведомления
+## Notifications
 
 `onFeatureReport(int event, std::vector<Byte> const& payload)`:
-весь `payload` копируется без разбора полей и публикуется как объект
-`IIFeature1800GenericTest::GenericResponse` через `Producer` (this+0xb0).
-Номер события приходит аргументом `event`; конкретное значение в коде не фиксируется.
-Разбиение `payload` на поля в этом классе не делается.
+the entire `payload` is copied without parsing fields and published as an
+`IIFeature1800GenericTest::GenericResponse` object through `Producer` (this+0xb0).
+The event number arrives as the `event` argument; the specific value is not fixed in the code.
+No splitting of `payload` into fields is done in this class.
 
-## Не разобрано
+## Not decoded
 
-- Нет. Значения/смысл байта `command` и формат `data` из этого класса не определить.
+- None. The values/meaning of the `command` byte and the format of `data` cannot be determined from this class.

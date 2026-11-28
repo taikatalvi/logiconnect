@@ -1,39 +1,40 @@
 # logiconnect
 
-Нативный клиент на C++ Qt/QML, воспроизводящий интерфейс Logi Options+ поверх
-локального протокола **LogiConn** (связь приложения с системным агентом), плюс
-документация самого протокола.
+A native C++ Qt/QML client that reproduces the Logi Options+ interface on top of
+the local **LogiConn** protocol (how the app talks to the system agent), together
+with documentation of the protocol itself.
 
-> Неофициальный проект. Не связан с Logitech и не поддерживается ею.
+> Unofficial project. Not affiliated with or endorsed by Logitech.
 
-## Состав
+## Layout
 
-- **`qt-native/`** — клиент (Qt 6, QML) и мок-агент на чистом C++.
-  - `src/` — `main.cpp`, `AgentClient` (клиент LogiConn поверх `QLocalSocket`),
-    `mock_agent.cpp` (мок-агент: те же кадры/REST-JSON, два устройства, live-батарея).
-  - `qml/` — экраны: список устройств, карточка устройства (Point & Scroll / Lighting /
-    Buttons), модалка назначения кнопок, светлая/тёмная тема.
-  - `fonts/` — шрифты интерфейса и иконок.
-- **`notes/`** — документация протокола: `PROTOCOL.md` (единый свод), транспорт devio,
-  HID++ 1.0/2.0, каталог фич (`notes/features/*.md`), дизайн-токены.
-- **`proto_decoded/`** — восстановленные protobuf-дефиниции прикладной модели.
-- **`tools/`** — вспомогательные скрипты анализа.
+- **`qt-native/`** — the client (Qt 6, QML) and a pure-C++ mock agent.
+  - `src/` — `main.cpp`, `AgentClient` (a LogiConn client over `QLocalSocket`),
+    `mock_agent.cpp` (mock agent: same framing/REST-JSON, two devices, live battery).
+  - `qml/` — screens: device list, device detail (Point & Scroll / Lighting /
+    Buttons), button-assignment modal, light/dark theme.
+  - `fonts/` — UI and icon fonts.
+- **`notes/`** — protocol documentation: `PROTOCOL.md` (single reference),
+  the devio transport, HID++ 1.0/2.0, the per-feature catalog
+  (`notes/features/*.md`), and design tokens.
+- **`proto_decoded/`** — recovered protobuf definitions of the application model.
+- **`tools/`** — analysis helper scripts.
 
-## Протокол LogiConn (кратко)
+## The LogiConn protocol (in brief)
 
-Приложение общается с агентом по UNIX-сокету кадрами:
+The app talks to the agent over a UNIX socket using frames:
 
 ```
 [4B total length LE][4B protoLen BE]["json"][4B payloadLen BE][payload]
 ```
 
-Полезная нагрузка — REST-over-socket JSON: запрос `{msg_id, verb, path, payload}`,
-успех — `response.result.code === "SUCCESS"`, данные в `payload`. Полное описание —
-в [`notes/PROTOCOL.md`](notes/PROTOCOL.md).
+The payload is REST-over-socket JSON: a request is `{msg_id, verb, path, payload}`,
+success is `response.result.code === "SUCCESS"`, and data lives in `payload`. See
+[`notes/PROTOCOL.md`](notes/PROTOCOL.md) for the full description.
 
-## Сборка клиента
+## Building the client
 
-Требуется Qt 6 (qtbase + qtdeclarative), CMake, Ninja.
+Requires Qt 6 (qtbase + qtdeclarative), CMake and Ninja.
 
 ```bash
 cd qt-native
@@ -41,7 +42,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-Запуск (клиент + мок-агент):
+Run (client + mock agent):
 
 ```bash
 cd qt-native

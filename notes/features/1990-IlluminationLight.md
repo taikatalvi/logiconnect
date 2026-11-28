@@ -1,126 +1,126 @@
 # 0x1990 IlluminationLight
 
-Класс: `devio::Feature1990IlluminationLight` (синхронный). Источник:.
+Class: `devio::Feature1990IlluminationLight` (synchronous). Source:.
 
-Синхронные вызовы идут через слот vtable `+0x18`. Смещения — от байта 4 пакета.
-Все 16-битные значения яркости/цветовой температуры передаются big-endian (видны перестановки
-`v>>8 | v<<8`).
+Synchronous calls go through vtable slot `+0x18`. Offsets — from byte 4 of the packet.
+All 16-bit brightness/color-temperature values are sent big-endian (the reorderings
+`v>>8 | v<<8` are visible).
 
-Номера функций (совпадают с notes/02): многие публичные методы — обёртки над общими
-помощниками `getControlInfo` / `getControlLevels` / `setControlLevels`, которым номер функции
-передаётся параметром.
+Function numbers (match notes/02): many public methods are wrappers over the common
+helpers `getControlInfo` / `getControlLevels` / `setControlLevels`, to which the function number
+is passed as a parameter.
 
-## Функция 0 — GetIllumination
+## Function 0 — GetIllumination
 
-Запрос: без параметров. Ответ (минимум 1 байт):
+Request: no parameters. Response (at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 1 | illumination (bool, байт != 0) | — |
+| 0 | 1 | illumination (bool, byte != 0) | — |
 
-## Функция 1 — SetIllumination
+## Function 1 — SetIllumination
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 1 | illumination (bool) | — |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функции 2 и 7 — getControlInfo (GetBrightnessInfo = 2, GetColorTemperatureInfo = 7)
+## Functions 2 and 7 — getControlInfo (GetBrightnessInfo = 2, GetColorTemperatureInfo = 7)
 
-`getControlInfo` принимает только функции 2 и 7. Запрос: без параметров.
+`getControlInfo` accepts only functions 2 and 7. Request: no parameters.
 
-Ответ (минимум 8 байт), структура `ControlInfo`:
+Response (at least 8 bytes), structure `ControlInfo`:
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | бит 0 | flag0 (ControlInfo+4) [?] | — |
-| 0 | бит 1 | flag1 (ControlInfo+9) [?] | — |
-| 0 | бит 2 | flag2 (ControlInfo+5) [?] | — |
-| 0 | бит 3 | flag3 (ControlInfo+0xb) [?] | — |
+| 0 | bit 0 | flag0 (ControlInfo+4) [?] | — |
+| 0 | bit 1 | flag1 (ControlInfo+9) [?] | — |
+| 0 | bit 2 | flag2 (ControlInfo+5) [?] | — |
+| 0 | bit 3 | flag3 (ControlInfo+0xb) [?] | — |
 | 1 | 2 | value0 | big-endian |
 | 3 | 2 | value1 | big-endian |
 | 5 | 2 | value2 | big-endian |
-| 7 | 4 бита (0–3) | value3 | — |
+| 7 | 4 bits (0–3) | value3 | — |
 
-## Функция 3 — GetBrightness
+## Function 3 — GetBrightness
 
-Запрос: без параметров. Ответ (минимум 2 байта):
+Request: no parameters. Response (at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 2 | brightness (uint16) | big-endian |
 
-## Функция 4 — SetBrightness
+## Function 4 — SetBrightness
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 2 | brightness (uint16) | big-endian |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функции 5 и 10 — getControlLevels (GetBrightnessLevels = 5, GetColorTemperatureLevels = 10)
+## Functions 5 and 10 — getControlLevels (GetBrightnessLevels = 5, GetColorTemperatureLevels = 10)
 
-## Функции 6 и 11 — setControlLevels (SetBrightnessLevels = 6, SetColorTemperatureLevels = 11)
+## Functions 6 and 11 — setControlLevels (SetBrightnessLevels = 6, SetColorTemperatureLevels = 11)
 
-Многопакетный обмен списком уровней (`ControlLevels`) — см. «Не разобрано».
+Multi-packet exchange of a levels list (`ControlLevels`) — see "Not decoded".
 
-## Функция 6 — ResetBrightnessLevels / Функция 11 — ResetColorTemperatureLevels
+## Function 6 — ResetBrightnessLevels / Function 11 — ResetColorTemperatureLevels
 
-Запрос (буфер 16 байт, остальное нули):
+Request (16-byte buffer, the rest zeros):
 
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 1 | levelType = 2 (сброс к значениям по умолчанию) [?] | — |
+| 0 | 1 | levelType = 2 (reset to defaults) [?] | — |
 
-Ответ: не разбирается. (`ResetBrightnessLevels` шлёт функцию 6, `ResetColorTemperatureLevels` — функцию 11.)
+Response: not decoded. (`ResetBrightnessLevels` sends function 6, `ResetColorTemperatureLevels` — function 11.)
 
-## Функция 8 — GetColorTemperature
+## Function 8 — GetColorTemperature
 
-Запрос: без параметров. Ответ (минимум 2 байта):
+Request: no parameters. Response (at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок |
-|---|---|---|---|
-| 0 | 2 | colorTemperature (uint16) | big-endian |
-
-## Функция 9 — SetColorTemperature
-
-Запрос (2 байта):
-
-| Смещение | Размер | Поле | Порядок |
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 2 | colorTemperature (uint16) | big-endian |
 
-Ответ: не разбирается.
+## Function 9 — SetColorTemperature
 
-## Функция 12 (0xc) — GetBrightnessEffectiveMax
+Request (2 bytes):
 
-Запрос: без параметров. Ответ (минимум 2 байта):
+| Offset | Size | Field | Order |
+|---|---|---|---|
+| 0 | 2 | colorTemperature (uint16) | big-endian |
 
-| Смещение | Размер | Поле | Порядок |
+Response: not decoded.
+
+## Function 12 (0xc) — GetBrightnessEffectiveMax
+
+Request: no parameters. Response (at least 2 bytes):
+
+| Offset | Size | Field | Order |
 |---|---|---|---|
 | 0 | 2 | effectiveMax (uint16) | big-endian |
 
-## Уведомления
+## Notifications
 
-`onFeatureReport(event, data)` — таблица переходов по номеру события (`event < 5`, нужно
-минимум 2 байта payload). Конкретные обработчики событий не разобраны (см. ниже).
+`onFeatureReport(event, data)` — a jump table by event number (`event < 5`, at least
+2 bytes of payload needed). The specific event handlers are not decoded (see below).
 
-`onUnexpectedResponse(func, swid, data)` — трассировка `onUnexpectedResponse(func=%d, swid=0x%x)`;
-в структуру `Report` кладутся только `func` (param_2) и `swid` (param_3). Байты payload при этом
-не разбираются.
+`onUnexpectedResponse(func, swid, data)` — trace `onUnexpectedResponse(func=%d, swid=0x%x)`;
+only `func` (param_2) and `swid` (param_3) are placed into the `Report` structure. The payload bytes
+are not decoded in this case.
 
-## Не разобрано
+## Not decoded
 
-- `getControlLevels` (функции 5/10) и `setControlLevels` (функции 6/11): многопакетный обмен
- списком уровней `ControlLevels`. Пакет — буфер 16 байт; в запросе `setControlLevels`
- байт 0 = `count << 5`, байт 1 = `(total >> 1 & 0xf) | (index << 4)`, затем до 7 значений
- uint16 big-endian в байтах 2,4,6,8,10,12,14; для `levelType == 1` отдельная короткая форма
- (байт 0 = 1, три uint16 big-endian). Ответ `getControlLevels` (минимум 16 байт) разбирается
- похожим постраничным циклом. Точная семантика страниц/полей из кода надёжно не выводится.
-- `onFeatureReport`: таблица переходов `DAT_102974e7f` → `UNK_100381430` по событиям 0–4;
- тела обработчиков не читал.
+- `getControlLevels` (functions 5/10) and `setControlLevels` (functions 6/11): a multi-packet exchange of
+ a `ControlLevels` levels list. The packet is a 16-byte buffer; in the `setControlLevels` request
+ byte 0 = `count << 5`, byte 1 = `(total >> 1 & 0xf) | (index << 4)`, then up to 7 uint16 values
+ big-endian in bytes 2,4,6,8,10,12,14; for `levelType == 1` there is a separate short form
+ (byte 0 = 1, three uint16 big-endian). The `getControlLevels` response (at least 16 bytes) is parsed
+ by a similar paged loop. The exact page/field semantics cannot be reliably derived from the code.
+- `onFeatureReport`: jump table `DAT_102974e7f` → `UNK_100381430` for events 0–4;
+ the handler bodies were not read.

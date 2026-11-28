@@ -1,133 +1,133 @@
 # 0x8350 MicrophoneBlendAdjust
 
-Класс: `devio::Feature8350MicrophoneBlendAdjust` (синхронный).
+Class: `devio::Feature8350MicrophoneBlendAdjust` (synchronous).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта:
+Offsets are counted from byte 4 of the packet. Transport call:
 `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,0)`.
-Трасс (`xTrace2a`) в классе нет, поэтому имена полей ответа из кода не выводятся и помечены [?]. Все значения читаются как беззнаковые байты, если не указано иное.
+There are no traces (`xTrace2a`) in the class, so the response field names cannot be inferred from the code and are marked [?]. All values are read as unsigned bytes unless stated otherwise.
 
-## Функция 0 — getNumberOfSignals
+## Function 0 — getNumberOfSignals
 
-Запрос: параметров нет. Ответ (минимум 1 байт):
+Request: no parameters. Response (at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | numberOfSignals | — |
 
-## Функция 1 — getBlendLevel
+## Function 1 — getBlendLevel
 
-Сигнатура `getBlendLevel(int, int, int*, int*, bool*, int*)`. Запрос (`operator_new(2)`):
+Signature `getBlendLevel(int, int, int*, int*, bool*, int*)`. Request (`operator_new(2)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 [?] | — |
 | 1 | 1 | param_2 [?] | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_3 (level?) [?] | — |
 | 1 | 1 | out param_4 [?] | — |
 | 2 | 1 | out param_5 (bool, `!=0`) [?] | — |
 | 3 | 1 | out param_6 [?] | — |
 
-## Функция 2 — setBlendLevel
+## Function 2 — setBlendLevel
 
-Сигнатура `setBlendLevel(int, int, int, int*, int*, bool*, int*)`. Запрос (`operator_new(3)`):
+Signature `setBlendLevel(int, int, int, int*, int*, bool*, int*)`. Request (`operator_new(3)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 [?] | — |
 | 1 | 1 | param_2 [?] | — |
 | 2 | 1 | param_3 (level?) [?] | — |
 
-Ответ (порядок разбора нестандартный — bool берётся из байта 3):
+Response (the parsing order is non-standard — the bool is taken from byte 3):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_4 [?] | — |
 | 1 | 1 | out param_5 [?] | — |
 | 2 | 1 | out param_7 [?] | — |
 | 3 | 1 | out param_6 (bool, `!=0`) [?] | — |
 
-## Функция 3 — getModeChangeBtnCount
+## Function 3 — getModeChangeBtnCount
 
-Запрос: параметров нет. Ответ:
+Request: no parameters. Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | modeChangeBtnCount | — |
 
-## Функция 4 — getModeCount
+## Function 4 — getModeCount
 
-Сигнатура `getModeCount(int, int*, int*)`. Запрос (`operator_new(1)`):
+Signature `getModeCount(int, int*, int*)`. Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 [?] | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_2 [?] | — |
 | 1 | 1 | out param_3 [?] | — |
 
-## Функция 5 — getMode
+## Function 5 — getMode
 
-Сигнатура `getMode(int, int*, Mode*)`. Запрос (`operator_new(1)`):
+Signature `getMode(int, int*, Mode*)`. Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 [?] | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_2 [?] | — |
 | 1 | 1 | out Mode | — |
 
-## Функция 6 — setMode
+## Function 6 — setMode
 
-Сигнатура `setMode(int, Mode, int*, Mode*)`. анализ кода потеряла первый аргумент; в код приходят два байта запроса. Запрос (`operator_new(2)`):
+Signature `setMode(int, Mode, int*, Mode*)`. The code analysis lost the first argument; two request bytes arrive in the code. Request (`operator_new(2)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param (signalId?) [?] | — |
 | 1 | 1 | Mode | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param [?] | — |
 | 1 | 1 | out Mode | — |
 
-### Значения Mode (`getModeFromInt`)
+### Mode values (`getModeFromInt`)
 
-| Значение | Имя |
+| Value | Name |
 |---|---|
 | 0 | Microphone Gain |
 | 1 | Headphone Volume |
 | 2 | Sidetone Blend |
-| иное | `MODE_...` (по умолчанию) |
+| other | `MODE_...` (default) |
 
-## Уведомления (onFeatureReport)
+## Notifications (onFeatureReport)
 
-Нужен минимум 1 байт полезной нагрузки (иначе ошибка). Два события:
+At least 1 byte of payload is required (otherwise an error). Two events:
 
-- **Событие 1**: читаются байт 0 и байт 1 → два поля (uint, ushort) в `Report`. Имена [?].
+- **Event 1**: byte 0 and byte 1 are read → two fields (uint, ushort) in `Report`. Names [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | [?] | — |
 | 1 | 1 | [?] | — |
 
-- **Событие 0**: читаются байт 0, байт 1, байт 2 → три поля в `Report`. Имена [?].
+- **Event 0**: byte 0, byte 1, byte 2 are read → three fields in `Report`. Names [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | [?] | — |
 | 1 | 1 | [?] | — |

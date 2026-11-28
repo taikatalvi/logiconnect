@@ -1,53 +1,53 @@
 # 0x18A1 LEDState
 
-Класс: `devio::Feature18A1LEDState` (синхронный). Источник:.
+Class: `devio::Feature18A1LEDState` (synchronous). Source:.
 
-Синхронные вызовы идут через слот vtable `+0x18`. Смещения — от байта 4 пакета.
+Synchronous calls go through vtable slot `+0x18`. Offsets — from byte 4 of the packet.
 
-`LEDList` — это набор отдельных признаков по одному LED на бит (всего 30 LED, индексы 0–29).
+`LEDList` is a set of individual flags, one LED per bit (30 LEDs in total, indices 0–29).
 
-## Функция 0 — GetLEDList
+## Function 0 — GetLEDList
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужно минимум 5 байт). Каждый бит — отдельный LED:
+Response (at least 5 bytes needed). Each bit is a separate LED:
 
-| Смещение | Биты | LED (индекс в LEDList) | Порядок |
+| Offset | Bits | LED (index in LEDList) | Order |
 |---|---|---|---|
 | 0 | 0–5 | 0–5 | — |
-| 1 | — | не читается | — |
+| 1 | — | not read | — |
 | 2 | 0–7 | 6–13 | — |
 | 3 | 0–7 | 14–21 | — |
 | 4 | 0–7 | 22–29 | — |
 
-Байт 1 ответа пропускается; биты 6–7 байта 0 не используются.
+Byte 1 of the response is skipped; bits 6–7 of byte 0 are unused.
 
-## Функция 1 — GetLEDTestMode
+## Function 1 — GetLEDTestMode
 
-Запрос и разбор ответа идентичны функции 0 (та же раскладка бит на LED).
+Request and response parsing are identical to function 0 (the same bit-to-LED layout).
 
-## Функция 2 — SetLEDTestMode
+## Function 2 — SetLEDTestMode
 
-Запрос (буфер 5 байт). Биты LED в байтах 2–4 выставляются в цикле по 24 LED
+Request (5-byte buffer). The LED bits in bytes 2–4 are set in a loop over 24 LEDs
 (`param_1[6 + i]`, i = 0..23):
 
-| Смещение | Биты | LED (индекс в LEDList) | Порядок |
+| Offset | Bits | LED (index in LEDList) | Order |
 |---|---|---|---|
-| 0 | — | см. ниже [?] | — |
-| 1 | — | всегда 0 | — |
+| 0 | — | see below [?] | — |
+| 1 | — | always 0 | — |
 | 2 | 0–7 | 6–13 | — |
 | 3 | 0–7 | 14–21 | — |
 | 4 | 0–7 | 22–29 | — |
 
-Бит i (i = 0..23) идёт в байт `2 + (i >> 3)`, позиция `i & 7`.
-Ответ: не разбирается.
+Bit i (i = 0..23) goes into byte `2 + (i >> 3)`, position `i & 7`.
+Response: not decoded.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в этом классе отсутствует.
+This class has no `onFeatureReport`.
 
-## Не разобрано
+## Not decoded
 
-- Упаковка байта 0 запроса `SetLEDTestMode`: формируется побитовыми операциями с
- константой `DAT_102973c28` из полей `param_1[0]`, `param_1[1..4]` и `param_1[5]`
- (`param_1[5] << 5`); точное соответствие бит именам LED из кода не выводится.
+- Packing of byte 0 of the `SetLEDTestMode` request: formed by bitwise operations with
+ the constant `DAT_102973c28` from the fields `param_1[0]`, `param_1[1..4]` and `param_1[5]`
+ (`param_1[5] << 5`); the exact bit-to-LED-name correspondence cannot be derived from the code.

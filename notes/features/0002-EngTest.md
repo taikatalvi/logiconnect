@@ -1,33 +1,33 @@
 # 0x0002 EngTest
 
-Класс: `devio::Feature0002EngTest` (асинхронный).
+Class: `devio::Feature0002EngTest` (asynchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — sendTestCommand
+## Function 0 — sendTestCommand
 
-Сигнатура: `sendTestCommand(IIFeature0002EngTest::Command command, vector<Byte> data)`.
-Номер функции 0 виден в вызове слота `+0x38`.
+Signature: `sendTestCommand(IIFeature0002EngTest::Command command, vector<Byte> data)`.
+Function number 0 is visible in the call of slot `+0x38`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | command, big-endian |
-| 2 | 1 | длина data (младший байт размера вектора) |
-| 3 | длина data | data — байты как есть |
+| 2 | 1 | length of data (low byte of the vector size) |
+| 3 | length of data | data — bytes as is |
 
-Имена полей — по именам/типам аргументов метода; строки трассировки в методе нет.
-Значения перечисления `Command` в этом коде не встречаются.
+The field names are from the names/types of the method arguments; there is no trace string in the method.
+The values of the `Command` enumeration do not appear in this code.
 
-Ответ: не разбирается. Лямбда забирает вектор ответа, освобождает его и завершает
-`promise<void>`.
+Response: not parsed. The lambda takes the response vector, frees it, and completes
+the `promise<void>`.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.
 
-## Не разобрано
+## Not decoded
 
-- Нет (единственный метод разобран). Значения `Command` и формат `data` из этого класса
- не определить.
+- None (the only method is decoded). The `Command` values and the format of `data` cannot be
+ determined from this class.

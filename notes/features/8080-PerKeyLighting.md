@@ -1,109 +1,109 @@
 # 0x8080 PerKeyLighting
 
-Класс: `devio::Feature8080PerKeyLighting`. Содержит синхронные методы (через vtable `+0x18`)
-и асинхронные (`…Async`, через vtable `+0x38`, ответ разбирается в лямбдах).
+Class: `devio::Feature8080PerKeyLighting`. Contains synchronous methods (via vtable `+0x18`)
+and asynchronous ones (`…Async`, via vtable `+0x38`, the response is decoded in lambdas).
 
-Это НЕ то же, что `0x8081 PerKeyLighting` — отдельный класс с другим протоколом.
+This is NOT the same as `0x8081 PerKeyLighting` — a separate class with a different protocol.
 
-Смещения считаются от байта 4 пакета. Все асинхронные лямбды (SetKeyColorsAsync,
-SetAllKeysToColorAsync, FlushAsync) отбрасывают ответ (`promise<void>`) — это подтверждения.
-Цвета — сырые байты r, g, b (без байтсвопа). KeyType передаётся как 16-битное big-endian.
+Offsets are counted from byte 4 of the packet. All asynchronous lambdas (SetKeyColorsAsync,
+SetAllKeysToColorAsync, FlushAsync) discard the response (`promise<void>`) — these are confirmations.
+Colors are raw bytes r, g, b (without byteswap). KeyType is passed as 16-bit big-endian.
 
-## Функция 0 — GetInfo
+## Function 0 — GetInfo
 
-Сигнатура: `GetInfo(LightingInfo&)`. Запрос пустой.
+Signature: `GetInfo(LightingInfo&)`. Request empty.
 
-Ответ (ненулевой; читаются байты до смещения 6):
+Response (non-zero; bytes are read up to offset 6):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | fieldA [?] (у устройства с product id 0xc32b сбрасывается бит 1) | big-endian |
+| 0 | 2 | fieldA [?] (on a device with product id 0xc32b, bit 1 is cleared) | big-endian |
 | 3 | 2 | fieldB [?] | big-endian |
 | 5 | 2 | fieldC [?] | big-endian |
 
-Байт 2 не читается. Имена полей LightingInfo из кода не раскрыты [?].
+Byte 2 is not read. The LightingInfo field names are not revealed in the code [?].
 
-## Функция 1 — GetKeyTypeInfo
+## Function 1 — GetKeyTypeInfo
 
-Сигнатура: `GetKeyTypeInfo(KeyType, KeyTypeInfo&)`.
+Signature: `GetKeyTypeInfo(KeyType, KeyTypeInfo&)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | keyType | big-endian |
 
-Ответ (нужно минимум 4 байта, иначе errcode=2):
+Response (requires at least 4 bytes, otherwise errcode=2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | fieldA [?] | big-endian |
 | 2 | 1 | fieldB [?] | — |
 | 3 | 1 | fieldC [?] | — |
 | 4 | 1 | fieldD [?] | — |
 
-## Функция 2 — GetKeyColors
+## Function 2 — GetKeyColors
 
-Сигнатура: `GetKeyColors(KeyType, PersistenceOptions, std::vector<KeyColorCombination>&)`.
+Signature: `GetKeyColors(KeyType, PersistenceOptions, std::vector<KeyColorCombination>&)`.
 
-Многопакетное чтение: число ключей для keyType берётся через vtable `+0xb8`, затем в цикле
-по 14 ключей за пакет шлётся запрос:
+Multi-packet read: the number of keys for the keyType is obtained via vtable `+0xb8`, then in a loop
+of 14 keys per packet a request is sent:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | keyType | big-endian |
 | 2 | 2 | startIndex | big-endian |
 | 4 | 1 | persistenceOptions | — |
 
-Ответ: байты 0..3 — заголовок (эхо keyType и индекса), далее записи по 4 байта на ключ,
-начиная со смещения 4. Записи с keyID==0 пропускаются:
+Response: bytes 0..3 — header (echo of keyType and index), then records of 4 bytes per key,
+starting at offset 4. Records with keyID==0 are skipped:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4 | эхо: keyType (2, BE) + index (2, BE) | big-endian |
-| 4 | 4×N | записи KeyColorCombination: [keyID, r, g, b] (N≤14) | — |
+| 0 | 4 | echo: keyType (2, BE) + index (2, BE) | big-endian |
+| 4 | 4×N | KeyColorCombination records: [keyID, r, g, b] (N≤14) | — |
 
-## Функция 3 — SetKeyColors / SetKeyColorsAsync
+## Function 3 — SetKeyColors / SetKeyColorsAsync
 
-Сигнатура: `SetKeyColors(KeyType, std::vector<KeyColorCombination> const&)` (+ Async).
+Signature: `SetKeyColors(KeyType, std::vector<KeyColorCombination> const&)` (+ Async).
 
-Список `KeyColorCombination` предварительно пропускается через `c330Fix` (см. ниже). Затем
-по 14 записей за пакет формируется запрос; если записей больше — остаток досылается рекурсивно
+The `KeyColorCombination` list is first passed through `c330Fix` (see below). Then
+a request is formed from 14 records per packet; if there are more records, the remainder is sent recursively
 (sync: vtable `+0xd0`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | keyType | big-endian |
-| 2 | 2 | count — число записей в этом пакете | big-endian |
-| 4 | 4×count | записи [keyID, r, g, b] (count≤14, буфер до 60 байт) | — |
+| 2 | 2 | count — number of records in this packet | big-endian |
+| 4 | 4×count | records [keyID, r, g, b] (count≤14, buffer up to 60 bytes) | — |
 
-Ответ — подтверждение.
+Response — confirmation.
 
-## Функция 4 — SetAllKeysToColor / SetAllKeysToColorAsync
+## Function 4 — SetAllKeysToColor / SetAllKeysToColorAsync
 
-Сигнатура: `SetAllKeysToColor(KeyType, Byte r, Byte g, Byte b)` (+ Async). Запрос, 5 байт:
+Signature: `SetAllKeysToColor(KeyType, Byte r, Byte g, Byte b)` (+ Async). Request, 5 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | keyType | big-endian |
 | 2 | 1 | r | — |
 | 3 | 1 | g | — |
 | 4 | 1 | b | — |
 
-Ответ — подтверждение.
+Response — confirmation.
 
-## Функция 5 — FlushLEDS / FlushAsync
+## Function 5 — FlushLEDS / FlushAsync
 
-Сигнатура: `FlushLEDS` (+ `FlushAsync`). Запрос пустой, ответ — подтверждение.
-(`FlushAsync` имеет две лямбды — повтор/продолжение, обе отбрасывают ответ.)
+Signature: `FlushLEDS` (+ `FlushAsync`). Request empty, response — confirmation.
+(`FlushAsync` has two lambdas — retry/continuation, both discard the response.)
 
-## c330Fix (вспомогательный, не отдельная команда)
+## c330Fix (helper, not a separate command)
 
-Сигнатура: `c330Fix(KeyType, std::vector<KeyColorCombination> const&)`. Квирк конкретного
-устройства: если product id устройства (vtable `+0x48` → `+0xa8`) == `0xc330` и keyType == `0x40`,
-список фильтруется — остаются только записи с keyID ∈ {1, 2} (`firstByte - 1 < 2`); иначе
-возвращается копия списка как есть. Результат используется в SetKeyColors.
+Signature: `c330Fix(KeyType, std::vector<KeyColorCombination> const&)`. A quirk of a specific
+device: if the device's product id (vtable `+0x48` → `+0xa8`) == `0xc330` and keyType == `0x40`,
+the list is filtered — only records with keyID ∈ {1, 2} (`firstByte - 1 < 2`) remain; otherwise
+a copy of the list is returned as is. The result is used in SetKeyColors.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.

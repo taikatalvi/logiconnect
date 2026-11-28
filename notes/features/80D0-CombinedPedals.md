@@ -1,36 +1,36 @@
 # 0x80D0 CombinedPedals
 
-Класс: `devio::Feature80D0CombinedPedals` (синхронный, есть `onFeatureReport`).
+Class: `devio::Feature80D0CombinedPedals` (synchronous, has `onFeatureReport`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
-Строк трассировки нет.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+There are no trace strings.
 
-## Функция 0 — getCombinedPedals
+## Function 0 — getCombinedPedals
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 1 байт):
+Response (requires at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаг «объединённые педали» (читается бит 0) | — |
+| 0 | 1 | "combined pedals" flag (bit 0 is read) | — |
 
-## Функция 1 — setCombinedPedals
+## Function 1 — setCombinedPedals
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаг «объединённые педали» (bool) | — |
+| 0 | 1 | "combined pedals" flag (bool) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Нотификации — `onFeatureReport(event, data)`
+## Notifications — `onFeatureReport(event, data)`
 
-Номер события в коде не проверяется. Читается байт 0 полезной нагрузки, бит 0 —
-текущее состояние «объединённых педалей»; формируется `Event` (`Producer<Event>`).
+The event number is not checked in the code. Byte 0 of the payload is read, bit 0 is
+the current "combined pedals" state; an `Event` is formed (`Producer<Event>`).
 
-| Payload | Поле |
+| Payload | Field |
 |---|---|
-| смещение 0, бит 0 | флаг «объединённые педали» |
+| offset 0, bit 0 | "combined pedals" flag |

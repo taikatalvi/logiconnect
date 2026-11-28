@@ -1,70 +1,70 @@
 # 0x8330 MicrophonePolarPattern
 
-Класс: `devio::Feature8330MicrophonePolarPattern` (синхронный).
+Class: `devio::Feature8330MicrophonePolarPattern` (synchronous).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта:
+Offsets are counted from byte 4 of the packet. Transport call:
 `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,0)`.
 
-### Значения PolarPattern (`helperGetPatternName`, switch по id 1..4)
+### PolarPattern values (`helperGetPatternName`, switch over id 1..4)
 
-| id | Имя |
+| id | Name |
 |---|---|
 | 1 | Cardioid Stereo |
 | 2 | Cardioid Mono |
 | 3 | Bidirectional |
 | 4 | Omnidirectional |
 
-Декодирование байта в id (`getPatternIdFromByte`, тот же приём в get/set): если `(b-1) & 0xfc == 0` (т.е. `b ∈ {1,2,3,4}`), id = `b`, иначе `0` (недопустимо).
+Decoding a byte into an id (`getPatternIdFromByte`, the same technique in get/set): if `(b-1) & 0xfc == 0` (i.e. `b ∈ {1,2,3,4}`), id = `b`, otherwise `0` (invalid).
 
-## Функция 0 — getInfo
+## Function 0 — getInfo
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ: байт 0 — битовая маска поддерживаемых паттернов. За каждый установленный бит в выходной `vector<PolarPattern>` добавляется соответствующий id:
+Response: byte 0 — a bitmask of supported patterns. For each set bit, the corresponding id is added to the output `vector<PolarPattern>`:
 
-| Бит байта 0 | Добавляемый id | Паттерн |
+| Bit of byte 0 | Added id | Pattern |
 |---|---|---|
 | 0 (0x01) | 1 | Cardioid Stereo |
 | 1 (0x02) | 2 | Cardioid Mono |
 | 2 (0x04) | 3 | Bidirectional |
 | 3 (0x08) | 4 | Omnidirectional |
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | битовая маска поддерживаемых паттернов | — |
+| 0 | 1 | bitmask of supported patterns | — |
 
-## Функция 1 — getMicPolarPattern
+## Function 1 — getMicPolarPattern
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (байт 0 декодируется в id паттерна, см. выше):
+Response (byte 0 is decoded into a pattern id, see above):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | текущий PolarPattern (1..4, иначе 0) | — |
+| 0 | 1 | current PolarPattern (1..4, otherwise 0) | — |
 
-## Функция 2 — setMicPolarPattern
+## Function 2 — setMicPolarPattern
 
-Сигнатура `setMicPolarPattern(PolarPattern, PolarPattern*)`. Запрос (`operator_new(1)`):
+Signature `setMicPolarPattern(PolarPattern, PolarPattern*)`. Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | PolarPattern (значение id) | — |
+| 0 | 1 | PolarPattern (id value) | — |
 
-Ответ (эхо/подтверждение, байт 0 декодируется в id):
+Response (echo/confirmation, byte 0 is decoded into an id):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | установленный PolarPattern | — |
+| 0 | 1 | the set PolarPattern | — |
 
-## Уведомления (onFeatureReport)
+## Notifications (onFeatureReport)
 
-Событие 0 (`param_1 == 0`). Байт 0 декодируется тем же приёмом (`(b-1) & 0xfc == 0` → id = b, иначе 0) и кладётся в `Report` как текущий PolarPattern.
+Event 0 (`param_1 == 0`). Byte 0 is decoded by the same technique (`(b-1) & 0xfc == 0` → id = b, otherwise 0) and placed into `Report` as the current PolarPattern.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | PolarPattern (1..4) | — |
 
-## Прочее
+## Other
 
-Вспомогательные методы `helperGetIntFromPattern`, `helperGetPatternFromInt` — тривиальные преобразования enum↔int (тела по 8–20 байт), в протоколе не участвуют.
+The helper methods `helperGetIntFromPattern`, `helperGetPatternFromInt` are trivial enum↔int conversions (bodies of 8–20 bytes), not involved in the protocol.

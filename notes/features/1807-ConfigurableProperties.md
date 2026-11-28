@@ -1,102 +1,102 @@
 # 0x1807 ConfigurableProperties
 
-Класс: `devio::Feature1807ConfigurableProperties` (синхронный; команды через слот vtable +0x18).
+Class: `devio::Feature1807ConfigurableProperties` (synchronous; commands via vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Устройство близко к 0x0011 PropertyAccess: отдельные команды + составные методы-обёртки,
-которые их последовательно вызывают через vtable (+0xb0 getPropertyInfo, +0xb8 selectProperty,
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+The device is close to 0x0011 PropertyAccess: individual commands + composite wrapper methods
+that call them in sequence through the vtable (+0xb0 getPropertyInfo, +0xb8 selectProperty,
 +0xc0 readProperty, +0xc8 writeProperty).
 
-## Функция 0 — getPropertyInfo
+## Function 0 — getPropertyInfo
 
-Сигнатура: `getPropertyInfo(Byte id, bool& b1, bool& b2, bool& b3, unsigned short& size)`.
+Signature: `getPropertyInfo(Byte id, bool& b1, bool& b2, bool& b3, unsigned short& size)`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | идентификатор свойства (`id`) | — |
+| 0 | 1 | property identifier (`id`) | — |
 
-Ответ (нужно минимум 3 байта, иначе код ошибки 2):
+Response (at least 3 bytes needed, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | флаги: бит 2 → `b1`, бит 1 → `b2`, бит 0 → `b3` | — |
-| 1 | 2 | `size` — размер свойства в байтах | big-endian |
+| 0 | 1 | flags: bit 2 → `b1`, bit 1 → `b2`, bit 0 → `b3` | — |
+| 1 | 2 | `size` — property size in bytes | big-endian |
 
-Смысл флагов подтверждён текстами ошибок в составном `readProperty(Byte, vector&)`:
-- бит 0 = 0 → «The property is not supported»;
-- бит 1 = 0 → «The property is not present»;
-- бит 2 ≠ 0 → «The property is corrupted».
+The meaning of the flags is confirmed by the error texts in the composite `readProperty(Byte, vector&)`:
+- bit 0 = 0 → "The property is not supported";
+- bit 1 = 0 → "The property is not present";
+- bit 2 ≠ 0 → "The property is corrupted".
 
-## Функция 1 — selectProperty
+## Function 1 — selectProperty
 
-Сигнатура: `selectProperty(Byte id, unsigned short arg2, unsigned short arg3)`.
+Signature: `selectProperty(Byte id, unsigned short arg2, unsigned short arg3)`.
 
-Запрос (5 байт):
+Request (5 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | идентификатор свойства (`id`) | — |
-| 1 | 2 | `arg2` — по смыслу смещение чтения [?] (составные методы передают 0) | big-endian |
-| 3 | 2 | `arg3` [?] (составные методы передают 0) | big-endian |
+| 0 | 1 | property identifier (`id`) | — |
+| 1 | 2 | `arg2` — inferred to be the read offset [?] (composite methods pass 0) | big-endian |
+| 3 | 2 | `arg3` [?] (composite methods pass 0) | big-endian |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 2 — readProperty
+## Function 2 — readProperty
 
-Сигнатура: `readProperty(std::vector<Byte>& out)`.
+Signature: `readProperty(std::vector<Byte>& out)`.
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ: весь блок параметров ответа копируется в `out` как есть, без проверки длины.
+Response: the entire response parameter block is copied into `out` as is, without a length check.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | до конца ответа | очередная порция данных выбранного свойства | — |
+| 0 | to end of response | next chunk of data for the selected property | — |
 
-## Функция 3 — writeProperty
+## Function 3 — writeProperty
 
-Сигнатура: `writeProperty(std::vector<Byte> const& data)`.
+Signature: `writeProperty(std::vector<Byte> const& data)`.
 
-Запрос: байты `data` копируются как есть.
+Request: the bytes of `data` are copied as is.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | длина data | записываемые байты | — |
+| 0 | length of data | bytes to write | — |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Функция 4 — deleteProperty
+## Function 4 — deleteProperty
 
-Сигнатура: `deleteProperty(Byte id)`.
+Signature: `deleteProperty(Byte id)`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | идентификатор свойства (`id`) | — |
+| 0 | 1 | property identifier (`id`) | — |
 
-Ответ: не разбирается.
+Response: not decoded.
 
-## Составной метод readProperty(Byte id, vector& out)
+## Composite method readProperty(Byte id, vector& out)
 
-Собственных команд не шлёт:
-1. `getPropertyInfo(id)` → флаги и `size`; при bit0=0/bit1=0/bit2≠0 — ошибка (тексты выше).
+Sends no commands of its own:
+1. `getPropertyInfo(id)` → flags and `size`; on bit0=0/bit1=0/bit2≠0 — error (texts above).
 2. `selectProperty(id, 0, 0)`.
-3. Цикл, пока остаток `size` не 0: `readProperty(chunk)`; берётся `min(остаток, 16)` байт,
- дописывается в `out`, остаток уменьшается.
+3. Loop until the remaining `size` is 0: `readProperty(chunk)`; takes `min(remaining, 16)` bytes,
+ appends to `out`, decreases the remainder.
 
-## Составной метод writeProperty(Byte id, vector const& data)
+## Composite method writeProperty(Byte id, vector const& data)
 
-1. `getPropertyInfo(id)` → при bit0=0 ошибка «The property is not supported».
+1. `getPropertyInfo(id)` → on bit0=0 error "The property is not supported".
 2. `selectProperty(id, 0, 0)`.
-3. Цикл: отправка `data` кусками по 16 байт через `writeProperty(chunk)`.
+3. Loop: send `data` in 16-byte chunks via `writeProperty(chunk)`.
 
-## Уведомления
+## Notifications
 
-Обработчика `onFeatureReport` в классе нет.
+The class has no `onFeatureReport` handler.
 
-## Не разобрано
+## Not decoded
 
-- Точный смысл `arg2`/`arg3` в `selectProperty` (в коде встречается только значение 0).
+- Exact meaning of `arg2`/`arg3` in `selectProperty` (only the value 0 appears in the code).

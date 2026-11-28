@@ -1,87 +1,87 @@
 # 0x1B07 SpecialMouse
 
-Класс: `devio::Feature1B07SpecialMouse` (асинхронный, команды через слот vtable `+0x38`,
-разбор ответа — в лямбдах).
+Class: `devio::Feature1B07SpecialMouse` (asynchronous, commands through vtable slot `+0x38`,
+response parsing in lambdas).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Номера функций совпадают с notes/02 (0..3).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+The function numbers match notes/02 (0..3).
 
-## Функция 0 — GetCapabilities
+## Function 0 — GetCapabilities
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужен минимум 1 байт, иначе код ошибки 2) — два бита байта 0:
+Response (needs at least 1 byte, otherwise error code 2) — two bits of byte 0:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 бит (бит 0) | cap0 [?] | — |
-| 0 | 1 бит (бит 1) | cap1 [?] | — |
+| 0 | 1 bit (bit 0) | cap0 [?] | — |
+| 0 | 1 bit (bit 1) | cap1 [?] | — |
 
-## Функция 1 — GetSupportedCIDList
+## Function 1 — GetSupportedCIDList
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | index — стартовое смещение в списке | — |
+| 0 | 1 | index — start offset in the list | — |
 
-Ответ (нужен минимум 16 байт, иначе код ошибки 2):
+Response (needs at least 16 bytes, otherwise error code 2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 16 | cidBytes — 16 сырых байт списка CID (копируются в `vector<unsigned char>`) | — |
+| 0 | 16 | cidBytes — 16 raw bytes of the CID list (copied into `vector<unsigned char>`) | — |
 
-## Функция 2 — SetMouseReporting
+## Function 2 — SetMouseReporting
 
-Принимает структуру `MouseReporting` (ushort по смещению 0, байт по смещению 2).
+Accepts a `MouseReporting` structure (ushort at offset 0, byte at offset 2).
 
-Запрос (3 байта):
+Request (3 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 2 | controlId (cid) | big-endian |
-| 2 | 1 | reporting — байт флагов | — |
-
-Ответ (лямбда, нужно минимум 3 байта): проверяет эхо — cid (0–1, big-endian) и байт 2
-должны совпасть с отправленными; собственных выходных полей нет.
-
-## Функция 3 — GetMouseReporting
-
-Запрос:
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | controlId (cid) | big-endian |
+| 2 | 1 | reporting — flag byte | — |
 
-Ответ (лямбда, нужно минимум 3 байта, иначе код ошибки 2):
+Response (lambda, needs at least 3 bytes): checks the echo — the cid (0–1, big-endian) and byte 2
+must match what was sent; it has no output fields of its own.
 
-| Смещение | Размер | Поле | Порядок байт |
+## Function 3 — GetMouseReporting
+
+Request:
+
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | controlId (cid) — должен совпасть с запросом, иначе ошибка | big-endian |
-| 2 | 1 | reporting — байт флагов | — |
+| 0 | 2 | controlId (cid) | big-endian |
 
-## Уведомления
+Response (lambda, needs at least 3 bytes, otherwise error code 2):
 
-`onFeatureReport(int event, data)` — два номера события, оба порождают событие
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 2 | controlId (cid) — must match the request, otherwise error | big-endian |
+| 2 | 1 | reporting — flag byte | — |
+
+## Notifications
+
+`onFeatureReport(int event, data)` — two event numbers, both producing the event
 `IIFeature1B07SpecialMouse::Report`.
 
 ### event 0 — RawXYReport
 
-Нужно минимум 4 байта:
+Needs at least 4 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | x [?] | big-endian |
 | 2 | 2 | y [?] | big-endian |
 
 ### event 1 — RawWheelReport
 
-Нужно минимум 3 байта:
+Needs at least 3 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | нижние 4 бита (биты 0–3) | field0 [?] (счётчик/направление колеса) | — |
-| 0 | бит 4 | flag [?] | — |
+| 0 | low 4 bits (bits 0–3) | field0 [?] (wheel count/direction) | — |
+| 0 | bit 4 | flag [?] | — |
 | 1 | 2 | value [?] | big-endian |
 
-Имена полей x/y/value/flag даны по смыслу (в трассировке отдельные поля не названы) [?].
+The field names x/y/value/flag are given by inference (the individual fields are not named in the trace) [?].

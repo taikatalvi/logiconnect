@@ -1,21 +1,21 @@
 # 0x1805 OOBState
 
-Класс: `devio::Feature1805OOBState` (синхронный; команда через слот vtable +0x18).
+Class: `devio::Feature1805OOBState` (synchronous; command via vtable slot +0x18).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — SetOobState
+## Function 0 — SetOobState
 
-Сигнатура: `SetOobState`. Номер функции 0 жёстко зашит в вызове слота +0x18.
+Signature: `SetOobState`. Function number 0 is hard-coded in the slot +0x18 call.
 
-Запрос: без параметров (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ: не разбирается. Проверяется только успех команды.
+Response: not decoded. Only the command's success is checked.
 
-## Уведомления
+## Notifications
 
-Обработчика `onFeatureReport` в классе нет.
+The class has no `onFeatureReport` handler.
 
-## Не разобрано
+## Not decoded
 
-- Нет (единственный метод разобран).
+- None (the only method is decoded).

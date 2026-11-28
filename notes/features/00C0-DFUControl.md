@@ -1,28 +1,28 @@
 # 0x00C0 DFUControl
 
-Класс: `devio::Feature00c0DFUControl` (синхронный).
+Class: `devio::Feature00c0DFUControl` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — SetDFUMode
+## Function 0 — SetDFUMode
 
-Вызов через слот vtable `+0x18` (синхронный запрос-ответ), номер функции 0.
+Call via vtable slot `+0x18` (synchronous request-response), function number 0.
 
-Запрос (3 байта):
+Request (3 bytes):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 3 | константа `44 46 55` (ASCII `DFU`); в коде — 16-битная запись `0x4644` (little-endian) и байт `0x55` |
+| 0 | 3 | constant `44 46 55` (ASCII `DFU`); in the code — a 16-bit write `0x4644` (little-endian) and the byte `0x55` |
 
-Ответ: буфер ответа принимается, но ни один байт не читается.
+Response: the response buffer is accepted, but not a single byte is read.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет. Есть `onUnexpectedResponse(func, swid, data)`: пишет строку
-трассировки `onUnexpectedResponse(func=%d, swid=0x%x)` и передаёт подписчикам
-`IIFeature00c0DFUControl::ConfigReport` номер функции и копию байтов ответа целиком, без разбора
-полей. Имя метода подписчика в строке обрезано (`IFeature00c0DFUControl::ConfigRe…t`) [?].
+There is no `onFeatureReport` in the class. There is `onUnexpectedResponse(func, swid, data)`: it writes the trace
+string `onUnexpectedResponse(func=%d, swid=0x%x)` and passes to the subscribers of
+`IIFeature00c0DFUControl::ConfigReport` the function number and a copy of the response bytes in full, without parsing
+the fields. The subscriber method name in the string is truncated (`IFeature00c0DFUControl::ConfigRe…t`) [?].
 
-## Не разобрано
+## Not decoded
 
-- Нет.
+- None.

@@ -1,93 +1,93 @@
 # 0x0009 Subdevices
 
-Класс: `devio::Feature0009Subdevices` (в основном синхронный; `discover_async` — асинхронный).
+Class: `devio::Feature0009Subdevices` (mostly synchronous; `discover_async` — asynchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Строк трассировки с именами полей у функций 0–2 нет; имена взяты из сигнатур методов.
-Единственная строка с именами — в обработчике события: `index %u, known=%d, on=%d, maxpacket=%u`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+Functions 0–2 have no trace strings with field names; the names are taken from the method signatures.
+The only string with names is in the event handler: `index %u, known=%d, on=%d, maxpacket=%u`.
 
-## Функция 0 — getInfo
+## Function 0 — getInfo
 
-Сигнатура: `getInfo(unsigned char*, IIFeature0009Subdevices::DeviceFlags*)`.
+Signature: `getInfo(unsigned char*, IIFeature0009Subdevices::DeviceFlags*)`.
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ (нужно минимум 2 байта, иначе возврат false):
+Response (at least 2 bytes required, otherwise returns false):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | первый выходной параметр `unsigned char*`; имени в коде нет — по смыслу число подустройств [?] | — |
-| 1 | 1 | `DeviceFlags`: бит 6 → первое поле структуры (байт 0), бит 7 → второе поле (байт 1); остальные биты отбрасываются | — |
+| 0 | 1 | the first output parameter `unsigned char*`; there is no name in the code — inferred to be the number of subdevices [?] | — |
+| 1 | 1 | `DeviceFlags`: bit 6 → first field of the structure (byte 0), bit 7 → second field (byte 1); the remaining bits are discarded | — |
 
-Имена двух флагов `DeviceFlags` из кода не видны [?].
+The names of the two `DeviceFlags` flags are not visible from the code [?].
 
-## Функция 1 — getSubdeviceInfo
+## Function 1 — getSubdeviceInfo
 
-Сигнатура: `getSubdeviceInfo(unsigned char, IIFeature0009Subdevices::SubdeviceFlags*, unsigned char*)`.
+Signature: `getSubdeviceInfo(unsigned char, IIFeature0009Subdevices::SubdeviceFlags*, unsigned char*)`.
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | индекс подустройства (первый аргумент; «index» — по аналогии с событием 0) | — |
+| 0 | 1 | subdevice index (first argument; "index" — by analogy with event 0) | — |
 
-Ответ (нужно минимум 2 байта, иначе возврат false):
+Response (at least 2 bytes required, otherwise returns false):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `SubdeviceFlags` — четыре отдельных признака: бит 4 → поле 0, бит 5 → поле 1, бит 6 → поле 2, бит 7 → поле 3 (каждое поле — один байт структуры) | — |
-| 1 | 1 | третий выходной параметр `unsigned char*`; имени в коде нет — по аналогии с событием 0, вероятно, maxpacket [?] | — |
+| 0 | 1 | `SubdeviceFlags` — four separate attributes: bit 4 → field 0, bit 5 → field 1, bit 6 → field 2, bit 7 → field 3 (each field is one byte of the structure) | — |
+| 1 | 1 | the third output parameter `unsigned char*`; there is no name in the code — by analogy with event 0, probably maxpacket [?] | — |
 
-Имена четырёх флагов из этого метода не видны. В событии 0 та же раскладка битов, и там
-трассировка упоминает `known` и `on` — какой бит какому имени соответствует, однозначно не видно [?].
+The names of the four flags are not visible from this method. In event 0 the same bit layout is used, and there
+the trace mentions `known` and `on` — which bit corresponds to which name is not unambiguously visible [?].
 
-## Функция 2 — discover / discover_async
+## Function 2 — discover / discover_async
 
-`discover` — синхронный (слот +0x18), `discover_async` — асинхронный (слот +0x38).
+`discover` — synchronous (slot +0x18), `discover_async` — asynchronous (slot +0x38).
 
-Запрос: без параметров.
+Request: no parameters.
 
-Ответ: не разбирается. Лямбда `discover_async` забирает вектор ответа и освобождает его, не
-читая (трассировка: `completed`, затем `success`). Результаты приходят событиями (см. ниже).
+Response: not parsed. The `discover_async` lambda takes the response vector and frees it without
+reading (trace: `completed`, then `success`). The results arrive as events (see below).
 
-## Уведомления (onFeatureReport)
+## Notifications (onFeatureReport)
 
-Номер события приходит в метод уже готовым аргументом (`int`); здесь он из байта 3 не
-вычисляется. Обрабатывается только событие 0, для остальных — трассировка `unexpected id`.
+The event number arrives in the method already as a ready argument (`int`); here it is not
+computed from byte 3. Only event 0 is handled, for the rest — trace `unexpected id`.
 
-### Событие 0 — состояние подустройства (`IIFeature0009Subdevices::Event`)
+### Event 0 — subdevice state (`IIFeature0009Subdevices::Event`)
 
-Проверка длины: меньше 2 байт → `too small`. При этом байт 2 читается без отдельной
-проверки (проверка только на 2 байта).
+Length check: fewer than 2 bytes → `too small`. In doing so byte 2 is read without a separate
+check (the check is only for 2 bytes).
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | index (номер подустройства) | — |
-| 1 | 1 | флаги, раскладка как у `SubdeviceFlags`: бит 4 → поле 0, бит 5 → поле 1, бит 6 → поле 2, бит 7 → поле 3 | — |
-| 2 | 1 | maxpacket [?] — имя из строки трассировки по порядку аргументов; сами аргументы трассировки в коде не видны | — |
+| 0 | 1 | index (subdevice number) | — |
+| 1 | 1 | flags, layout as in `SubdeviceFlags`: bit 4 → field 0, bit 5 → field 1, bit 6 → field 2, bit 7 → field 3 | — |
+| 2 | 1 | maxpacket [?] — name from the trace string by argument order; the trace arguments themselves are not visible in the code | — |
 
-Что делается с данными:
+What is done with the data:
 
-- В событие `Event` кладутся байт 0 и четыре флага из байта 1 (байт 2 в `Event` не попадает).
-- Если хаб включён (флаг `this+0x170`, ставится в `enable_hub`) и у устройства есть accessory bus,
- вызывается метод шины с аргументами: index, бит 7 байта 1 (дважды — на двух соседних
- позициях), некий идентификатор устройства, строка `"Accessory #" + index`, байт 2, 0.
- То есть шине из флагов передаётся только бит 7.
-- Иначе трассировка `hub not enabled` либо `not an accessory bus`; событие `Event` порождается
- в любом случае.
+- Byte 0 and the four flags from byte 1 are put into the `Event` event (byte 2 does not go into `Event`).
+- If the hub is enabled (flag `this+0x170`, set in `enable_hub`) and the device has an accessory bus,
+ the bus method is called with the arguments: index, bit 7 of byte 1 (twice — at two adjacent
+ positions), some device identifier, the string `"Accessory #" + index`, byte 2, 0.
+ That is, only bit 7 is passed to the bus from the flags.
+- Otherwise the trace `hub not enabled` or `not an accessory bus`; the `Event` event is generated
+ in any case.
 
-## Методы без собственных команд
+## Methods without own commands
 
-- `enable_hub` — номер функции в `notes/02-feature-functions.md` помечен `?`, и это верно:
- HID++-команду сам не шлёт. Просит устройство стать хабом (метод объекта устройства, vtable
- +0x210), выставляет флаг `this+0x170`, подписывается на запросы переэнумерации и вызывает
- виртуальный метод +0xe0 (трассировка: `initial device enumeration`; судя по тому, что
- результат — `future<void>`, это `discover_async` [?]).
-- `disable_hub` — тоже без команды: снимает хаб (vtable устройства +0x218) и сбрасывает флаг.
-- `onReenumerate` — вызывает тот же виртуальный метод +0xe0 и игнорирует результат.
+- `enable_hub` — the function number in `notes/02-feature-functions.md` is marked `?`, and this is correct:
+ it does not send a HID++ command itself. It asks the device to become a hub (device object method, vtable
+ +0x210), sets the flag `this+0x170`, subscribes to reenumeration requests, and calls
+ virtual method +0xe0 (trace: `initial device enumeration`; judging by the fact that
+ the result is `future<void>`, this is `discover_async` [?]).
+- `disable_hub` — also without a command: it unsets the hub (device vtable +0x218) and clears the flag.
+- `onReenumerate` — calls the same virtual method +0xe0 and ignores the result.
 
-## Не разобрано
+## Not decoded
 
-- Имена флагов `DeviceFlags` (функция 0) и `SubdeviceFlags` (функция 1, событие 0).
-- Соответствие `known` / `on` из трассировки конкретным битам байта 1 события.
-- Смысл байта 0 ответа функции 0 и байта 1 ответа функции 1 (имён в коде нет).
+- The names of the `DeviceFlags` flags (function 0) and `SubdeviceFlags` (function 1, event 0).
+- The correspondence of `known` / `on` from the trace to specific bits of byte 1 of the event.
+- The meaning of byte 0 of the function 0 response and byte 1 of the function 1 response (there are no names in the code).

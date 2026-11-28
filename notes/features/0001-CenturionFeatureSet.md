@@ -1,25 +1,25 @@
 # 0x0001 CenturionFeatureSet
 
-Класс: `devio::Feature0001CenturionFeatureSet`.
+Class: `devio::Feature0001CenturionFeatureSet`.
 
-В файле есть только конструктор (@ 1004bfcfc) и деструкторы. Собственных методов с
-запросами/ответами нет.
+The file contains only a constructor (@ 1004bfcfc) and destructors. There are no
+own methods with requests/responses.
 
-Что видно из конструктора:
+What is visible from the constructor:
 
-- сначала ставятся таблицы виртуальных функций `Feature0001FeatureSet`
- (`PTR__Feature0001FeatureSet_…`), затем они заменяются на
- `PTR__Feature0001CenturionFeatureSet_…`; поля инициализируются так же, как в конструкторе
- `Feature0001FeatureSet` (тот же кэш-дерево по `+0xf0..+0x100`, тот же executor). То есть
- класс — наследник `Feature0001FeatureSet`;
-- какие именно виртуальные методы переопределены, в коде не видно (таблицы
- vtable в выгрузку не попали) [?].
+- first the virtual function tables of `Feature0001FeatureSet`
+ (`PTR__Feature0001FeatureSet_…`) are set, then they are replaced with
+ `PTR__Feature0001CenturionFeatureSet_…`; the fields are initialized the same way as in the
+ constructor of `Feature0001FeatureSet` (the same cache tree at `+0xf0..+0x100`, the same executor).
+ That is, the class is a subclass of `Feature0001FeatureSet`;
+- which virtual methods exactly are overridden is not visible in the code (the vtable
+ tables did not make it into the dump) [?].
 
-Вероятно, протокольная часть целиком берётся из `Feature0001FeatureSet` — там есть
-отдельная ветка для значения протокола 4 (ответ `GetFeatureId` с несколькими записями,
-поправка счётчика в `GetCount`), см. `0001-FeatureSet.md`. Что значение 4 — это именно
-Centurion, в коде этих классов напрямую не подтверждается [?].
+The protocol part is probably taken entirely from `Feature0001FeatureSet` — there is a
+separate branch there for protocol value 4 (the `GetFeatureId` response with multiple records,
+a counter adjustment in `GetCount`), see `0001-FeatureSet.md`. That value 4 is specifically
+Centurion is not directly confirmed in the code of these classes [?].
 
-## Не разобрано
+## Not decoded
 
-- Все функции: собственных тел методов в коде нет.
+- All functions: there are no own method bodies in the code.

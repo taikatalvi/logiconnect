@@ -1,39 +1,39 @@
 # 0x1A01 3DSensor
 
-Класс: `devio::Feature1A013DSensor` (синхронный). Вызовы через слот vtable `+0x18`, номер функции — второй аргумент.
+Class: `devio::Feature1A013DSensor` (synchronous). Calls through vtable slot `+0x18`, the function number is the second argument.
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Имена полей в коде отсутствуют (нет трассировочных строк), поэтому указаны только типы и порядок байт; назначение помечено [?].
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+There are no field names in the code (no trace strings), so only the types and byte order are given; the purpose is marked [?].
 
-## Функция 0 — SetParameters
+## Function 0 — SetParameters
 
-Сигнатура: `SetParameters(Byte, Byte, short, Byte, Byte, short, short, short)`.
-Ответ только проверяется на минимальную длину 12 байт (поля не разбираются).
+Signature: `SetParameters(Byte, Byte, short, Byte, Byte, short, short, short)`.
+The response is only checked for a minimum length of 12 bytes (the fields are not decoded).
 
-Запрос (буфер 12 байт):
+Request (12-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | аргумент 1 (Byte) [?] | — |
-| 1 | 1 | аргумент 2 (Byte) [?] | — |
-| 2 | 2 | аргумент 3 (short) [?] | big-endian |
-| 4 | 1 | аргумент 4 (Byte) [?] | — |
-| 5 | 1 | аргумент 5 (Byte) [?] | — |
-| 6 | 2 | аргумент 6 (short) [?] | big-endian |
-| 8 | 2 | аргумент 7 (short) [?] | big-endian |
-| 10 | 2 | аргумент 8 (short) [?] | big-endian |
+| 0 | 1 | argument 1 (Byte) [?] | — |
+| 1 | 1 | argument 2 (Byte) [?] | — |
+| 2 | 2 | argument 3 (short) [?] | big-endian |
+| 4 | 1 | argument 4 (Byte) [?] | — |
+| 5 | 1 | argument 5 (Byte) [?] | — |
+| 6 | 2 | argument 6 (short) [?] | big-endian |
+| 8 | 2 | argument 7 (short) [?] | big-endian |
+| 10 | 2 | argument 8 (short) [?] | big-endian |
 
-## Функция 1 — GetParameters
+## Function 1 — GetParameters
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | фиксированный 0 [?] | — |
+| 0 | 1 | fixed 0 [?] | — |
 
-Ответ (минимум 11 байт):
+Response (at least 11 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | Byte [?] | — |
 | 1 | 2 | short [?] | big-endian |
@@ -43,85 +43,85 @@
 | 7 | 2 | short [?] | big-endian |
 | 9 | 2 | short [?] | big-endian |
 
-Структура ответа соответствует аргументам `SetParameters`.
+The response structure matches the `SetParameters` arguments.
 
-## Функция 2 — GetNumOfModes
+## Function 2 — GetNumOfModes
 
-Запрос (буфер 1 байт, фиксированный 0).
+Request (1-byte buffer, fixed 0).
 
-Ответ (минимум 1 байт):
+Response (at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | число режимов [?] | — |
+| 0 | 1 | number of modes [?] | — |
 
-## Функция 3 — SetMode
+## Function 3 — SetMode
 
-Сигнатура: `SetMode(Byte)`. Ответ не разбирается.
+Signature: `SetMode(Byte)`. The response is not decoded.
 
-Запрос (буфер 1 байт):
+Request (1-byte buffer):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | номер режима | — |
+| 0 | 1 | mode number | — |
 
-## Функция 4 — Get3DSensorState
+## Function 4 — Get3DSensorState
 
-Запрос (буфер 1 байт, фиксированный 0).
+Request (1-byte buffer, fixed 0).
 
-Ответ (минимум 1 байт):
+Response (at least 1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | состояние сенсора [?] | — |
+| 0 | 1 | sensor state [?] | — |
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
 `onFeatureReport(int event, vector<Byte> const&)` @ `1003a53dc`.
 
-Смещения считаются от начала вектора (`begin`), т.е. от первого байта полезной нагрузки (заголовок уже снят вызывающей стороной).
+Offsets are counted from the start of the vector (`begin`), i.e. from the first byte of the payload (the header is already stripped by the caller).
 
-### Общая механика распаковки
+### General unpacking mechanics
 
-- **Проверка длины (одна на все ветки):** `size(vector) < 8` → выход, ни один отчёт не создаётся. Минимум — 8 байт.
-- **Ветвление только по `event` (аргумент вызывающего), не по конфигурации/режиму.** Распаковка не читает ни одного поля `this`: сохранённый режим (`SetMode`/`SetParameters`) на разбор полезной нагрузки здесь не влияет. `SetMode` лишь отправляет пакет (функция 3) и ничего не кэширует в объекте.
-- **Маршрутизация:**
+- **Length check (one for all branches):** `size(vector) < 8` → exit, no report is created. Minimum — 8 bytes.
+- **Branching only by `event` (the caller's argument), not by configuration/mode.** Unpacking reads none of `this`'s fields: the stored mode (`SetMode`/`SetParameters`) does not affect the payload parsing here. `SetMode` only sends a packet (function 3) and caches nothing in the object.
+- **Routing:**
  - `event == 2` → `Notif2Report`;
  - `event == 1` → `Notif1Report`;
  - `event == 0` → `RawXYZReport`;
- - **любое другое значение** (3, 4, …) → переход на выход, отчёт не создаётся (прежняя формулировка «прочие события, включая 0» была неверной — ветку Raw даёт строго `event == 0`).
-- **Знаковость и порядок байт:** каждое поле читается как `ushort` (беззнаковое 16-битное) и переворачивается `x>>8 | x<<8` — это обычный скалярный BE→host своп, по два байта на поле. Таким образом на проводе — **big-endian unsigned 16-bit**. NEON/векторных операций нет (ср. прецедент 0x8123): здесь каждое поле читается и переворачивается отдельной скалярной парой инструкций.
-- Имён полей в бинаре нет: строки `s_Feature1A013DSensor__Notif2Repor…` и т.п. — это трассировочные метки колбэков (`Feature1A013DSensor::Notif2Report::onNotif2`, `…::onNotif1`, `RawXYZReport::onRawXYZReport`), а не названия полей. Поэтому назначение полей помечено `[?]`, кроме X/Y/Z, которые следуют из имени типа `RawXYZReport`.
+ - **any other value** (3, 4, …) → jump to exit, no report is created (the previous wording "other events, including 0" was wrong — the Raw branch is given strictly by `event == 0`).
+- **Signedness and byte order:** each field is read as `ushort` (unsigned 16-bit) and reversed `x>>8 | x<<8` — this is an ordinary scalar BE→host swap, two bytes per field. Thus on the wire — **big-endian unsigned 16-bit**. There are no NEON/vector operations (cf. the 0x8123 precedent): here each field is read and reversed by a separate scalar pair of instructions.
+- There are no field names in the binary: the strings `s_Feature1A013DSensor__Notif2Repor…` etc. are trace labels of the callbacks (`Feature1A013DSensor::Notif2Report::onNotif2`, `…::onNotif1`, `RawXYZReport::onRawXYZReport`), not field names. So the field purposes are marked `[?]`, except X/Y/Z, which follow from the type name `RawXYZReport`.
 
-### Событие 2 → `Notif2Report` (5 полей, читается 10 байт)
+### Event 2 → `Notif2Report` (5 fields, 10 bytes read)
 
-Внимание: ветка читает 5 полей (смещения 0…9, т.е. 10 байт) при гарантии только 8 байт из общей проверки. 5-е поле (смещение 8) может читаться за пределами минимального 8-байтного буфера.
+Note: the branch reads 5 fields (offsets 0…9, i.e. 10 bytes) with only 8 bytes guaranteed by the common check. The 5th field (offset 8) may be read beyond the minimum 8-byte buffer.
 
-| Смещение | Размер | Поле | Знаковость | Порядок байт |
+| Offset | Size | Field | Signedness | Byte order |
 |---|---|---|---|---|
-| 0 | 2 | поле 1 [?] | unsigned | big-endian |
-| 2 | 2 | поле 2 [?] | unsigned | big-endian |
-| 4 | 2 | поле 3 [?] | unsigned | big-endian |
-| 6 | 2 | поле 4 [?] | unsigned | big-endian |
-| 8 | 2 | поле 5 [?] | unsigned | big-endian |
+| 0 | 2 | field 1 [?] | unsigned | big-endian |
+| 2 | 2 | field 2 [?] | unsigned | big-endian |
+| 4 | 2 | field 3 [?] | unsigned | big-endian |
+| 6 | 2 | field 4 [?] | unsigned | big-endian |
+| 8 | 2 | field 5 [?] | unsigned | big-endian |
 
-### Событие 1 → `Notif1Report` (3 поля, читается 6 байт)
+### Event 1 → `Notif1Report` (3 fields, 6 bytes read)
 
-| Смещение | Размер | Поле | Знаковость | Порядок байт |
+| Offset | Size | Field | Signedness | Byte order |
 |---|---|---|---|---|
-| 0 | 2 | поле 1 [?] | unsigned | big-endian |
-| 2 | 2 | поле 2 [?] | unsigned | big-endian |
-| 4 | 2 | поле 3 [?] | unsigned | big-endian |
+| 0 | 2 | field 1 [?] | unsigned | big-endian |
+| 2 | 2 | field 2 [?] | unsigned | big-endian |
+| 4 | 2 | field 3 [?] | unsigned | big-endian |
 
-### Событие 0 → `RawXYZReport` (3 поля, читается 6 байт)
+### Event 0 → `RawXYZReport` (3 fields, 6 bytes read)
 
-| Смещение | Размер | Поле | Знаковость | Порядок байт |
+| Offset | Size | Field | Signedness | Byte order |
 |---|---|---|---|---|
 | 0 | 2 | X [?] | unsigned | big-endian |
 | 2 | 2 | Y [?] | unsigned | big-endian |
 | 4 | 2 | Z [?] | unsigned | big-endian |
 
-### Что не вытаскивается
+### What is not extracted
 
-- **Назначение полей 1–5 / X-Y-Z.** В коде нет трассировочных строк с именами полей (есть только имена типов отчётов), поэтому семантика осей/флагов не восстанавливается — помечено `[?]`.
-- **Знаковость на уровне API.** Хранение идёт в `ushort`-слоты структуры отчёта; потребитель (`Producer<…>::produce`) может интерпретировать их как знаковые координаты, но в самом `onFeatureReport` это не видно.
+- **Purpose of fields 1–5 / X-Y-Z.** There are no trace strings with field names in the code (only report type names), so the semantics of the axes/flags cannot be recovered — marked `[?]`.
+- **Signedness at the API level.** Storage goes into the `ushort` slots of the report structure; the consumer (`Producer<…>::produce`) may interpret them as signed coordinates, but this is not visible in `onFeatureReport` itself.

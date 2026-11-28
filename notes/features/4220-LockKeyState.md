@@ -1,27 +1,27 @@
 # 0x4220 LockKeyState
 
-Класс: `devio::Feature4220LockKeyState` (синхронный, с обработчиком `onFeatureReport`).
+Class: `devio::Feature4220LockKeyState` (synchronous, with an `onFeatureReport` handler).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта — `(**(code**)(*this+0x18))(this,0,&params,&resp,0)`.
+Offsets are counted from byte 4 of the packet. Transport call — `(**(code**)(*this+0x18))(this,0,&params,&resp,0)`.
 
-## Функция 0 — GetLockState
+## Function 0 — GetLockState
 
-Запрос: параметров нет (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ (нужен минимум 1 байт):
+Response (at least 1 byte required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `lockStates` — битовая маска состояний Lock-клавиш (разбиение по битам из кода не видно [?]) | — |
+| 0 | 1 | `lockStates` — bitmask of Lock-key states (the per-bit breakdown is not visible in the code [?]) | — |
 
-Имя поля взято из строки трассировки `GetLockState(*lockStates = %d)`.
+The field name is taken from the trace string `GetLockState(*lockStates = %d)`.
 
-## Уведомления — `onFeatureReport(num, data)`
+## Notifications — `onFeatureReport(num, data)`
 
-`num` (int) — номер события; в коде со значением не сверяется [?]. Нужен минимум 1 байт.
+`num` (int) — the event number; it is not checked against a value in the code [?]. At least 1 byte required.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `lockStates` (та же маска, что в функции 0) | — |
+| 0 | 1 | `lockStates` (the same mask as in function 0) | — |
 
-Порождается событие `IIFeature4220LockKeyState::Report`.
+The event `IIFeature4220LockKeyState::Report` is generated.

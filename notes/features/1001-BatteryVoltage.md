@@ -1,49 +1,49 @@
 # 0x1001 BatteryVoltage
 
-Класс: `devio::Feature1001BatteryVoltage` (синхронный).
+Class: `devio::Feature1001BatteryVoltage` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — getBatteryInfo
+## Function 0 — getBatteryInfo
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 3 байта):
+Response (minimum 3 bytes required):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | voltage [?] (поле структуры `BatteryInfo+2`) | big-endian |
-| 2 | 1 (битовое) | флаги (см. ниже) | — |
+| 0 | 2 | voltage [?] (field of the `BatteryInfo+2` structure) | big-endian |
+| 2 | 1 (bitwise) | flags (see below) | — |
 
-Разбор байта 2 (имена полей в коде отсутствуют, даны по позициям бит [?]):
+Parsing of byte 2 (field names are absent in the code, given by bit positions [?]):
 
-| Биты | Поле структуры | Значение |
+| Bits | Structure field | Value |
 |---|---|---|
-| бит 7 | `BatteryInfo+4` | 1 бит |
-| бит 4 | `BatteryInfo+5` | 1 бит |
-| бит 3 | `BatteryInfo+6` | 1 бит |
-| биты 0–2 | `BatteryInfo+8` (uint) | `& 7` |
+| bit 7 | `BatteryInfo+4` | 1 bit |
+| bit 4 | `BatteryInfo+5` | 1 bit |
+| bit 3 | `BatteryInfo+6` | 1 bit |
+| bits 0–2 | `BatteryInfo+8` (uint) | `& 7` |
 
-Строк трассировки с именами полей нет; названия и единицы напряжения из кода не видны [?].
+There are no trace strings with field names; the voltage names and units are not visible in the code [?].
 
-## Функция 1 — showBatteryStatus
+## Function 1 — showBatteryStatus
 
-Запрос: параметров нет. Ответ не разбирается (проверяется лишь, что он непустой).
+Request: no parameters. The response is not parsed (only checked to be non-empty).
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
-Обрабатывается только событие 0 (`param_1 != 0` → пропуск). Нужно минимум 4 байта
-полезной нагрузки (используются первые 3).
+Only event 0 is handled (`param_1 != 0` → skip). Minimum 4 bytes of payload required
+(the first 3 are used).
 
-| Событие | Данные | Размер | Поле | Порядок байт |
+| Event | Data | Size | Field | Byte order |
 |---|---|---|---|---|
 | 0 | 0 | 2 | voltage [?] | big-endian |
-| 0 | 2 | 1 (битовое) | флаги: бит 7, бит 4, бит 3, биты 0–2 (`& 7`) | — |
-| остальные | — | — | игнорируются | — |
+| 0 | 2 | 1 (bitwise) | flags: bit 7, bit 4, bit 3, bits 0–2 (`& 7`) | — |
+| others | — | — | ignored | — |
 
-Разбор байта флагов совпадает с функцией 0. Собранный `Report` рассылается через
+The flags-byte parsing matches function 0. The assembled `Report` is dispatched through
 `Producer<IIFeature1001BatteryVoltage::Report>`.
 
-## Не разобрано
+## Not decoded
 
-- Имена и единицы полей структуры `BatteryInfo` (в коде нет строк трассировки с именами).
+- The names and units of the `BatteryInfo` structure fields (there are no trace strings with names in the code).

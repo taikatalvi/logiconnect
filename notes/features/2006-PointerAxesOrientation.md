@@ -1,33 +1,33 @@
 # 0x2006 PointerAxesOrientation
 
-Класс: `devio::Feature2006PointerAxesOrientation` (синхронный).
+Class: `devio::Feature2006PointerAxesOrientation` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetOrientation
+## Function 0 — GetOrientation
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 2 байта):
+Response (needs at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | orientation (аргумент `unsigned short&`, имени в коде нет) | big-endian (`>>8 \| <<8`) |
+| 0 | 2 | orientation (`unsigned short&` argument, no name in the code) | big-endian (`>>8 \| <<8`) |
 
-## Функция 1 — SetOrientation
+## Function 1 — SetOrientation
 
-Запрос (2 байта):
+Request (2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | orientation (аргумент `unsigned short`) | big-endian |
+| 0 | 2 | orientation (`unsigned short` argument) | big-endian |
 
-Ответ (нужно минимум 2 байта):
+Response (needs at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | orientation (эхо установленного значения) | big-endian |
+| 0 | 2 | orientation (echo of the value that was set) | big-endian |
 
-## Уведомления
+## Notifications
 
-В классе нет ни `onFeatureReport`, ни `onUnexpectedResponse` — уведомления отсутствуют.
+The class has neither `onFeatureReport` nor `onUnexpectedResponse` — there are no notifications.

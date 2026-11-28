@@ -1,61 +1,61 @@
 # 0x8071 RGBEffects
 
-Класс: `devio::Feature8071RGBEffects`. В основном синхронный (vtable `+0x18`); есть
-`SetEffectByIndex_Async` (vtable `+0x38`, лямбда отбрасывает ответ) и `Shutdown` (vtable `+0x28`).
+Class: `devio::Feature8071RGBEffects`. Mostly synchronous (vtable `+0x18`); there are
+`SetEffectByIndex_Async` (vtable `+0x38`, the lambda discards the response) and `Shutdown` (vtable `+0x28`).
 
-Смещения считаются от байта 4 пакета. Многобайтовые числовые поля — big-endian (виден байтсвоп
-`>>8 | <<8`). Цвета не встречаются как отдельные поля — передаются в составе blob параметров эффекта.
+Offsets are counted from byte 4 of the packet. Multi-byte numeric fields are big-endian (a byteswap
+`>>8 | <<8` is visible). Colors do not appear as separate fields — they are passed within the effect parameter blob.
 
-## Функция 0 — GetInfo / GetRgbClusterInfo / GetEffectInfo / GetEffectSpecificInfo
+## Function 0 — GetInfo / GetRgbClusterInfo / GetEffectInfo / GetEffectSpecificInfo
 
-Все четыре метода шлют функцию 0 и различаются формой запроса (под-селекторами) и разбором.
+All four methods send function 0 and differ in the form of the request (sub-selectors) and in the decoding.
 
 ### GetInfo(DeviceInfo&)
 
-Запрос, 3 байта: `FF FF 00`.
+Request, 3 bytes: `FF FF 00`.
 
-Ответ (ненулевой, иначе errcode=2):
+Response (non-zero, otherwise errcode=2):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 2 | 1 | fieldA [?] | — |
 | 3 | 2 | fieldB [?] | big-endian |
 | 5 | 2 | fieldC [?] | big-endian |
 | 7 | 1 | fieldD [?] | — |
 
-Байты 0–1 ответа не читаются (эхо селектора). Имена DeviceInfo из кода не раскрыты [?].
+Bytes 0–1 of the response are not read (an echo of the selector). The DeviceInfo names are not revealed in the code [?].
 
 ### GetRgbClusterInfo(int clusterIndex, ClusterInfo&)
 
-Запрос, 3 байта:
+Request, 3 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | clusterIndex | — |
-| 1 | 2 | `FF 00` (селектор) | — |
+| 1 | 2 | `FF 00` (selector) | — |
 
-Ответ (нужно минимум 6 байт; байт 0 должен совпасть с clusterIndex, иначе errcode=0x38):
+Response (requires at least 6 bytes; byte 0 must match clusterIndex, otherwise errcode=0x38):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | clusterIndex (эхо) | — |
+| 0 | 1 | clusterIndex (echo) | — |
 | 2 | 2 | fieldA [?] | big-endian |
 | 4 | 1 | fieldB [?] | — |
 | 5 | 1 | fieldC [?] | — |
 
 ### GetEffectInfo(int clusterIndex, int effectIndex, EffectInfo&)
 
-Запрос, 4 байта:
+Request, 4 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | clusterIndex | — |
 | 1 | 1 | effectIndex | — |
 | 2 | 2 | 0 | — |
 
-Ответ (нужно минимум 4 байта):
+Response (requires at least 4 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 2 | 2 | effectId [?] | big-endian |
 | 4 | 2 | fieldB [?] | big-endian |
@@ -63,241 +63,241 @@
 
 ### GetEffectSpecificInfo(SpecificEffectInfo&)
 
-Многостраничное чтение. Запрос, 5 байт:
+A multi-page read. Request, 5 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | `FF` (селектор) | — |
+| 0 | 1 | `FF` (selector) | — |
 | 1 | 1 | SpecificEffectInfo[0] [?] | — |
-| 2 | 1 | `01` (селектор) | — |
+| 2 | 1 | `01` (selector) | — |
 | 3 | 1 | SpecificEffectInfo[1] [?] | — |
 | 4 | 1 | pageIndex (0,1,2,…) | — |
 
-Цикл по страницам: байт 4 инкрементируется (0,1,2,…), каждый ответ (≥4 байта) сохраняется целиком
-как сырой вектор в vector-of-vectors. Разбор полей внутри страниц из кода не выделяется — это
-сырые blob-страницы [?].
+Page loop: byte 4 is incremented (0,1,2,…), each response (≥4 bytes) is stored whole
+as a raw vector in a vector-of-vectors. Decoding of fields inside the pages is not distinguished in the code — these are
+raw blob pages [?].
 
-## Функция 1 — SetEffectByIndex / SetEffectByIndex_Async
+## Function 1 — SetEffectByIndex / SetEffectByIndex_Async
 
-Сигнатура: `SetEffectByIndex(int clusterIndex, int effectIndex, std::vector<Byte> const&)` (+ Async).
+Signature: `SetEffectByIndex(int clusterIndex, int effectIndex, std::vector<Byte> const&)` (+ Async).
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | clusterIndex | — |
 | 1 | 1 | effectIndex | — |
-| 2 | N | blob параметров эффекта (копируется как есть) [?] | — |
+| 2 | N | effect parameter blob (copied as is) [?] | — |
 
-Ответ — подтверждение (Async-лямбда отбрасывает ответ).
+Response — confirmation (the Async lambda discards the response).
 
-### Дескриптор эффекта (раскладка не извлекается)
+### Effect descriptor (layout not extracted)
 
-`SetEffectByIndex` (`100452f48`) и `SetEffectByIndex_Async` (`100453094`) собирают буфер запроса
-так (см. таблицу выше) и **не интерпретируют** blob параметров:
+`SetEffectByIndex` (`100452f48`) and `SetEffectByIndex_Async` (`100453094`) assemble the request buffer
+as follows (see the table above) and **do not interpret** the parameter blob:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | clusterIndex (`param_1`) | — |
 | 1 | 1 | effectIndex (`param_2`) | — |
-| 2 | N | дескриптор эффекта — вектор `param_3`, копируется байт-в-байт (`__append` + скалярный цикл) | — |
+| 2 | N | effect descriptor — vector `param_3`, copied byte-for-byte (`__append` + scalar loop) | — |
 
-Внутренняя раскладка дескриптора (тип эффекта, RGB-цвета, зона/index, период/скорость, яркость)
-**из этого класса не извлекается**: `param_3` приходит готовым `std::vector<Byte>` из верхнего
-(бизнес-/JS) слоя и копируется как непрозрачный blob. Фиксированных смещений, имён полей и записи
-RGB/скорости/яркости в коде фичи нет. Цикл копирования скалярный (не NEON). (В 8071 нет отдельного
-GetCurrentColor — цвета вообще не фигурируют как именованные поля, только внутри этого blob.)
+The internal layout of the descriptor (effect type, RGB colors, zone/index, period/speed, brightness)
+**is not extracted from this class**: `param_3` arrives as a ready `std::vector<Byte>` from the
+upper (business/JS) layer and is copied as an opaque blob. There are no fixed offsets, field names, or writing of
+RGB/speed/brightness in the feature's code. The copy loop is scalar (not NEON). (In 8071 there is no separate
+GetCurrentColor — colors do not figure as named fields at all, only inside this blob.)
 
-## Функция 2 — SetMultiLedRgbClusterPattern
+## Function 2 — SetMultiLedRgbClusterPattern
 
-Сигнатура: `SetMultiLedRgbClusterPattern(int, int)`. Запрос, 2 байта:
+Signature: `SetMultiLedRgbClusterPattern(int, int)`. Request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 (clusterIndex?) [?] | — |
 | 1 | 1 | param_2 (patternId?) [?] | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 3 — GetNvConfig / SetNvConfig
+## Function 3 — GetNvConfig / SetNvConfig
 
-Байт 0 = 0 для Get, 1 для Set. NvCapability — 16-битное big-endian.
+Byte 0 = 0 for Get, 1 for Set. NvCapability is 16-bit big-endian.
 
-GetNvConfig(NvCapability, 7×unsigned char*) — запрос, 3 байта:
+GetNvConfig(NvCapability, 7×unsigned char*) — request, 3 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `00` (get) | — |
 | 1 | 2 | nvCapability | big-endian |
 
-Ответ (нужно минимум 6 байт; последние 4 поля — только если длина ≥10):
+Response (requires at least 6 bytes; the last 4 fields — only if length ≥10):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 3 | 1 | param_3 [?] | — |
 | 4 | 1 | param_4 [?] | — |
 | 5 | 1 | param_5 [?] | — |
-| 6 | 1 | param_6 [?] (при len≥10) | — |
-| 7 | 1 | param_7 [?] (при len≥10) | — |
-| 8 | 1 | param_8 [?] (при len≥10) | — |
-| 9 | 1 | param_9 [?] (при len≥10) | — |
+| 6 | 1 | param_6 [?] (when len≥10) | — |
+| 7 | 1 | param_7 [?] (when len≥10) | — |
+| 8 | 1 | param_8 [?] (when len≥10) | — |
+| 9 | 1 | param_9 [?] (when len≥10) | — |
 
-SetNvConfig(NvCapability, 7×unsigned char) — запрос, 10 байт:
+SetNvConfig(NvCapability, 7×unsigned char) — request, 10 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `01` (set) | — |
 | 1 | 2 | nvCapability | big-endian |
-| 3 | 7 | param_3..param_9 (7 байт) [?] | — |
+| 3 | 7 | param_3..param_9 (7 bytes) [?] | — |
 
-## Функция 4 — GetLEDBinInfo
+## Function 4 — GetLEDBinInfo
 
-Сигнатура: `GetLEDBinInfo(int, LedBinIndex const&, LedBinInfo&)`. Запрос, 3 байта:
+Signature: `GetLEDBinInfo(int, LedBinIndex const&, LedBinInfo&)`. Request, 3 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `00` | — |
 | 1 | 1 | param_1 (ledIndex?) [?] | — |
 | 2 | 1 | ledBinIndex | — |
 
-Ответ: четыре 16-битных значения big-endian:
+Response: four 16-bit big-endian values:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 3 | 2 | fieldA [?] | big-endian |
 | 5 | 2 | fieldB [?] | big-endian |
 | 7 | 2 | fieldC [?] | big-endian |
 | 9 | 2 | fieldD [?] | big-endian |
 
-## Функция 5 — GetSWControl / SetSWControl
+## Function 5 — GetSWControl / SetSWControl
 
-Байт 0 = 0 для Get, 1 для Set.
+Byte 0 = 0 for Get, 1 for Set.
 
-GetSWControl(int&, int&) — запрос, 3 байта: `00 00 00`. Ответ:
+GetSWControl(int&, int&) — request, 3 bytes: `00 00 00`. Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 1 | 1 | param_1 (swControl флаг?) [?] | — |
+| 1 | 1 | param_1 (swControl flag?) [?] | — |
 | 2 | 1 | param_2 [?] | — |
 
-SetSWControl(int, int) — запрос, 3 байта:
+SetSWControl(int, int) — request, 3 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `01` (set) | — |
 | 1 | 1 | param_1 | — |
 | 2 | 1 | param_2 | — |
 
-## Функция 6 — SynchronizeEffect
+## Function 6 — SynchronizeEffect
 
-Сигнатура: `SynchronizeEffect(int, int)`. Запрос, 4 байта:
+Signature: `SynchronizeEffect(int, int)`. Request, 4 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 [?] | — |
 | 1 | 1 | 0 | — |
 | 2 | 2 | param_2 [?] | big-endian |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 7 — GetRgbPowerModeConfig / SetRgbPowerModeConfig
+## Function 7 — GetRgbPowerModeConfig / SetRgbPowerModeConfig
 
-Байт 0 = 0 для Get, 1 для Set.
+Byte 0 = 0 for Get, 1 for Set.
 
-GetRgbPowerModeConfig(RgbPowerModeFlags&, RgbPowerModeParameters&) — запрос, 6 байт (`00` + нули).
-Ответ:
+GetRgbPowerModeConfig(RgbPowerModeFlags&, RgbPowerModeParameters&) — request, 6 bytes (`00` + zeros).
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 1 | 2 | rgbPowerModeFlags | big-endian |
 | 3 | 2 | parameters[0] [?] | big-endian |
 | 5 | 2 | parameters[1] [?] | big-endian |
 
-SetRgbPowerModeConfig(RgbPowerModeFlags, RgbPowerModeParameters) — запрос, 7 байт:
+SetRgbPowerModeConfig(RgbPowerModeFlags, RgbPowerModeParameters) — request, 7 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `01` (set) | — |
 | 1 | 2 | rgbPowerModeFlags | big-endian |
 | 3 | 2 | parameters[0] [?] | big-endian |
 | 5 | 2 | parameters[1] [?] | big-endian |
 
-## Функция 8 — GetRgbPowerMode / SetRgbPowerMode
+## Function 8 — GetRgbPowerMode / SetRgbPowerMode
 
-Байт 0 = 0 для Get, 1 для Set.
+Byte 0 = 0 for Get, 1 for Set.
 
-GetRgbPowerMode(RgbPowerMode&) — запрос, 1 байт `00`. Ответ: байт 1 = rgbPowerMode.
+GetRgbPowerMode(RgbPowerMode&) — request, 1 byte `00`. Response: byte 1 = rgbPowerMode.
 
-SetRgbPowerMode(RgbPowerMode) — запрос, 2 байта:
+SetRgbPowerMode(RgbPowerMode) — request, 2 bytes:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `01` (set) | — |
 | 1 | 1 | rgbPowerMode | — |
 
-## Функция 9 — Shutdown
+## Function 9 — Shutdown
 
-Сигнатура: `Shutdown`. Асинхронная отправка (vtable `+0x28`), запрос пустой. Ответ дожидается
-(`get_and_catch`) но не разбирается.
+Signature: `Shutdown`. Asynchronous send (vtable `+0x28`), request empty. The response is awaited
+(`get_and_catch`) but not decoded.
 
-## Функция 10 — GetRateRestrictions
+## Function 10 — GetRateRestrictions
 
-Сигнатура: `GetRateRestrictions(RateRestrictions&)`. Запрос пустой.
+Signature: `GetRateRestrictions(RateRestrictions&)`. Request empty.
 
-Ответ (нужно минимум 16 байт): структура `RateRestrictions` копируется в основном как есть,
-с одним 16-битным big-endian полем около смещения 7–8; остальные байты — сырые. Разбивка полей
-из кода не раскрыта [?].
+Response (requires at least 16 bytes): the `RateRestrictions` structure is copied mostly as is,
+with one 16-bit big-endian field around offset 7–8; the remaining bytes are raw. The field breakdown
+is not revealed in the code [?].
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | ~16 | RateRestrictions (сырой блок; есть u16-поле ~offset 7, big-endian) [?] | смешанный |
+| 0 | ~16 | RateRestrictions (raw block; there is a u16 field ~offset 7, big-endian) [?] | mixed |
 
-## Уведомления — onFeatureReport
+## Notifications — onFeatureReport
 
 `onFeatureReport(int event, vector<Byte> const& payload)` @ `100454960` (size=156).
 
-Условие входа: `payload > 3` байт (≥4) **и** `event < 4`, т.е. события **0, 1, 2, 3**. Иначе выход.
+Entry condition: `payload > 3` bytes (≥4) **and** `event < 4`, i.e. events **0, 1, 2, 3**. Otherwise exit.
 
-Диспетчер — вычисляемый переход (`br x11`) через байтовую таблицу индексов. Таблица прочитана:
+The dispatcher is a computed branch (`br x11`) through a byte table of indices. The table has been read:
 
 ```
-DAT_1029967de = 00 33 11 22 (индексы для event 0,1,2,3)
+DAT_1029967de = 00 33 11 22 (indices for event 0,1,2,3)
 target = base + table[event]*4
 ```
 
-не восстановлено эту jump table («Could not recover jumptable at 0x1004549c0»), поэтому
-код тел не дала. **Разобрано вручную по сырому машинному коду** (`машинный код` arm64-слайса) —
-тела обработчиков лежат не «за концом функции», а **внутри** неё, просто достигаются вычисляемым
-переходом:
+this jump table was not recovered ("Could not recover jumptable at 0x1004549c0"), so
+the code did not yield the bodies. **Decoded manually from raw machine code** (the `machine code` of the arm64 slice) —
+the handler bodies lie not "past the end of the function", but **inside** it, simply reached by a computed
+branch:
 
 ```
-база (adr x11) = 0x1004549c4 ; target = база + table[event]*4
+base (adr x11) = 0x1004549c4 ; target = base + table[event]*4
 event 0 → +0x00 = 0x1004549c4
 event 2 → +0x44 = 0x100454a08 (table[2]=0x11 → 0x11*4=0x44)
 event 3 → +0x88 = 0x100454a4c (table[3]=0x22)
 event 1 → +0xCC = 0x100454a90 (table[1]=0x33)
 ```
 
-Все четыре обработчика сходятся в **один** вызов
-`Producer<IIFeature8071RGBEffects::Report>::produce` @ `0x100454fd0`. Каждый загружает свою
-16-байтовую константу (`ldr q0`: управляющий блок `std::function` конкретного колбэка — адреса
-`0x102908ec0` / `0x1029119b0` / `0x1029128f0` / `0x10290fa80` для event 0/2/3/1), затем копирует
-payload и эмитит `Report`.
+All four handlers converge into a **single** call
+`Producer<IIFeature8071RGBEffects::Report>::produce` @ `0x100454fd0`. Each loads its own
+16-byte constant (`ldr q0`: the `std::function` control block of the specific callback — addresses
+`0x102908ec0` / `0x1029119b0` / `0x1029128f0` / `0x10290fa80` for event 0/2/3/1), then copies the
+payload and emits a `Report`.
 
-**Проверено:** во всём диапазоне четырёх обработчиков (`0x1004549c4…0x100454c60`) — **ноль**
-инструкций `ldrb/ldrh/ubfx/sbfx/bfi/bfxil`, т.е. ни одна ветка **не разбивает payload на поля**.
-`q0`-операции — копирование константы (тег/колбэк типа), а не «NEON-перестановка» байтов
-(ср. прецедент 0x8123).
+**Verified:** across the whole range of the four handlers (`0x1004549c4…0x100454c60`) there are **zero**
+`ldrb/ldrh/ubfx/sbfx/bfi/bfxil` instructions, i.e. no branch **splits the payload into fields**.
+The `q0` operations are copying a constant (type tag/callback), not a "NEON reordering" of payload bytes
+(cf. the 0x8123 precedent).
 
-Вывод: как и у 0x8070, каждое из четырёх событий (0/1/2/3) отдаёт `IIFeature8071RGBEffects::Report`
-с **целым payload как есть**; различие между событиями — только привязанный колбэк/подтип, не формат.
+Conclusion: as with 0x8070, each of the four events (0/1/2/3) hands out an `IIFeature8071RGBEffects::Report`
+with the **whole payload as is**; the difference between events is only the attached callback/subtype, not the format.
 
-| Событие | Обработчик | Payload | Разбор полей |
+| Event | Handler | Payload | Field decoding |
 |---|---|---|---|
-| 0 | 0x1004549c4 | ≥4 байта, весь → Report | нет (сырые байты) |
-| 1 | 0x100454a90 | ≥4 байта, весь → Report | нет (сырые байты) |
-| 2 | 0x100454a08 | ≥4 байта, весь → Report | нет (сырые байты) |
-| 3 | 0x100454a4c | ≥4 байта, весь → Report | нет (сырые байты) |
+| 0 | 0x1004549c4 | ≥4 bytes, all → Report | none (raw bytes) |
+| 1 | 0x100454a90 | ≥4 bytes, all → Report | none (raw bytes) |
+| 2 | 0x100454a08 | ≥4 bytes, all → Report | none (raw bytes) |
+| 3 | 0x100454a4c | ≥4 bytes, all → Report | none (raw bytes) |
 
-Смысл байт payload по полям в коде фичи не определён (интерпретируется выше по стеку) — это предел
-артефакта, а не нераскрытая jump table: сама таблица и все тела разобраны.
+The meaning of the payload bytes by field is not determined in the feature's code (interpreted higher up the stack) — this is the limit
+of the artifact, not an undecoded jump table: the table itself and all bodies are decoded.

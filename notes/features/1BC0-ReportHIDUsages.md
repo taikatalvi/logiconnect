@@ -1,51 +1,51 @@
 # 0x1BC0 ReportHIDUsages
 
-Класс: `devio::Feature1BC0ReportHIDUsages` (синхронный, команды через слот vtable `+0x18`).
+Class: `devio::Feature1BC0ReportHIDUsages` (synchronous, commands through vtable slot `+0x18`).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-`getInfo` (номер функции в 02 помечен `?`) — тело пустое (size=8, заглушка), команды не шлёт.
+`getInfo` (function number marked `?` in 02) — the body is empty (size=8, a stub), it sends no commands.
 
-## Функция 1 — reportUsages
+## Function 1 — reportUsages
 
-Сигнатура: `reportUsages(Byte, IIFeature1BC0ReportHIDUsages::UsagePackage)`.
-`UsagePackage` — структура: 16-битное поле по смещению 0 и `std::vector<unsigned int>` со списком
-usage (по смещениям +4/+8 — begin/end).
+Signature: `reportUsages(Byte, IIFeature1BC0ReportHIDUsages::UsagePackage)`.
+`UsagePackage` is a structure: a 16-bit field at offset 0 and a `std::vector<unsigned int>` holding the
+list of usages (at offsets +4/+8 — begin/end).
 
-Первый пакет (функция 1) собирается так:
+The first packet (function 1) is assembled like this:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | reportId [?] — аргумент Byte (param_2) | — |
-| 1 | 2 | package.field0 [?] — 16-битное поле UsagePackage | big-endian |
-| 3 | 2×N | usage[0..N-1] — каждый usage пишется как 16 бит (из 32-битного элемента вектора) | big-endian |
+| 0 | 1 | reportId [?] — the Byte argument (param_2) | — |
+| 1 | 2 | package.field0 [?] — the 16-bit field of UsagePackage | big-endian |
+| 3 | 2×N | usage[0..N-1] — each usage is written as 16 bits (from the 32-bit vector element) | big-endian |
 
-В первый пакет влезает не более 6 usage (N = min(6, число usage)); размер буфера = 3 + 2·N.
-Ответ не разбирается.
+No more than 6 usages fit in the first packet (N = min(6, number of usages)); buffer size = 3 + 2·N.
+The response is not parsed.
 
-Остаток списка usage (начиная с 7-го) отправляется рекурсивно через виртуальный вызов
-слота `+0xb8` с тем же reportId и новым `UsagePackage` (хвост вектора). Точная сборка
-продолжения не разбиралась (см. «Не разобрано»).
+The remainder of the usage list (starting from the 7th) is sent recursively through a virtual call of
+slot `+0xb8` with the same reportId and a new `UsagePackage` (the tail of the vector). The exact assembly
+of the continuation was not decoded (see "Not decoded").
 
-## Функция 2 — resetAllUsages
+## Function 2 — resetAllUsages
 
-Запрос: без параметров. Ответ не разбирается.
+Request: no parameters. The response is not parsed.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport(int, data)` — порождает событие `IIFeature1BC0ReportHIDUsages::Report`
-(`OnUsageEvent`), несущее `UsagePackage`:
+`onFeatureReport(int, data)` — produces the event `IIFeature1BC0ReportHIDUsages::Report`
+(`OnUsageEvent`), carrying a `UsagePackage`:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | package.field0 [?] | big-endian |
-| 2 | 2×K | usage[k] — 16-битные значения подряд; нулевые пропускаются, сбор до конца нагрузки | big-endian |
+| 2 | 2×K | usage[k] — 16-bit values in sequence; zero values are skipped, collected until the end of the payload | big-endian |
 
-Если длина нагрузки меньше 3 байт, список usage пустой (читается только поле по смещению 0).
-Имена полей (reportId, field0) даны по смыслу — в трассировке не названы [?].
+If the payload length is less than 3 bytes, the usage list is empty (only the field at offset 0 is read).
+The field names (reportId, field0) are given by inference — they are not named in the trace [?].
 
-## Не разобрано
+## Not decoded
 
-- Точная сборка пакетов-продолжений в `reportUsages` (вызов через слот `+0xb8`, перенос
- хвоста вектора usage) — большое тело с ручным копированием векторов, детально не разбирал.
-- Смысл 16-битного поля `field0` структуры `UsagePackage` и аргумента `Byte` (reportId).
+- The exact assembly of the continuation packets in `reportUsages` (the call through slot `+0xb8`, carrying
+ the tail of the usage vector) — a large body with manual vector copying, not decoded in detail.
+- The meaning of the 16-bit `field0` field of the `UsagePackage` structure and of the `Byte` argument (reportId).

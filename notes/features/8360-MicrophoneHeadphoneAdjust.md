@@ -1,78 +1,78 @@
 # 0x8360 MicrophoneHeadphoneAdjust
 
-Класс: `devio::Feature8360MicrophoneHeadphoneAdjust` (синхронный).
+Class: `devio::Feature8360MicrophoneHeadphoneAdjust` (synchronous).
 
-Смещения считаются от байта 4 пакета. Вызов транспорта:
+Offsets are counted from byte 4 of the packet. Transport call:
 `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,0)`.
-Трасс (`xTrace2a`) в классе нет; имена полей из кода не выводятся и помечены [?]. Все значения читаются как беззнаковые байты (`(uint)`).
+There are no traces (`xTrace2a`) in the class; field names cannot be inferred from the code and are marked [?]. All values are read as unsigned bytes (`(uint)`).
 
-## Функция 0 — getNumberOfJacks
+## Function 0 — getNumberOfJacks
 
-Запрос: параметров нет. Ответ:
+Request: no parameters. Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | numberOfJacks | — |
 
-## Функция 1 — getJackInfo
+## Function 1 — getJackInfo
 
-Сигнатура `getJackInfo(int, int*, int*)`. Запрос (`operator_new(1)`):
+Signature `getJackInfo(int, int*, int*)`. Request (`operator_new(1)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | jackIndex [?] | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_2 [?] | — |
 | 1 | 1 | out param_3 [?] | — |
 
-## Функция 2 — getJackFeatureInfo
+## Function 2 — getJackFeatureInfo
 
-Сигнатура `getJackFeatureInfo(int, int, int*, int*, int*, int*)`. Запрос (`operator_new(2)`):
+Signature `getJackFeatureInfo(int, int, int*, int*, int*, int*)`. Request (`operator_new(2)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 (jackIndex?) [?] | — |
 | 1 | 1 | param_2 (featureId?) [?] | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_3 [?] | — |
 | 1 | 1 | out param_4 [?] | — |
 | 2 | 1 | out param_5 [?] | — |
 | 3 | 1 | out param_6 [?] | — |
 
-## Функция 3 — setJackFeatureInfo
+## Function 3 — setJackFeatureInfo
 
-Сигнатура `setJackFeatureInfo(int, int, int, int*, int*, int*)`. Запрос (`operator_new(3)`):
+Signature `setJackFeatureInfo(int, int, int, int*, int*, int*)`. Request (`operator_new(3)`):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param_1 (jackIndex?) [?] | — |
 | 1 | 1 | param_2 (featureId?) [?] | — |
-| 2 | 1 | param_3 (значение) [?] | — |
+| 2 | 1 | param_3 (value) [?] | — |
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | out param_4 [?] | — |
 | 1 | 1 | out param_5 [?] | — |
 | 2 | 1 | out param_6 [?] | — |
 
-## Уведомления (onFeatureReport)
+## Notifications (onFeatureReport)
 
-Только событие 0 (`param_1 != 0` отбрасывает прочие). Полезная нагрузка:
+Only event 0 (`param_1 != 0` discards the rest). Payload:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | param [?] | — |
-| 1 | 1 | флаг (bool, `== 1`) [?] | — |
-| 2… | 1×N | массив значений (каждый байт → `int`), при длине > 2 | — |
+| 1 | 1 | flag (bool, `== 1`) [?] | — |
+| 2… | 1×N | array of values (each byte → `int`), when length > 2 | — |
 
-Байты начиная со смещения 2 собираются в `vector<int>` (по одному беззнаковому байту на элемент) и кладутся в `Report`.
+Bytes starting at offset 2 are collected into a `vector<int>` (one unsigned byte per element) and placed into `Report`.

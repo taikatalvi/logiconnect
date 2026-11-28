@@ -1,23 +1,23 @@
 # 0x0003 FirmwareInfo
 
-Класс: `devio::Feature0003FirmwareInfo` (асинхронный, плюс синхронные варианты).
+Class: `devio::Feature0003FirmwareInfo` (asynchronous, plus synchronous variants).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-Во всём файле ровно пять мест, где уходит команда: слот `+0x38` с номерами 0, 1, 2
-(асинхронные `GetEntityCount`, `GetFwInfo`, `GetDeviceSerialNumber`) и слот `+0x18` с
-номерами 1 и 2 (синхронные `GetFwInfo`, `GetDeviceSerialNumber`). Остальные методы своих
-команд не шлют.
+In the whole file there are exactly five places where a command is sent: slot `+0x38` with numbers 0, 1, 2
+(asynchronous `GetEntityCount`, `GetFwInfo`, `GetDeviceSerialNumber`) and slot `+0x18` with
+numbers 1 and 2 (synchronous `GetFwInfo`, `GetDeviceSerialNumber`). The remaining methods do not send their own
+commands.
 
-## Функция 0 — GetEntityCount
+## Function 0 — GetEntityCount
 
-Запрос: параметров нет (пустой вектор).
+Request: no parameters (empty vector).
 
-Ответ (короткий ответ дополняется нулями до 16 байт):
+Response (a short response is padded with zeros to 16 bytes):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | count — число сущностей (entity) |
+| 0 | 1 | count — the number of entities |
 | 1 | 4 | unitId, big-endian |
 | 5 | 2 | transport, big-endian |
 | 7 | 2 | pid1, big-endian |
@@ -26,86 +26,86 @@
 | 13 | 1 | extendedModelId |
 | 14 | 1 | capabilities [?] |
 
-Строка трассировки: `GetEntityCount(*count, *unitId, *transport, pid1, pid2, pid3,
-extendedModelId, capabilities = 0x%02x)`. Байт 13 как `extendedModelId` подтверждается
-лямбдой `GetExtendedModelId` (читает то же поле результата). Байт 14 назван `capabilities`
-только по порядку в трассировке [?].
+Trace string: `GetEntityCount(*count, *unitId, *transport, pid1, pid2, pid3,
+extendedModelId, capabilities = 0x%02x)`. Byte 13 as `extendedModelId` is confirmed by the
+`GetExtendedModelId` lambda (it reads the same field of the result). Byte 14 is named `capabilities`
+only by the order in the trace [?].
 
-Особенность: если захваченный лямбдой PID устройства после `| 0x20` равен `0xb362`
-(то есть `0xb342` или `0xb362`), unitId принудительно обнуляется
-(трассировка `zeroing unitId for pid 0x%04x`).
+Detail: if the device PID captured by the lambda, after `| 0x20`, equals `0xb362`
+(that is, `0xb342` or `0xb362`), unitId is forcibly zeroed
+(trace `zeroing unitId for pid 0x%04x`).
 
-Вспомогательный `DecodeFwEntityCountResponse` читает из такого же ответа только
-байт 0 (count) и байты 1–4 (big-endian, 32 бита).
+The helper `DecodeFwEntityCountResponse` reads from such a response only
+byte 0 (count) and bytes 1–4 (big-endian, 32 bits).
 
-Синхронный `GetEntityCount(uint* ×7, Cached)` ждёт асинхронный и отдаёт первые семь полей
-в порядке таблицы (count … extendedModelId).
+The synchronous `GetEntityCount(uint* ×7, Cached)` waits for the asynchronous one and returns the first seven fields
+in the table order (count … extendedModelId).
 
-Производные методы (команду не шлют, считают из результата `GetEntityCount`):
+Derived methods (do not send a command, compute from the `GetEntityCount` result):
 
-- `GetModelId` = `(transport << 16) | pid1`. Если `transport == 0`, значение берётся у
- объекта устройства (виртуальный вызов), а не из ответа.
-- `GetFullModelId` (64 бита) = `(transport << 48) | (pid3 << 32) | (pid2 << 16) | pid1`;
- при `transport == 0` — тоже запасной путь через устройство.
-- `GetExtendedModelId` = байт 13.
+- `GetModelId` = `(transport << 16) | pid1`. If `transport == 0`, the value is taken from the
+ device object (virtual call), not from the response.
+- `GetFullModelId` (64 bits) = `(transport << 48) | (pid3 << 32) | (pid2 << 16) | pid1`;
+ with `transport == 0` — also a fallback path through the device.
+- `GetExtendedModelId` = byte 13.
 
-## Функция 1 — GetFwInfo
+## Function 1 — GetFwInfo
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | entity — номер сущности |
+| 0 | 1 | entity — the entity number |
 
-Ответ (синхронный вариант требует минимум 16 байт; асинхронный дополняет до 16):
+Response (the synchronous variant requires at least 16 bytes; the asynchronous one pads to 16):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | fwType (в асинхронной трассировке — `type`) |
-| 1 | 3 | prefix — три символа; каждый проверяется на печатаемость (`isprint`) [что подставляется вместо непечатаемого — не читал ?] |
-| 4 | 2 | bcdVersion, big-endian (в строковых вариантах выводится как 4 hex-цифры — `version`) |
-| 6 | 2 | bcdBuild, big-endian (аналогично — `build`) |
-| 8 | 1 | флаги: бит 0 — active; бит 1 и бит 2 — ещё два признака (см. ниже) |
-| 9 | 7 | extra_data — копируется как есть |
+| 0 | 1 | fwType (in the asynchronous trace — `type`) |
+| 1 | 3 | prefix — three characters; each is checked for printability (`isprint`) [what is substituted for a non-printable one — not read ?] |
+| 4 | 2 | bcdVersion, big-endian (in the string variants printed as 4 hex digits — `version`) |
+| 6 | 2 | bcdBuild, big-endian (similarly — `build`) |
+| 8 | 1 | flags: bit 0 — active; bit 1 and bit 2 — two more attributes (see below) |
+| 9 | 7 | extra_data — copied as is |
 
-Строки трассировки:
-синхронная — `GetFwInfo(entity, *fwType, *prefix, *bcdVersion, *bcdBuild, *active, *extra_data)`;
-асинхронная — `GetFwInfo(entity, *type, *prefix, *version, *build, *active, *invalid, *slot_id)`.
+Trace strings:
+synchronous — `GetFwInfo(entity, *fwType, *prefix, *bcdVersion, *bcdBuild, *active, *extra_data)`;
+asynchronous — `GetFwInfo(entity, *type, *prefix, *version, *build, *active, *invalid, *slot_id)`.
 
-Флаги байта 8: асинхронная лямбда кладёт в результат три булевых значения подряд — бит 0,
-бит 1, бит 2. По порядку трассировки это active, invalid, slot_id, то есть бит 1 = invalid,
-бит 2 = slot_id [?] (сопоставление по порядку, аргументы трассировки не видны).
-`DecodeFwInfo` (синхронный путь) читает бит 0 как active и отдельным выходным параметром
-без имени — бит 2.
+Flags of byte 8: the asynchronous lambda puts three boolean values in a row into the result — bit 0,
+bit 1, bit 2. By the trace order these are active, invalid, slot_id, that is bit 1 = invalid,
+bit 2 = slot_id [?] (matching by order, the trace arguments are not visible).
+`DecodeFwInfo` (the synchronous path) reads bit 0 as active and, as a separate output parameter
+without a name — bit 2.
 
-## Функция 2 — GetDeviceSerialNumber
+## Function 2 — GetDeviceSerialNumber
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (синхронный вариант требует минимум 12 байт; асинхронный дополняет до 16):
+Response (the synchronous variant requires at least 12 bytes; the asynchronous one pads to 16):
 
-| Смещение | Размер | Поле |
+| Offset | Size | Field |
 |---|---|---|
-| 0 | 12 | serialNumber — 12 символов; каждый проверяется на печатаемость |
+| 0 | 12 | serialNumber — 12 characters; each is checked for printability |
 
-`decodeSerialNumber` собирает строку из этих 12 байт; есть ветка, возвращающая пустую
-строку, когда символы непечатаемые (точное условие не разбирал [?]). Кроме строки,
-результат содержит сырые 12 байт.
-Строка трассировки: `GetDeviceSerialNumber(*serialNumber = %s)`.
+`decodeSerialNumber` assembles a string from these 12 bytes; there is a branch that returns an empty
+string when the characters are non-printable (the exact condition was not analyzed [?]). Besides the string,
+the result contains the raw 12 bytes.
+Trace string: `GetDeviceSerialNumber(*serialNumber = %s)`.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` в классе нет.
+There is no `onFeatureReport` in the class.
 
-## Не разобрано
+## Not decoded
 
-Методы без собственных команд, логику не читал (большие тела с цепочками future):
+Methods without own commands, the logic was not read (large bodies with chains of futures):
 
-- `FindFwInfo`, `GetFwInfoString` (несколько перегрузок и лямбд), `StringFromFwInfoResponse`,
- `FwInfoString` — перебор сущностей через `GetFwInfo` и сборка строки. Из
- `StringFromFwInfoResponse` видно только, что строка склеивается из десятичного типа,
- значения бита 2 байта 8, prefix, version и build в hex (по 4 цифры) и, по флагу, ещё
- 8 hex-цифр дополнительного числа.
-- `GetFwFormattedVersion` (перегрузки), `GetFwVersionInfo`, `FormatFwVersion`,
- `convertToBCDIfNeeded`, `toBCDString` — форматирование версии на стороне хоста.
-- Точное правило замены непечатаемых символов в prefix и serialNumber.
+- `FindFwInfo`, `GetFwInfoString` (several overloads and lambdas), `StringFromFwInfoResponse`,
+ `FwInfoString` — iterating over entities via `GetFwInfo` and assembling a string. From
+ `StringFromFwInfoResponse` it is only visible that the string is concatenated from a decimal type,
+ the value of bit 2 of byte 8, prefix, version and build in hex (4 digits each) and, depending on a flag, another
+ 8 hex digits of an additional number.
+- `GetFwFormattedVersion` (overloads), `GetFwVersionInfo`, `FormatFwVersion`,
+ `convertToBCDIfNeeded`, `toBCDString` — version formatting on the host side.
+- The exact rule for replacing non-printable characters in prefix and serialNumber.

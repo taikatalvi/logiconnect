@@ -1,68 +1,68 @@
 # 0x8132 AxisMapping
 
-Класс: `devio::Feature8132AxisMapping` (синхронный).
+Class: `devio::Feature8132AxisMapping` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-## Функция 0 — getInfo
+## Function 0 — getInfo
 
-Запрос: параметров нет. Пятый аргумент вызова (`cached`) = 1.
+Request: no parameters. The call's fifth argument (`cached`) = 1.
 
-Ответ (читается 1 байт):
+Response (1 byte is read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | info (аргумент `unsigned char*`) | — |
+| 0 | 1 | info (argument `unsigned char*`) | — |
 
-## Функция 1 — getAxisInfo
+## Function 1 — getAxisInfo
 
-Запрос (1 байт; аргумент `unsigned char param_1`):
+Request (1 byte; argument `unsigned char param_1`):
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 1 | axisIndex | — |
-
-Ответ (разбирается в структуру `IIFeature8132AxisMapping::AxisInfo`; имена отдельных полей из кода не видны [?]):
-
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 2 | поле struct+0 (копия без смены байт) [?] | little-endian [?] |
-| 2 | 1 | поле struct+8 [?] | — |
-| 3 | 1 | поле struct+4 [?] | — |
-| 4 | 2 | поле struct+10 (сохраняется со сменой байт) [?] | big-endian |
-
-## Функция 2 — getReportAxis
-
-Запрос (1 байт; аргумент `unsigned char param_1`):
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | axisIndex | — |
 
-Ответ (читается только байт по смещению 1):
+Response (decoded into the `IIFeature8132AxisMapping::AxisInfo` structure; the names of the individual fields are not visible in the code [?]):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 1 | 1 | reportAxis (аргумент `unsigned char*`) | — |
+| 0 | 2 | field struct+0 (copied without byte swap) [?] | little-endian [?] |
+| 2 | 1 | field struct+8 [?] | — |
+| 3 | 1 | field struct+4 [?] | — |
+| 4 | 2 | field struct+10 (stored with byte swap) [?] | big-endian |
 
-Байт по смещению 0 не читается.
+## Function 2 — getReportAxis
 
-## Функция 3 — setReportAxis
+Request (1 byte; argument `unsigned char param_1`):
 
-Запрос (2 байта; аргументы `unsigned char param_1`, `unsigned char param_2`):
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 1 | axisIndex | — |
 
-| Смещение | Размер | Поле | Порядок байт |
+Response (only the byte at offset 1 is read):
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 1 | 1 | reportAxis (argument `unsigned char*`) | — |
+
+The byte at offset 0 is not read.
+
+## Function 3 — setReportAxis
+
+Request (2 bytes; arguments `unsigned char param_1`, `unsigned char param_2`):
+
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | axisIndex (param_1) | — |
 | 1 | 1 | reportAxis (param_2) | — |
 
-Ответ не читается.
+Response is not read.
 
-## Уведомления
+## Notifications
 
-`onFeatureReport` @ 100495c4c — событие `IFeature8132AxisMapping::Report` (строка `...ated` в теле, вероятно "Reported" [?]).
-Обрабатывается только при `param_1 == 0` и длине полезной нагрузки ≥ 2 байт.
+`onFeatureReport` @ 100495c4c — event `IFeature8132AxisMapping::Report` (string `...ated` in the body, probably "Reported" [?]).
+Handled only when `param_1 == 0` and the payload length is ≥ 2 bytes.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | значение (копируется без смены порядка байт — в отличие от 0x8131/0x8133) | little-endian [?] |
+| 0 | 2 | value (copied without byte order swap — unlike 0x8131/0x8133) | little-endian [?] |

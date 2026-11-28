@@ -1,29 +1,29 @@
 # 0x1010 ChargingControl
 
-Класс: `devio::Feature1010ChargingControl` (синхронный).
+Class: `devio::Feature1010ChargingControl` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
 
-## Функция 0 — GetChargingControlMode
+## Function 0 — GetChargingControlMode
 
-Запрос: параметров нет.
+Request: no parameters.
 
-Ответ (нужно минимум 2 байта; читается только байт 0):
+Response (minimum 2 bytes required; only byte 0 is read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | chargingControlMode (аргумент `Byte&`, без отдельного имени в коде) | — |
+| 0 | 1 | chargingControlMode (argument `Byte&`, with no separate name in the code) | — |
 
-## Функция 1 — SetChargingControlMode
+## Function 1 — SetChargingControlMode
 
-Запрос (1 байт):
+Request (1 byte):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | chargingControlMode (аргумент `Byte`) | — |
+| 0 | 1 | chargingControlMode (argument `Byte`) | — |
 
-Ответ не разбирается (возвращается только признак успеха запроса).
+The response is not parsed (only the request success flag is returned).
 
-## Уведомления
+## Notifications
 
-В классе нет ни `onFeatureReport`, ни `onUnexpectedResponse` — уведомления отсутствуют.
+This class has neither `onFeatureReport` nor `onUnexpectedResponse` — there are no notifications.

@@ -1,34 +1,34 @@
 # 0x2205 PointerMotionScaling
 
-Класс: `devio::Feature2205PointerMotionScaling` (синхронный).
+Class: `devio::Feature2205PointerMotionScaling` (synchronous).
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Вызов: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
+Parameter and response offsets are counted from byte 4 of the packet (right after the header).
+Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-## Функция 0 — GetPointerScalingValue
+## Function 0 — GetPointerScalingValue
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (нужно минимум 2 байта):
+Response (needs at least 2 bytes):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | currentScalingValue | big-endian |
 
-Имя поля из трассировки: `currentScalingValue`.
+Field name from the trace: `currentScalingValue`.
 
-## Функция 1 — SetPointerScalingValue
+## Function 1 — SetPointerScalingValue
 
-Перед отправкой вызывается `Feature::set_configured`.
+`Feature::set_configured` is called before sending.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | currentScalingValue | big-endian |
 
-Ответ не разбирается. Имя поля из трассировки: `currentScalingValue`.
+The response is not parsed. Field name from the trace: `currentScalingValue`.
 
-## Нотификации
+## Notifications
 
-В этом классе не обнаружено.
+None found in this class.

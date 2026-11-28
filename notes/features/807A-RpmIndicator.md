@@ -1,138 +1,138 @@
 # 0x807A RpmIndicator
 
-Класс: `devio::Feature807ARpmIndicator` (синхронный — вызовы идут через vtable
-слот `+0x18`, лямбда-файла нет). Источник:.
+Class: `devio::Feature807ARpmIndicator` (synchronous — calls go through vtable
+slot `+0x18`, no lambda file). Source:.
 
-Смещения параметров и ответа считаются от байта 4 пакета (сразу после заголовка).
-Все методы вызывают `(**(code**)(*(long*)this+0x18))(this, <func>, &params, &resp, <flag>)`.
+Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
+All methods call `(**(code**)(*(long*)this+0x18))(this, <func>, &params, &resp, <flag>)`.
 
-Цвета упаковываются/распаковываются хелперами `LedHelper::{Pack,Unpack}{Rgb888,Mono8,Mono1}`
-в зависимости от типа LED (`LedType`), который кэшируется в `this[0x110]` функцией GetInfo:
-`1` = Rgb888 (3 байта r,g,b, без байтсвопа), `2` = Mono8, `3` = Mono1. Порядок цветовых
-байт задаётся хелпером и здесь не раскрыт [?].
+Colors are packed/unpacked by the helpers `LedHelper::{Pack,Unpack}{Rgb888,Mono8,Mono1}`
+depending on the LED type (`LedType`), which is cached in `this[0x110]` by GetInfo:
+`1` = Rgb888 (3 bytes r,g,b, without byteswap), `2` = Mono8, `3` = Mono1. The color
+byte order is set by the helper and is not revealed here [?].
 
-## Функция 0 — GetInfo
+## Function 0 — GetInfo
 
-Сигнатура анализ кода: `GetInfo(LedHelper::LedType*, int*, int*)`.
+Signature from code analysis: `GetInfo(LedHelper::LedType*, int*, int*)`.
 
-Запрос: пустой.
+Request: empty.
 
-Ответ (минимум не проверяется явно, читаются 3 байта):
+Response (no minimum is explicitly checked, 3 bytes are read):
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | ledType (кэшируется в `this[0x110]`): 1=Rgb888, 2=Mono8, 3=Mono1 | — |
-| 1 | 1 | param_2 [?] — назначение не раскрыто | — |
-| 2 | 1 | число режимов (modeCount); кэшируется в `this[0x114]` | — |
+| 0 | 1 | ledType (cached in `this[0x110]`): 1=Rgb888, 2=Mono8, 3=Mono1 | — |
+| 1 | 1 | param_2 [?] — purpose not revealed | — |
+| 2 | 1 | number of modes (modeCount); cached in `this[0x114]` | — |
 
-## Функция 0 + 1 — GetModeInfo
+## Function 0 + 1 — GetModeInfo
 
-Сигнатура: `GetModeInfo(std::vector<mode>*)`.
+Signature: `GetModeInfo(std::vector<mode>*)`.
 
-Сначала при пустом кэше `this[0x114]` вызывается функция 0, чтобы узнать modeCount
-(берётся байт 2 ответа). Затем функция 1.
+First, when the cache `this[0x114]` is empty, function 0 is called to learn modeCount
+(byte 2 of the response is taken). Then function 1.
 
-Запрос функции 1: пустой.
+Request of function 1: empty.
 
-Ответ функции 1: массив из `modeCount` байт, каждый — один `mode`, копируется как есть.
+Response of function 1: an array of `modeCount` bytes, each one a `mode`, copied as is.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | modeCount | массив байт режимов (по 1 байту на режим) | — |
+| 0 | modeCount | array of mode bytes (1 byte per mode) | — |
 
-## Функция 2 — GetMode
+## Function 2 — GetMode
 
-Сигнатура: `GetMode(mode*)`.
+Signature: `GetMode(mode*)`.
 
-Запрос: пустой.
+Request: empty.
 
-Ответ:
+Response:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 [?] | mode (копируется одним присваиванием `*param_1 = *resp`, размер структуры `mode` из кода не виден, вероятно 1 байт) | — |
+| 0 | 1 [?] | mode (copied with a single assignment `*param_1 = *resp`, the size of the `mode` structure is not visible in the code, probably 1 byte) | — |
 
-## Функция 3 — SetMode
+## Function 3 — SetMode
 
-Сигнатура: `SetMode(mode, mode*)`.
+Signature: `SetMode(mode, mode*)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | mode | — |
 
-Ответ: байт 0 — применённый mode (копируется в out-параметр).
+Response: byte 0 — the applied mode (copied into the out-parameter).
 
-## Функция 4 — GetLedColor
+## Function 4 — GetLedColor
 
-Сигнатура: `GetLedColor(int, int, std::vector<unsigned int>*)`.
+Signature: `GetLedColor(int, int, std::vector<unsigned int>*)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | param_1 — индекс (LED/зона?) [?] | — |
+| 0 | 1 | param_1 — index (LED/zone?) [?] | — |
 | 1 | 1 | param_2 [?] | — |
 
-Ответ: байт 0 пропускается (эхо индекса? [?]), байт 1 = count (число цветов),
-байты 2+ = упакованные цвета; распаковываются `UnpackRgb888/Mono8/Mono1(count, out, data)`
-по ledType в вектор `uint`.
+Response: byte 0 is skipped (echo of the index? [?]), byte 1 = count (number of colors),
+bytes 2+ = packed colors; unpacked by `UnpackRgb888/Mono8/Mono1(count, out, data)`
+according to ledType into a `uint` vector.
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | эхо/служебный байт [?] | — |
-| 1 | 1 | count — число цветов | — |
-| 2 | count×(1..3) | упакованные цвета (формат по ledType) | — |
+| 0 | 1 | echo/service byte [?] | — |
+| 1 | 1 | count — number of colors | — |
+| 2 | count×(1..3) | packed colors (format by ledType) | — |
 
-## Функция 5 — SetLedColor
+## Function 5 — SetLedColor
 
-Сигнатура: `SetLedColor(int, int, std::vector<unsigned int> const&)`.
+Signature: `SetLedColor(int, int, std::vector<unsigned int> const&)`.
 
-Запрос:
+Request:
 
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | param_1 — индекс [?] | — |
-| 1 | 1 | param_2 — count (число цветов) | — |
-| 2 | count×(1..3) | упакованные цвета (PackRgb888/Mono8/Mono1 по ledType) | — |
+| 0 | 1 | param_1 — index [?] | — |
+| 1 | 1 | param_2 — count (number of colors) | — |
+| 2 | count×(1..3) | packed colors (PackRgb888/Mono8/Mono1 by ledType) | — |
 
-Ответ не разбирается.
+The response is not decoded.
 
-## Функция 6 — SetRpm
+## Function 6 — SetRpm
 
-Сигнатура: `SetRpm(int, int, int)`.
+Signature: `SetRpm(int, int, int)`.
 
-Запрос, 6 байт — три 16-битных значения big-endian:
+Request, 6 bytes — three 16-bit big-endian values:
 
-| Смещение | Размер | Поле | Порядок байт |
-|---|---|---|---|
-| 0 | 2 | param_1 [?] | big-endian |
-| 2 | 2 | param_2 [?] | big-endian |
-| 4 | 2 | param_3 [?] | big-endian |
-
-Имена трёх значений (например текущий/макс. RPM) из кода не видны [?]. Ответ не разбирается.
-
-## Функция 7 — GetRpm
-
-Сигнатура: `GetRpm(int*, int*, int*)`.
-
-Запрос: пустой.
-
-Ответ — три 16-битных значения big-endian (байтсвоп `>>8 | <<8`):
-
-| Смещение | Размер | Поле | Порядок байт |
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | param_1 [?] | big-endian |
 | 2 | 2 | param_2 [?] | big-endian |
 | 4 | 2 | param_3 [?] | big-endian |
 
-## Уведомления — onFeatureReport
+The names of the three values (for example current/max RPM) are not visible in the code [?]. The response is not decoded.
 
-Событие с номером `param_1 == 0`: payload непустой, берётся байт 0 и помещается
-в `Report` (`Producer<IIFeature807ARpmIndicator::Report>::produce`). Трассировочная
-строка — `Feature807ARpmIndicator::report`.
+## Function 7 — GetRpm
 
-| Событие | Смещение | Размер | Поле |
+Signature: `GetRpm(int*, int*, int*)`.
+
+Request: empty.
+
+Response — three 16-bit big-endian values (byteswap `>>8 | <<8`):
+
+| Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 0 | 1 | значение отчёта [?] |
+| 0 | 2 | param_1 [?] | big-endian |
+| 2 | 2 | param_2 [?] | big-endian |
+| 4 | 2 | param_3 [?] | big-endian |
+
+## Notifications — onFeatureReport
+
+Event with number `param_1 == 0`: payload non-empty, byte 0 is taken and placed
+into a `Report` (`Producer<IIFeature807ARpmIndicator::Report>::produce`). The trace
+string is `Feature807ARpmIndicator::report`.
+
+| Event | Offset | Size | Field |
+|---|---|---|---|
+| 0 | 0 | 1 | report value [?] |

@@ -87,7 +87,9 @@ report IDs from the HID descriptor.
 
 ## Not decoded
 
-- the `FeatureProtocol` and `DeviceInterface` values;
-- `Device::probe_protocol` @ 1000db2fc in full (it contains a `TargetSw probe` step);
-- the usage page and report ID by which `MacOSBus` selects collections;
-- Centurion and BLE (`BleppBus`).
+- Centurion and BLE (`BleppBus`) — partly covered in `03-transport-deep.md`.
+
+Resolved since: the `FeatureProtocol` / `DeviceInterface` / `BusType` values,
+`Device::probe_protocol` in full, and the usage page / report ID → interface mapping —
+see [08-transport-enums.md](08-transport-enums.md). In the ping table above, protocol 3 is
+HID++ 2.0 and 5 is VLP.

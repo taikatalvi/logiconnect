@@ -43,6 +43,7 @@ private:
     void sendRequest(const QString &verb, const QString &path, const QJsonObject &body = {});
     void handleMessage(const QByteArray &jsonPayload);
     void upsertDevice(const QVariantMap &dev);
+    static QVariantMap enrich(QVariantMap dev);
 
     QLocalSocket m_sock;
     QByteArray   m_buf;

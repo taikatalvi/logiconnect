@@ -10,7 +10,10 @@ with documentation of the protocol itself.
 
 - **`qt-native/`** — the client (Qt 6, QML) and a pure-C++ mock agent.
   - `src/` — `main.cpp`, `AgentClient` (a LogiConn client over `QLocalSocket`),
-    `mock_agent.cpp` (mock agent: same framing/REST-JSON, two devices, live battery).
+    `mock_agent.cpp` (mock agent: same framing/REST-JSON, two devices, live battery),
+    `DevioEnums` (the agent's transport enums — bus, link, device type, feature protocol —
+    and the HID usage page → report ID → interface mapping).
+  - `tests/` — checks for `DevioEnums` (run with `ctest --test-dir build`).
   - `qml/` — screens: device list, device detail (Point & Scroll / Lighting /
     Buttons), button-assignment modal, light/dark theme.
   - `fonts/` — UI and icon fonts.
@@ -40,6 +43,7 @@ Requires Qt 6 (qtbase + qtdeclarative), CMake and Ninja.
 cd qt-native
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
+ctest --test-dir build
 ```
 
 Run (client + mock agent):

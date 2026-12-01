@@ -7,6 +7,7 @@ Format of each file: functions with request/response and notification layouts; `
 Reference documents:
 - [01-transport.md](01-transport.md) — HID++ 2.0 packet format
 - [03-transport-deep.md](03-transport-deep.md) — protocol/interface enums, probe_protocol, Centurion and BLE
+- [08-transport-enums.md](08-transport-enums.md) — BusType/ProtocolType/DeviceType tables, VLP probe, HID usage page → report ID → interface
 - [02-feature-functions.md](02-feature-functions.md) — table of function numbers for all features
 - [hidpp10.md](hidpp10.md) — HID++ 1.0 (receiver registers, pairing, DFU) with the allowed headers
 - [04-ui-mapping.md](04-ui-mapping.md) — mapping of Electron UI settings to features, IPC

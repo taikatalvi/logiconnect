@@ -1,4 +1,5 @@
 #include "AgentClient.h"
+#include "DevioEnums.h"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -106,7 +107,26 @@ void AgentClient::onReadyRead() {
     }
 }
 
-void AgentClient::upsertDevice(const QVariantMap &dev) {
+// Adds readable names for the agent's numeric transport fields:
+// busType -> busName (+ bluetooth flag), protocolType -> linkName, deviceType -> deviceTypeName.
+QVariantMap AgentClient::enrich(QVariantMap dev) {
+    if (dev.contains("busType")) {
+        const int bus = dev.value("busType").toInt();
+        dev["busName"] = QString::fromLatin1(devio::busTypeName(bus));
+        dev["bluetooth"] = devio::isBluetoothBus(bus);
+    }
+    if (dev.contains("protocolType"))
+        dev["linkName"] = QString::fromLatin1(devio::protocolTypeName(dev.value("protocolType").toInt()));
+    if (dev.contains("deviceType")) {
+        const QString name = QString::fromLatin1(devio::deviceTypeName(dev.value("deviceType").toInt()));
+        dev["deviceTypeName"] = name;
+        if (!dev.contains("type")) dev["type"] = name.toLower();
+    }
+    return dev;
+}
+
+void AgentClient::upsertDevice(const QVariantMap &rawDev) {
+    const QVariantMap dev = enrich(rawDev);
     const QString id = dev.value("id").toString();
     for (int i = 0; i < m_devices.size(); ++i) {
         if (m_devices[i].toMap().value("id").toString() == id) {
@@ -130,7 +150,9 @@ void AgentClient::handleMessage(const QByteArray &jsonPayload) {
     qInfo().noquote() << "[agent] <-" << path << "SUCCESS";
 
     if (path.endsWith("/devices")) {
-        m_devices = msg.value("payload").toArray().toVariantList();
+        m_devices.clear();
+        for (const QVariant &v : msg.value("payload").toArray().toVariantList())
+            m_devices.append(enrich(v.toMap()));
         emit devicesChanged();
         qInfo().noquote() << "[agent] devices:" << m_devices.size();
     } else if (path.contains("/devices/")) {

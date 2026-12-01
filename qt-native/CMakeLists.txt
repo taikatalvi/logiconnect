@@ -12,6 +12,14 @@ qt_standard_project_setup(REQUIRES 6.5)
 qt_add_executable(mockagent src/mock_agent.cpp)
 target_link_libraries(mockagent PRIVATE Qt6::Core Qt6::Network)
 
+# --- transport enums / HID collection mapping (no Qt dependency) ---
+add_library(devioenums STATIC src/DevioEnums.cpp src/DevioEnums.h)
+
+enable_testing()
+add_executable(devio_enums_test tests/devio_enums_test.cpp)
+target_link_libraries(devio_enums_test PRIVATE devioenums)
+add_test(NAME devio_enums COMMAND devio_enums_test)
+
 qt_add_executable(logiqt
     src/main.cpp
     src/AgentClient.cpp
@@ -35,4 +43,4 @@ qt_add_qml_module(logiqt
         fonts/BrownPro-Light.ttf
 )
 
-target_link_libraries(logiqt PRIVATE Qt6::Quick Qt6::Gui)
+target_link_libraries(logiqt PRIVATE Qt6::Quick Qt6::Gui devioenums)

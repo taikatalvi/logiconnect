@@ -52,7 +52,9 @@ Item {
                    font.family: uiFont; font.pixelSize: 14; font.weight: Font.Bold; color: Theme.battGreen; anchors.verticalCenter: parent.verticalCenter }
             Text { text: Theme.batGlyph(root.dev.battery ? root.dev.battery.percentage : 0)
                    font.family: iconFont; font.pixelSize: 17; color: Theme.battGreen; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: Theme.ic.bluetooth; font.family: iconFont; font.pixelSize: 15; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: Theme.connGlyph(root.dev); font.family: iconFont; font.pixelSize: 15; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: Theme.connLabel(root.dev); visible: text !== ""
+                   font.family: uiFont; font.pixelSize: 13; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
     }

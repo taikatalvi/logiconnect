@@ -280,11 +280,11 @@ reports arrive.
 
 ## Not analyzed
 
-- The meaning of the `targetsw` byte from the TargetSw response and its influence on further operation of the device.
-- The branch `process_VLP_ProtocolCapabilities` (parsing of `ProtocolCapabilitiesResponse`).
+Resolved in [08-transport-enums.md](08-transport-enums.md): the `targetsw` byte (only logged,
+no effect), the `process_VLP_ProtocolCapabilities` branch, and the full `bus_type` enum
+(type 5 = Accessory).
+
 - The exact formula of the control byte in `CenturionTransport::write` (step 4) and the purpose of the
  field `this+0x3b0` (= `a-1` per packet) in `CenturionPacketLayer`.
 - The semantics of the "more" bit on write in Centurion (on write it is always 1).
-- The enum of bus types `bus_type`: 3 = BLE is known; type 5 (at which Centurion strips the
- report id) is not identified.
 - `detect_unpairings`: timings and reconciliation with the persistent cache.

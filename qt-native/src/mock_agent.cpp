@@ -29,6 +29,7 @@ static QJsonObject mouseDevice() {
         buttons.append(QJsonObject{{"id", b[i][0]}, {"label", labels[i]}, {"action", b[i][1]}});
     return QJsonObject{
         {"id","mouse1"}, {"name","MX Anywhere 3S"}, {"type","mouse"}, {"connection","bluetooth"},
+        {"busType",3}, {"deviceType",2},                         // BLE, Mouse
         {"battery", QJsonObject{{"percentage",60},{"charging",false}}},
         {"dpi", QJsonObject{{"min",200},{"max",8000},{"current",1000}}},
         {"pointerSpeed",6}, {"scrollSpeed",5}, {"buttons",buttons}
@@ -46,6 +47,7 @@ static QJsonObject keyboardDevice() {
         buttons.append(QJsonObject{{"id", fk[i][0]}, {"label", labels[i]}, {"action", fk[i][1]}});
     return QJsonObject{
         {"id","kb1"}, {"name","MX Keys S"}, {"type","keyboard"}, {"connection","bolt"},
+        {"busType",1}, {"protocolType",16}, {"deviceType",1},   // receiver, BlePro link, Keyboard
         {"battery", QJsonObject{{"percentage",85},{"charging",true}}},
         {"backlight", QJsonObject{{"level",60},{"max",100}}},
         {"buttons",buttons}

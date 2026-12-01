@@ -115,10 +115,18 @@ Enum names were recovered from string tables (`03-transport-deep.md` §1):
 | `FeatureProtocol` (Feature+0xa4) | 1 Combined, 2 HID++ 1.0, 3 HID++ 2.0, 4 Centurion++, 5 VLP |
 | `TransportProtocol` | 0 Unknown, 1 HID++, 2 Centurion |
 | `DeviceInterface` (key of the payload-size map) | 1 NotVLP, 2 NormalVLP, 3 ExtendedVLP |
+| `BusType` | 0 USB, 1 Unifying, 2 Bluetooth, 3 BLE, 4 BLEpp, 5 Accessory |
+
+HID collections (macOS): usage page `0xFF00` (legacy) carries 0x10/0x11; usage page `0xFF43`
+(modern) uses usage bits 0x01/0x02/0x04 → reports 0x10/0x11/0x12 (payload 6/19/63, NotVLP),
+0x08 → NormalVLP and 0x10 → ExtendedVLP with the report ID taken from the descriptor.
+Full tables, plus `ProtocolType` and `DeviceType`: [08-transport-enums.md](08-transport-enums.md).
 
 **`Device::probe_protocol` @ 1000db2fc:** for protocols 1/2/4 the root feature `0x0000` is registered
 immediately, without any exchange with the device. For 3 — a "TargetSw probe" is done (function 1 of the root feature,
 reads `protocol`/`targetsw`); the registered protocol stays equal to the requested one.
+The reply only tells HID++ 2.0 from 1.0 (an error or timeout fails the probe); `targetsw` is logged
+and otherwise unused.
 For 5 (VLP) the root is feature `0x0102`, probed via `ProtocolCapabilities`.
 
 ### 2.7 Local app↔agent transport — LogiConn [asm of main.js + agent, empirically 2026-11-27]

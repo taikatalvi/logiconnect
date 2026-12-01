@@ -36,6 +36,16 @@ QtObject {
         if (p >= 12) return ic.batAlmostEmpty;
         return ic.batEmpty;
     }
+    // connection glyph from the agent's BusType: Bluetooth/BLE/BLEpp, receiver, or cable
+    function connGlyph(dev) {
+        if (!dev || dev.busType === undefined) return ic.bluetooth;
+        if (dev.bluetooth) return ic.bluetooth;
+        return dev.busType === 0 ? "" : "";   // donglewired : dongle
+    }
+    function connLabel(dev) {
+        if (!dev || !dev.busName) return "";
+        return dev.linkName ? dev.busName + " · " + dev.linkName : dev.busName;
+    }
     function devGlyph(type) { return type === "keyboard" ? ic.keyboard : ic.mouse; }
     function toggle() { dark = !dark; }
 }

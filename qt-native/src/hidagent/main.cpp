@@ -1,7 +1,9 @@
-// hidagent: talks HID++ directly to Logitech devices (Linux hidraw) and serves the
+// hidagent: talks HID++ directly to Logitech devices (hidraw on Linux, hidapi on
+// macOS / Windows) and serves the
 // LogiConn protocol, so the Qt client works without the Logi agent.
 //   hidagent [--simulate] [--socket PATH] [--settings FILE]
 #include "../LogiConnFrame.h"
+#include "../SocketPath.h"
 #include "HidBackend.h"
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -11,11 +13,6 @@
 #include <QLocalSocket>
 #include <QStandardPaths>
 
-static QString defaultSocket() {
-    const QString rt = qEnvironmentVariable("XDG_RUNTIME_DIR");
-    return rt.isEmpty() ? QStringLiteral("/tmp/logiconnect-%1.sock").arg(qEnvironmentVariable("USER"))
-                        : rt + QStringLiteral("/logiconnect.sock");
-}
 
 static QJsonValue handle(HidBackend &backend, const QJsonObject &req) {
     const QString verb = req.value("verb").toString("GET");
@@ -50,7 +47,7 @@ int main(int argc, char *argv[]) {
     cli.setApplicationDescription("HID++ device backend for the logiconnect client");
     cli.addHelpOption();
     QCommandLineOption simOpt("simulate", "Serve a simulated MX Anywhere 3S instead of hidraw devices.");
-    QCommandLineOption sockOpt("socket", "LogiConn socket path.", "path", defaultSocket());
+    QCommandLineOption sockOpt("socket", "LogiConn socket path.", "path", logiconn::hidagentSocket());
     QCommandLineOption setOpt("settings", "Settings file.", "file",
                               QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) +
                                   "/hidagent.json");

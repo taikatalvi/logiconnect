@@ -7,6 +7,7 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include "AgentClient.h"
+#include "SocketPath.h"
 
 static QString loadFont(const QString &path) {
     const int id = QFontDatabase::addApplicationFont(path);
@@ -45,11 +46,12 @@ int main(int argc, char *argv[]) {
     QString sockPath = (argc > 1) ? QString::fromLocal8Bit(argv[1])
                                   : qEnvironmentVariable("LOGICONNECT_SOCKET");
     if (sockPath.isEmpty()) {
-        const QString rt = qEnvironmentVariable("XDG_RUNTIME_DIR");
-        const QString hidagent = rt.isEmpty()
-            ? QStringLiteral("/tmp/logiconnect-%1.sock").arg(qEnvironmentVariable("USER"))
-            : rt + QStringLiteral("/logiconnect.sock");
+#ifdef Q_OS_WIN
+        sockPath = logiconn::hidagentSocket();      // named pipes cannot be checked for existence
+#else
+        const QString hidagent = logiconn::hidagentSocket();
         sockPath = QFileInfo::exists(hidagent) ? hidagent : QStringLiteral("/tmp/logiconn_mock.sock");
+#endif
     }
     agent.start(sockPath);
 

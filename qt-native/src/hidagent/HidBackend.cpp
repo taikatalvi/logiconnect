@@ -69,26 +69,24 @@ HidBackend::~HidBackend() = default;
 void HidBackend::start() {
     loadSettings();
     std::string err;
-    m_input.reset(VirtualInput::create(&err));
-    if (!m_input)
-        qWarning().noquote() << "[hid] no virtual input, emulated button actions are logged only:"
-                             << QString::fromStdString(err);
+    m_input.reset(createInputSink(&err));
+    if (!err.empty())
+        qWarning().noquote() << "[hid] input emulation:" << QString::fromStdString(err)
+                             << (m_input ? "" : "- button actions are logged only");
 
     if (m_simulate) {
         auto sim = std::make_unique<SimMouse>();
         m_sim = sim.get();
-        HidrawNode info;
+        HidDeviceInfo info;
+        info.key = "sim";
         info.bus = 0x0005;
         info.vendor = kLogitechVendor;
         info.product = 0xB037;
         info.name = "Simulated MX Anywhere 3S";
         info.reports.longReport = true;
         openNode(info, std::move(sim), QStringLiteral("sim"));
-        // the simulated device has no fd: poll it
-        auto *poll = new QTimer(this);
-        connect(poll, &QTimer::timeout, this, [this] { pumpNode(QStringLiteral("sim")); });
-        poll->start(50);
     } else {
+        qInfo().noquote() << "[hid] discovery:" << discoveryBackend();
         rescan();
         m_rescan.start(3000);
     }
@@ -98,20 +96,20 @@ void HidBackend::start() {
 // ------------------------------------------------------------------ discovery
 
 void HidBackend::rescan() {
-    const auto found = enumerateHidpp();
+    const auto found = enumerateDevices();
     std::set<QString> present;
-    for (const HidrawNode &n : found) {
-        if (isDjChildNode(n)) continue;          // reached through the receiver node
-        const QString key = QString::fromStdString(n.devPath);
+    for (const HidDeviceInfo &n : found) {
+        if (n.skip) continue;                    // reached through the receiver node
+        const QString key = QString::fromStdString(n.key);
         present.insert(key);
         if (m_nodes.count(key)) continue;
         std::string err;
-        auto io = HidrawIo::open(n.devPath, &err);
+        auto io = openDevice(n, &err);
         if (!io) {
             static std::set<QString> warned;
             if (warned.insert(key).second)
                 qWarning().noquote() << "[hid] cannot open" << key << QString::fromStdString(err)
-                                     << "- install the udev rule (see README)";
+                                     << "- see README (udev rule / Input Monitoring)";
             continue;
         }
         openNode(n, std::move(io), key);
@@ -123,24 +121,27 @@ void HidBackend::rescan() {
     for (const QString &k : gone) closeNode(k);
 }
 
-void HidBackend::openNode(const HidrawNode &info, std::unique_ptr<HidIo> io, const QString &key) {
+void HidBackend::openNode(const HidDeviceInfo &info, std::unique_ptr<HidIo> io, const QString &key) {
     Node n;
     n.key = key;
     n.info = info;
-    n.receiver = info.bus == 0x0003 && isReceiverProduct(info.product);
     n.node = std::make_shared<HidppNode>(std::move(io), info.reports.shortReport,
                                          info.reports.longReport);
     const int fd = n.node->fd();
     if (fd >= 0) {
         n.notifier = std::make_unique<QSocketNotifier>(fd, QSocketNotifier::Read);
         connect(n.notifier.get(), &QSocketNotifier::activated, this, [this, key] { pumpNode(key); });
+    } else {
+        n.poller = std::make_unique<QTimer>();
+        connect(n.poller.get(), &QTimer::timeout, this, [this, key] { pumpNode(key); });
+        n.poller->start(20);
     }
     qInfo().noquote() << "[hid] node" << key << QString::fromStdString(info.name)
                       << QStringLiteral("%1:%2").arg(info.vendor, 4, 16, QLatin1Char('0')).arg(info.product, 4, 16, QLatin1Char('0'))
-                      << (n.receiver ? "receiver" : "direct");
+                      << (n.info.receiver ? "receiver" : "direct");
     Node &stored = m_nodes[key] = std::move(n);
 
-    if (stored.receiver) {
+    if (stored.info.receiver) {
         // wireless notifications + "software present" so the receiver reports (dis)connects
         stored.node->registerAccess(0xFF, 0x80, 0x00, Bytes{0x00, 0x09, 0x00});
         for (uint8_t i = 1; i <= 6; ++i) probeIndex(stored, i);
@@ -153,7 +154,18 @@ void HidBackend::openNode(const HidrawNode &info, std::unique_ptr<HidIo> io, con
 void HidBackend::closeNode(const QString &key) {
     for (auto &kv : m_entries)
         if (kv.second->nodeKey == key) setOffline(*kv.second);
-    m_nodes.erase(key);
+    auto it = m_nodes.find(key);
+    if (it == m_nodes.end()) return;
+    // this may run inside the node's own notifier/timer callback: delete those later
+    if (it->second.notifier) {
+        it->second.notifier->setEnabled(false);
+        it->second.notifier.release()->deleteLater();
+    }
+    if (it->second.poller) {
+        it->second.poller->stop();
+        it->second.poller.release()->deleteLater();
+    }
+    m_nodes.erase(it);
     qInfo().noquote() << "[hid] node gone" << key;
 }
 
@@ -166,7 +178,7 @@ void HidBackend::probeIndex(Node &n, uint8_t index) {
 
 void HidBackend::attach(Node &n, std::unique_ptr<HidppDevice> dev) {
     QString id = dev->unitId.empty()
-                     ? QStringLiteral("hidpp-%1-%2").arg(QFileInfo(n.key).fileName()).arg(dev->index())
+                     ? QStringLiteral("hidpp-%1-%2").arg(QString::number(qHash(n.key), 16)).arg(dev->index())
                      : QStringLiteral("hidpp-%1").arg(QString::fromStdString(dev->unitId).toLower());
     auto &slot = m_entries[id];
     if (!slot) slot = std::make_unique<Entry>();
@@ -302,7 +314,7 @@ void HidBackend::refresh(Entry &e) {
     s["protocol"] = QStringLiteral("%1.%2").arg(d.protocolMajor).arg(d.protocolMinor);
     if (nodeIt != m_nodes.end()) {
         const Node &n = nodeIt->second;
-        if (n.receiver) {
+        if (n.info.receiver) {
             s["busType"] = 1;
             s["connection"] = QStringLiteral("receiver");
             const uint16_t p = n.info.product;

@@ -60,16 +60,6 @@ void parseHidUevent(const std::string &text, HidrawNode &n) {
     }
 }
 
-bool isReceiverProduct(uint16_t p) {
-    static const uint16_t ids[] = {
-        0xC52B, 0xC532,                         // Unifying
-        0xC548,                                 // Bolt
-        0xC52F, 0xC526, 0xC52E, 0xC531, 0xC534, // Nano
-        0xC539, 0xC53A, 0xC53F, 0xC541, 0xC545, 0xC547, // Lightspeed
-    };
-    return std::find(std::begin(ids), std::end(ids), p) != std::end(ids);
-}
-
 bool isDjChildNode(const HidrawNode &n) {
     return n.driver == "logitech-djdevice";
 }

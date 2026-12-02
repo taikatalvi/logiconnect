@@ -3,12 +3,6 @@
 #include <cerrno>
 #include <cstring>
 
-#ifdef __linux__
-#include <fcntl.h>
-#include <linux/uinput.h>
-#include <sys/ioctl.h>
-#include <unistd.h>
-#endif
 
 namespace hid {
 
@@ -22,24 +16,24 @@ const std::vector<ActionDef> &actionTable() {
         {"Back", 0x0053, {BtnSide}},
         {"Forward", 0x0056, {BtnExtra}},
         {kActionSmartShift, 0x00C4, {}},
-        {"Copy", 0, {LeftCtrl, C}},
-        {"Paste", 0, {LeftCtrl, V}},
-        {"Cut", 0, {LeftCtrl, X}},
-        {"Undo", 0, {LeftCtrl, Z}},
-        {"Redo", 0, {LeftCtrl, LeftShift, Z}},
-        {"Select All", 0, {LeftCtrl, A}},
+        {"Copy", 0, {LeftCtrl, C}, {LeftMeta, C}, {}},
+        {"Paste", 0, {LeftCtrl, V}, {LeftMeta, V}, {}},
+        {"Cut", 0, {LeftCtrl, X}, {LeftMeta, X}, {}},
+        {"Undo", 0, {LeftCtrl, Z}, {LeftMeta, Z}, {}},
+        {"Redo", 0, {LeftCtrl, LeftShift, Z}, {LeftMeta, LeftShift, Z}, {LeftCtrl, Y}},
+        {"Select All", 0, {LeftCtrl, A}, {LeftMeta, A}, {}},
         {"Play / Pause", 0, {PlayPause}},
         {"Next Track", 0, {NextSong}},
         {"Previous Track", 0, {PreviousSong}},
         {"Volume Up", 0, {VolumeUp}},
         {"Volume Down", 0, {VolumeDown}},
         {"Mute", 0, {Mute}},
-        {"Activities Overview", 0, {LeftMeta}},
-        {"Show Desktop", 0, {LeftMeta, D}},
-        {"Previous Workspace", 0, {LeftMeta, PageUp}},
-        {"Next Workspace", 0, {LeftMeta, PageDown}},
-        {"Switch Application", 0, {LeftAlt, Tab}},
-        {"Screenshot", 0, {Print}},
+        {"Activities Overview", 0, {LeftMeta}, {LeftCtrl, Up}, {LeftMeta, Tab}},
+        {"Show Desktop", 0, {LeftMeta, D}, {F11}, {}},
+        {"Previous Workspace", 0, {LeftMeta, PageUp}, {LeftCtrl, Left}, {LeftCtrl, LeftMeta, Left}},
+        {"Next Workspace", 0, {LeftMeta, PageDown}, {LeftCtrl, Right}, {LeftCtrl, LeftMeta, Right}},
+        {"Switch Application", 0, {LeftAlt, Tab}, {LeftMeta, Tab}, {}},
+        {"Screenshot", 0, {Print}, {LeftMeta, LeftShift, Four}, {LeftMeta, LeftShift, S}},
         {"Brightness Up", 0, {BrightnessUp}},
         {"Brightness Down", 0, {BrightnessDown}},
         {kActionDisabled, 0, {}},
@@ -53,79 +47,22 @@ const ActionDef *findAction(const std::string &name) {
     return nullptr;
 }
 
+const std::vector<int> &platformKeys(const ActionDef &a) {
+#if defined(__APPLE__)
+    return a.macKeys.empty() ? a.keys : a.macKeys;
+#elif defined(_WIN32)
+    return a.winKeys.empty() ? a.keys : a.winKeys;
+#else
+    return a.keys;
+#endif
+}
+
 std::vector<int> allActionKeys() {
     std::vector<int> out;
     for (const ActionDef &a : actionTable())
-        for (int k : a.keys)
+        for (int k : platformKeys(a))
             if (std::find(out.begin(), out.end(), k) == out.end()) out.push_back(k);
     return out;
 }
-
-#ifdef __linux__
-
-VirtualInput *VirtualInput::create(std::string *error) {
-    const int fd = ::open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0) {
-        if (error) *error = std::string("/dev/uinput: ") + std::strerror(errno);
-        return nullptr;
-    }
-    ::ioctl(fd, UI_SET_EVBIT, EV_KEY);
-    ::ioctl(fd, UI_SET_EVBIT, EV_SYN);
-    // relative axes make desktops treat the BTN_* codes as mouse buttons
-    ::ioctl(fd, UI_SET_EVBIT, EV_REL);
-    ::ioctl(fd, UI_SET_RELBIT, REL_X);
-    ::ioctl(fd, UI_SET_RELBIT, REL_Y);
-    for (int k : allActionKeys()) ::ioctl(fd, UI_SET_KEYBIT, k);
-
-    uinput_setup setup;
-    std::memset(&setup, 0, sizeof(setup));
-    setup.id.bustype = BUS_VIRTUAL;
-    setup.id.vendor = 0x046D;
-    setup.id.product = 0x0000;
-    std::strncpy(setup.name, "logiconnect virtual input", UINPUT_MAX_NAME_SIZE - 1);
-    if (::ioctl(fd, UI_DEV_SETUP, &setup) < 0 || ::ioctl(fd, UI_DEV_CREATE) < 0) {
-        if (error) *error = std::string("uinput setup: ") + std::strerror(errno);
-        ::close(fd);
-        return nullptr;
-    }
-    return new VirtualInput(fd);
-}
-
-VirtualInput::~VirtualInput() {
-    if (m_fd >= 0) {
-        ::ioctl(m_fd, UI_DEV_DESTROY);
-        ::close(m_fd);
-    }
-}
-
-void VirtualInput::emitEvent(int type, int code, int value) {
-    input_event ev;
-    std::memset(&ev, 0, sizeof(ev));
-    ev.type = uint16_t(type);
-    ev.code = uint16_t(code);
-    ev.value = value;
-    if (::write(m_fd, &ev, sizeof(ev)) < 0) { /* dropped event */ }
-}
-
-void VirtualInput::send(const std::vector<int> &keys, bool down) {
-    if (down) {
-        for (int k : keys) emitEvent(EV_KEY, k, 1);
-    } else {
-        for (auto it = keys.rbegin(); it != keys.rend(); ++it) emitEvent(EV_KEY, *it, 0);
-    }
-    emitEvent(EV_SYN, SYN_REPORT, 0);
-}
-
-#else
-
-VirtualInput *VirtualInput::create(std::string *error) {
-    if (error) *error = "uinput is only available on Linux";
-    return nullptr;
-}
-VirtualInput::~VirtualInput() { (void)m_fd; }
-void VirtualInput::emitEvent(int, int, int) {}
-void VirtualInput::send(const std::vector<int> &, bool) {}
-
-#endif
 
 } // namespace hid

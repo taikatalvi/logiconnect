@@ -3,7 +3,9 @@
 #include "../src/hid/Actions.h"
 #include "../src/hid/HidDescriptor.h"
 #include "../src/hid/Hidpp.h"
+#ifndef _WIN32
 #include "../src/hid/Hidraw.h"
+#endif
 #include "../src/hid/SimDevice.h"
 #include <cstdio>
 
@@ -21,6 +23,21 @@ static void testDescriptor() {
     CHECK(!scanHidppReports(Bytes{0x05, 0x01, 0x85, 0x02}).any());
 }
 
+static void testHidapiHelpers() {
+    CHECK(hidppReportIdForUsage(0xFF00, 0x0001) == 0x10);
+    CHECK(hidppReportIdForUsage(0xFF00, 0x0002) == 0x11);
+    CHECK(hidppReportIdForUsage(0xFF43, 0x0202) == 0x11);
+    CHECK(hidppReportIdForUsage(0xFF43, 0x0004) == 0x12);
+    CHECK(hidppReportIdForUsage(0x0001, 0x0002) == 0);
+    const std::string a = "\\\\?\\HID#VID_046D&PID_C548&MI_02&Col01#8&1b2c&0&0000#{4d1e55b2}";
+    const std::string b = "\\\\?\\hid#vid_046d&pid_c548&mi_02&col02#8&1b2c&0&0001#{4d1e55b2}";
+    const std::string c = "\\\\?\\hid#vid_046d&pid_c548&mi_01&col01#8&9f9f&0&0000#{4d1e55b2}";
+    CHECK(hidCollectionGroupKey(a) == hidCollectionGroupKey(b));   // same interface
+    CHECK(hidCollectionGroupKey(a) != hidCollectionGroupKey(c));   // other interface
+    CHECK(hidCollectionGroupKey("DevSrvsID:4294970000") == "devsrvsid:4294970000");
+}
+
+#ifndef _WIN32
 static void testUevent() {
     HidrawNode n;
     parseHidUevent("DRIVER=logitech-hidpp-device\nHID_ID=0005:0000046D:0000B037\n"
@@ -29,6 +46,7 @@ static void testUevent() {
     CHECK(n.name == "MX Anywhere 3S" && n.driver == "logitech-hidpp-device" && !isDjChildNode(n));
     CHECK(isReceiverProduct(0xC548) && !isReceiverProduct(0xB037));
 }
+#endif
 
 static void testDevice() {
     auto sim = std::make_unique<SimMouse>();
@@ -99,7 +117,10 @@ static void testActions() {
 
 int main() {
     testDescriptor();
+    testHidapiHelpers();
+#ifndef _WIN32
     testUevent();
+#endif
     testDevice();
     testActions();
     if (g_failed) { std::printf("%d check(s) failed\n", g_failed); return 1; }

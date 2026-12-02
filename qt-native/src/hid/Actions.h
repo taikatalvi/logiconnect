@@ -12,6 +12,7 @@ namespace hid {
 namespace key {
 enum : int {
     Esc = 1, Tab = 15, Y = 21, Z = 44, X = 45, C = 46, V = 47, D = 32, A = 30,
+    S = 31, Three = 4, Four = 5, F11 = 87, Up = 103, Down = 108,
     LeftCtrl = 29, LeftShift = 42, LeftAlt = 56, LeftMeta = 125,
     Print = 99, PageUp = 104, Left = 105, Right = 106, PageDown = 109,
     Mute = 113, VolumeDown = 114, VolumeUp = 115,
@@ -24,8 +25,13 @@ enum : int {
 struct ActionDef {
     const char *name;
     uint16_t nativeCid;        // control ID for a native remap, 0 when the action is emulated
-    std::vector<int> keys;     // codes pressed together (modifiers first)
+    std::vector<int> keys;     // Linux: codes pressed together (modifiers first)
+    std::vector<int> macKeys = {};  // macOS shortcut, in the same code space (empty = keys)
+    std::vector<int> winKeys = {};  // Windows shortcut (empty = keys)
 };
+
+// The key combination for this platform, as Linux input codes.
+const std::vector<int> &platformKeys(const ActionDef &a);
 
 const std::vector<ActionDef> &actionTable();
 const ActionDef *findAction(const std::string &name);
@@ -37,24 +43,15 @@ constexpr const char *kActionSmartShift = "SmartShift Toggle";
 // All key codes any action can emit (to register them with uinput).
 std::vector<int> allActionKeys();
 
-// Sink for emulated input. VirtualInput::create returns the uinput implementation on
-// Linux and nullptr elsewhere.
+// Sink for emulated input: uinput on Linux, CGEvent on macOS, SendInput on Windows.
 class InputSink {
 public:
     virtual ~InputSink() = default;
+    // keys are Linux input codes; each sink translates them for its platform
     virtual void send(const std::vector<int> &keys, bool down) = 0;
 };
 
-class VirtualInput : public InputSink {
-public:
-    static VirtualInput *create(std::string *error);
-    ~VirtualInput() override;
-    void send(const std::vector<int> &keys, bool down) override;
-
-private:
-    explicit VirtualInput(int fd) : m_fd(fd) {}
-    void emitEvent(int type, int code, int value);
-    int m_fd = -1;
-};
+// Returns nullptr (and sets error) when input emulation is unavailable.
+InputSink *createInputSink(std::string *error);
 
 } // namespace hid

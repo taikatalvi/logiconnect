@@ -15,17 +15,18 @@ with documentation of the protocol itself.
     and the HID usage page → report ID → interface mapping), `HidppCodec` (HID++ encoders and
     decoders that follow what the agent sends: VLP packetizing and reassembly, battery 0x1004 /
     0x1001, backlight 0x1982 / 0x1983, button reporting 0x1B04, pointer speed, haptics 0x19B0).
-  - `src/hid/` — direct device access without the Logi agent: hidraw discovery, HID++ 2.0
-    requests and features, button actions via uinput, and a simulated MX Anywhere 3S.
-  - `src/hidagent/` — `hidagent`, a LogiConn server backed by real devices (Linux).
+  - `src/hid/` — direct device access without the Logi agent: discovery (hidraw on Linux,
+    hidapi on macOS / Windows), HID++ 2.0 requests and features, button actions (uinput,
+    CGEvent, SendInput), and a simulated MX Anywhere 3S.
+  - `src/hidagent/` — `hidagent`, a LogiConn server backed by real devices.
   - `linux/` — udev rules and a systemd user service for `hidagent`.
   - `tests/` — checks for `DevioEnums`, `HidppCodec` and the device layer against the
     simulated mouse (run with `ctest --test-dir build`).
   - `qml/` — screens: device list, device detail (Point & Scroll / Lighting /
     Buttons), button-assignment modal, light/dark theme.
   - `fonts/` — UI and icon fonts.
-- **`notes/`** — protocol documentation: `PROTOCOL.md` (single reference), the Linux
-  backend (`15-linux-backend.md`),
+- **`notes/`** — protocol documentation: `PROTOCOL.md` (single reference), the device
+  backend (`15-device-backend.md`),
   the devio transport, HID++ 1.0/2.0, the per-feature catalog
   (`notes/features/*.md`), and design tokens.
 - **`proto/`** — the complete set of 84 protobuf schemas of the application model
@@ -69,7 +70,18 @@ cd qt-native
 ./build/hidagent --simulate & ./build/logiqt
 ```
 
-## Configuring real devices on Linux
+## Platforms
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Client `logiqt` | yes | yes | yes |
+| `hidagent` (real devices) | hidraw | hidapi | hidapi |
+| Button actions | uinput | CGEvent | SendInput |
+
+On macOS and Windows, CMake uses an installed hidapi, or fetches the official
+`hidapi-0.14.0` release when none is installed.
+
+## Configuring real devices
 
 `hidagent` takes the place of the Logi agent. It talks HID++ directly to Logitech mice and
 keyboards, through a Bolt or Unifying receiver or over Bluetooth. Supported settings:
@@ -82,9 +94,9 @@ keyboards, through a Bolt or Unifying receiver or over Bluetooth. Supported sett
 - battery.
 
 Settings are saved and re-applied on every reconnect. See
-[`notes/15-linux-backend.md`](notes/15-linux-backend.md).
+[`notes/15-device-backend.md`](notes/15-device-backend.md).
 
-Ubuntu 24.04 or newer:
+### Linux (Ubuntu 24.04 or newer)
 
 ```bash
 sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev \
@@ -114,3 +126,22 @@ logiqt
 
 Logs: `journalctl --user -u logiconnect-hidagent -f`. Do not run Solaar or logiops at the
 same time, because they set the same device settings.
+
+### macOS
+
+Quit Logi Options+ first: it holds the same devices. Then:
+
+```bash
+cd qt-native
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
+./build/hidagent & ./build/logiqt
+```
+
+Allow the terminal (or wherever `hidagent` runs) under **Input Monitoring**, so it can open the
+devices, and under **Accessibility**, so emulated actions such as ⌘C reach other apps.
+
+### Windows
+
+Quit Logi Options+, build with Qt 6 and CMake (MSVC or MinGW), then start `hidagent.exe` and
+`logiqt.exe`. The client connects to the `logiconnect` named pipe. No extra permissions are
+needed.

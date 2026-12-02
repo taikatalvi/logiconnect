@@ -5,7 +5,7 @@
 // device (re)connects, because diverts and remaps do not survive a power cycle.
 #include "../hid/Actions.h"
 #include "../hid/Hidpp.h"
-#include "../hid/Hidraw.h"
+#include "../hid/HidEnum.h"
 #include "../hid/SimDevice.h"
 #include <QJsonArray>
 #include <QJsonObject>
@@ -36,10 +36,10 @@ signals:
 private:
     struct Node {
         QString key;                       // /dev/hidrawN or "sim"
-        hid::HidrawNode info;
-        bool receiver = false;
+        hid::HidDeviceInfo info;
         std::shared_ptr<hid::HidppNode> node;
-        std::unique_ptr<QSocketNotifier> notifier;
+        std::unique_ptr<QSocketNotifier> notifier;   // when the I/O has a file descriptor
+        std::unique_ptr<QTimer> poller;              // otherwise (hidapi, simulation)
     };
     struct Entry {
         QString id;
@@ -52,7 +52,7 @@ private:
     };
 
     void rescan();
-    void openNode(const hid::HidrawNode &info, std::unique_ptr<hid::HidIo> io, const QString &key);
+    void openNode(const hid::HidDeviceInfo &info, std::unique_ptr<hid::HidIo> io, const QString &key);
     void closeNode(const QString &key);
     void probeIndex(Node &n, uint8_t index);
     void attach(Node &n, std::unique_ptr<hid::HidppDevice> dev);

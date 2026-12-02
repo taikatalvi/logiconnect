@@ -22,14 +22,9 @@ struct HidrawNode {
     HidppReports reports;
 };
 
-constexpr uint16_t kLogitechVendor = 0x046D;
-
 // All Logitech hidraw nodes that expose HID++ reports.
 std::vector<HidrawNode> enumerateHidpp(const std::string &sysRoot = "/sys/class/hidraw");
 
-// True for USB receivers (Unifying, Bolt, Nano, Lightspeed) whose paired devices are
-// addressed by device index 1..6 instead of 0xFF.
-bool isReceiverProduct(uint16_t product);
 // Nodes the kernel creates for each device paired to a receiver; they are reached through
 // the receiver node instead.
 bool isDjChildNode(const HidrawNode &n);

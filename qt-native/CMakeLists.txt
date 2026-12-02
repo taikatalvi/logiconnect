@@ -12,20 +12,58 @@ qt_standard_project_setup(REQUIRES 6.5)
 qt_add_executable(mockagent src/mock_agent.cpp)
 target_link_libraries(mockagent PRIVATE Qt6::Core Qt6::Network)
 
-# --- transport enums, HID++ codecs and the hidraw device layer (no Qt dependency) ---
+# --- transport enums and HID++ codecs (no Qt, no OS dependency; used by the client) ---
 add_library(devioenums STATIC src/DevioEnums.cpp src/DevioEnums.h
-                       src/HidppCodec.cpp src/HidppCodec.h
-                       src/hid/HidIo.h
-                       src/hid/HidDescriptor.cpp src/hid/HidDescriptor.h
-                       src/hid/Hidraw.cpp src/hid/Hidraw.h
-                       src/hid/Hidpp.cpp src/hid/Hidpp.h
-                       src/hid/Actions.cpp src/hid/Actions.h
-                       src/hid/SimDevice.cpp src/hid/SimDevice.h)
+                       src/HidppCodec.cpp src/HidppCodec.h)
 
-# --- hidagent: direct HID++ backend serving LogiConn (Linux hidraw, or --simulate) ---
+# --- device layer: discovery, HID++ requests, button actions (no Qt) ---
+add_library(hidcore STATIC src/hid/HidIo.h
+                    src/hid/HidDescriptor.cpp src/hid/HidDescriptor.h
+                    src/hid/HidEnum.h
+                    src/hid/Hidpp.cpp src/hid/Hidpp.h
+                    src/hid/Actions.cpp src/hid/Actions.h
+                    src/hid/SimDevice.cpp src/hid/SimDevice.h)
+target_link_libraries(hidcore PUBLIC devioenums)
+
+if(NOT WIN32)
+    # plain POSIX + sysfs; only used for discovery on Linux, unit-tested everywhere else
+    target_sources(hidcore PRIVATE src/hid/Hidraw.cpp src/hid/Hidraw.h)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # hidraw + sysfs, uinput
+    target_sources(hidcore PRIVATE src/hid/HidEnumLinux.cpp src/hid/InputLinux.cpp)
+elseif(APPLE OR WIN32)
+    # hidapi: a system copy if present, else the official release
+    find_package(hidapi QUIET)
+    if(NOT TARGET hidapi::hidapi)
+        include(FetchContent)
+        set(BUILD_SHARED_LIBS OFF)
+        set(HIDAPI_WITH_TESTS OFF CACHE BOOL "" FORCE)
+        set(HIDAPI_BUILD_HIDTEST OFF CACHE BOOL "" FORCE)
+        set(CMAKE_POLICY_VERSION_MINIMUM 3.5)   # hidapi 0.14 declares CMake 3.1.3; CMake 4 needs >= 3.5
+        FetchContent_Declare(hidapi
+            GIT_REPOSITORY https://github.com/libusb/hidapi.git
+            GIT_TAG hidapi-0.14.0
+            GIT_SHALLOW TRUE)
+        FetchContent_MakeAvailable(hidapi)
+    endif()
+    target_sources(hidcore PRIVATE src/hid/HidEnumHidapi.cpp)
+    target_link_libraries(hidcore PRIVATE hidapi::hidapi)
+    if(APPLE)
+        enable_language(OBJCXX)
+        target_sources(hidcore PRIVATE src/hid/InputMac.mm)
+        target_link_libraries(hidcore PRIVATE "-framework ApplicationServices" "-framework AppKit")
+    else()
+        target_sources(hidcore PRIVATE src/hid/InputWin.cpp)
+    endif()
+else()
+    target_sources(hidcore PRIVATE src/hid/HidEnumNone.cpp src/hid/InputNone.cpp)
+endif()
+
+# --- hidagent: direct HID++ backend serving LogiConn (or --simulate) ---
 qt_add_executable(hidagent src/hidagent/main.cpp src/hidagent/HidBackend.cpp
-                           src/hidagent/HidBackend.h src/LogiConnFrame.h)
-target_link_libraries(hidagent PRIVATE Qt6::Core Qt6::Network devioenums)
+                           src/hidagent/HidBackend.h src/LogiConnFrame.h src/SocketPath.h)
+target_link_libraries(hidagent PRIVATE Qt6::Core Qt6::Network hidcore)
 
 enable_testing()
 add_executable(devio_enums_test tests/devio_enums_test.cpp)
@@ -35,7 +73,7 @@ add_executable(hidpp_codec_test tests/hidpp_codec_test.cpp)
 target_link_libraries(hidpp_codec_test PRIVATE devioenums)
 add_test(NAME hidpp_codec COMMAND hidpp_codec_test)
 add_executable(hid_device_test tests/hid_device_test.cpp)
-target_link_libraries(hid_device_test PRIVATE devioenums)
+target_link_libraries(hid_device_test PRIVATE hidcore)
 add_test(NAME hid_device COMMAND hid_device_test)
 
 qt_add_executable(logiqt

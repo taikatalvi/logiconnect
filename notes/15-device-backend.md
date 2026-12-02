@@ -12,7 +12,7 @@ logiqt ──LogiConn──> hidagent ──HID++──> receiver / Bluetooth de
 |---|---|---|---|
 | Device I/O | hidraw + sysfs | hidapi (IOHIDManager) | hidapi (SetupAPI / HID) |
 | Input emulation | uinput | CGEvent, NSEvent media keys | SendInput |
-| LogiConn endpoint | `$XDG_RUNTIME_DIR/logiconnect.sock` | `/tmp/logiconnect-$USER.sock` | named pipe `logiconnect` |
+| LogiConn endpoint | `$XDG_RUNTIME_DIR/logiconnect.sock` | `/tmp/logiconnect-$USER.sock` | named pipe `logiconnect-%USERNAME%` |
 | Permissions | udev rule (`linux/70-logiconnect.rules`) | Input Monitoring + Accessibility | none |
 
 The HID++ layer is the same on every platform. Only `HidEnum*.cpp` (discovery and I/O) and
@@ -30,7 +30,7 @@ CMake fetches the `hidapi-0.14.0` release.
 | `src/hid/Hidpp.*` | request/response matching, feature table, per-feature getters/setters, event decoding |
 | `src/hid/Actions.*` | button action table with per-platform shortcuts |
 | `src/hid/Input*.cpp` | input emulation: `InputLinux.cpp`, `InputMac.mm`, `InputWin.cpp`, `InputNone.cpp` |
-| `src/hid/SimDevice.*` | simulated MX Anywhere 3S for tests and `--simulate` |
+| `src/hid/SimDevice.*` | simulated MX Anywhere 3S and MX Keys S for tests and `--simulate` |
 | `src/hidagent/*` | Qt event loop, device lifecycle, JSON model, settings file |
 
 The `src/hid` layer has no Qt dependency and is covered by `tests/hid_device_test.cpp`.
@@ -71,7 +71,10 @@ are recognised.
 | 0x2110 / 0x2111 | wheel mode (1 free spin, 2 ratchet), SmartShift threshold (0xFF = off), torque |
 | 0x2121 | high-resolution and inverted scrolling (the divert bit is kept) |
 | 0x1814 | Easy-Switch channel count and current channel, switch (the device usually does not answer) |
-| 0x1B04 | control list, divert, remap, undivert; event 0 lists held diverted controls |
+| 0x1B04 | control list, divert, remap, undivert; event 0 lists held diverted controls (mouse buttons and keyboard keys) |
+| 0x1982 | backlight: enabled, mode, manual level, power save (GetBacklightConfig → SetBacklightConfig, read-modify-write, effect byte 0xFF); current level, status and effect from GetBacklightInfo; effect set with function 3 (version ≥ 3) or SetBacklightConfig byte 2; event 0 updates the level |
+| 0x1983 (when there is no 0x1982) | backlight: enabled, hand detection, hand-detection duration (u16 big-endian), read-modify-write; level and status from GetBacklightInfo (read-only); event 0 updates the level |
+| 0x40A3, else 0x40A2, else 0x40A0 | Fn inversion state (0x40A3 per host: the current 0x1814 host is used); 0x40A3 reports update it live |
 
 ## Button actions
 
@@ -109,6 +112,26 @@ On top of the mock agent's fields: `online`, `unitId`, `modelId`, `protocol`,
 `setButton`). SET accepts `dpi.current`, `pointerSpeed`, `wheel.*`, `scroll.*`, `hosts.current`
 and `setButton`.
 
+Keyboards add:
+
+| Field | Feature | SET |
+|---|---|---|
+| `backlight.enabled` | 0x1982 / 0x1983 | yes |
+| `backlight.status` | BacklightStatus name (`ENABLED`, `SETTING_DISABLED`, `LOW_POWER`, `ALS_SATURATED`) | no |
+| `backlight.level` | 0x1982: the manual level in modes 3 and 4, else the current level; 0x1983: current level | 0x1982 only |
+| `backlight.max` | 0x1982 only, always 100 (see below) | no |
+| `backlight.mode`, `modeName` | 0x1982 `BacklightMode` 0–4 | yes (number) |
+| `backlight.powerSave` | 0x1982 | yes |
+| `backlight.effect`, `effectName` | 0x1982 `BacklightEffect` 0–6 | yes (number) |
+| `backlight.duration`, `handDetection` | 0x1983 | yes |
+| `fnInverted`, `fnInvertedDefault` | 0x40A0 / 0x40A2 / 0x40A3 (default not on 0x40A0) | `fnInverted` |
+
+Setting `backlight.level` without `mode` switches a 0x1982 keyboard to mode 3
+(PermanentManual) unless it is already in mode 3 or 4, because the level byte is only sent in
+those modes. Keyboard keys from 0x1B04 are listed in `buttons` like mouse buttons; keys without a
+known name are labelled `Key 0x00XX`. Names are only given to CIDs that the agent's native remap
+table ties to a function (Backlight Up/Down, Eject, Language Switch, Play/Pause).
+
 Settings are stored in the per-user config folder (`~/.config/logiconnect/hidagent.json` on
 Linux, `~/Library/Preferences/logiconnect/hidagent.json` on macOS,
 `%LOCALAPPDATA%\logiconnect\hidagent.json` on Windows), keyed by device ID.
@@ -118,10 +141,28 @@ Linux, `~/Library/Preferences/logiconnect/hidagent.json` on macOS,
 - Logi Options+ (macOS / Windows), Solaar or logiops must not run at the same time: they set
   the same device settings and divert the same controls.
 - macOS: the terminal or app that runs `hidagent` needs Input Monitoring (to open the devices)
-  and Accessibility (for emulated actions).
-- Linux: when the kernel's `hid-logitech-hidpp` driver enables high-resolution scrolling itself,
-  switching it off from here can make scrolling slower until the device reconnects.
+  and Accessibility (for emulated actions). An unsigned binary loses the Accessibility grant
+  after every rebuild, even though System Settings still shows it as allowed: remove the entry
+  and add it again.
+- macOS: devices are opened shared (hidapi seizes by default, which would take the pointer away
+  from the system on Bluetooth).
+- Linux: when the kernel's `hid-logitech-hidpp` driver owns the device (receivers and
+  Bluetooth), it sets high-resolution scrolling itself and scales wheel input to match. The
+  hi-res switch is therefore not offered there; only reversed scrolling is.
+- Linux: the udev rule gives the logged-in user `/dev/uinput`, so any program in that session
+  can emulate input. Leave that line out if you do not need emulated button actions.
+- Device state: a device that does not answer a ping is shown offline instead of with missing
+  fields. Keys still held by diverted buttons are released when a device goes offline. The
+  0x1D4B reconnection broadcast (for example a Bluetooth device waking up) re-applies the
+  saved settings.
 - Only the settings above are supported. There is no gesture button movement (raw XY), no
-  keyboard backlight and no firmware update.
-- `--simulate` serves one simulated mouse. `SET /simulate/press {"cids": ["0x0053"]}` presses
-  controls on it.
+  0x1981 backlight, no per-key lighting and no firmware update.
+- Not decoded, so kept as they are: the 0x1982 level range (the UI assumes 0–100 and the device
+  may clamp), the unit of the 0x1982 / 0x1983 durations, 0x1982 config byte 1 bits 0–1 and the
+  SupportedOptions / effect-list bytes (no effect picker is offered), 0x1983 config byte 2 bits
+  1–2 and the capability bits, GetBacklightInfo byte 0, the 0x40A2 request byte and the 0x40A3
+  lock byte. The notes name the Fn inversion state but not which key row is primary when it is
+  set.
+- `--simulate` serves a simulated mouse and a simulated keyboard (0x1982 backlight, 0x40A3 Fn
+  inversion). `SET /simulate/press {"cids": ["0x0053"]}` presses controls on the mouse; add
+  `"device": "keyboard"` to press keys on the keyboard.

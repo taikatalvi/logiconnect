@@ -16,6 +16,7 @@ std::vector<HidDeviceInfo> enumerateDevices() {
         d.name = n.name;
         d.receiver = n.bus == 0x0003 && isReceiverProduct(n.product);
         d.skip = isDjChildNode(n);
+        d.kernelManagesHiRes = d.receiver || n.driver == "logitech-hidpp-device";
         d.reports = n.reports;
         out.push_back(std::move(d));
     }

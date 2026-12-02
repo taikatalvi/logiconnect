@@ -1,6 +1,8 @@
 #include "Hidraw.h"
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
@@ -60,8 +62,20 @@ void parseHidUevent(const std::string &text, HidrawNode &n) {
     }
 }
 
+bool isHidDeviceName(const std::string &s) {
+    if (s.size() != 19 || s[4] != ':' || s[9] != ':' || s[14] != '.') return false;
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (i == 4 || i == 9 || i == 14) continue;
+        if (!std::isxdigit(static_cast<unsigned char>(s[i]))) return false;
+    }
+    return true;
+}
+
+// Devices paired to a receiver are created by hid-logitech-dj as children of the
+// receiver's HID device; on current kernels they are bound to logitech-hidpp-device
+// (like direct Bluetooth devices), so the sysfs parent is what tells them apart.
 bool isDjChildNode(const HidrawNode &n) {
-    return n.driver == "logitech-djdevice";
+    return n.parentIsHid || n.driver == "logitech-djdevice";
 }
 
 std::vector<HidrawNode> enumerateHidpp(const std::string &sysRoot) {
@@ -76,6 +90,15 @@ std::vector<HidrawNode> enumerateHidpp(const std::string &sysRoot) {
         const std::string dev = sysRoot + "/" + n.sysName + "/device";
         parseHidUevent(readText(dev + "/uevent"), n);
         if (n.driver.empty()) n.driver = linkBase(dev + "/driver");
+        if (char *real = ::realpath(dev.c_str(), nullptr)) {
+            std::string p(real);
+            std::free(real);
+            const auto slash = p.rfind('/');
+            if (slash != std::string::npos) {
+                const std::string parent = p.substr(0, slash);
+                n.parentIsHid = isHidDeviceName(parent.substr(parent.rfind('/') + 1));
+            }
+        }
         if (n.vendor != kLogitechVendor) continue;
         n.reports = scanHidppReports(readBinary(dev + "/report_descriptor"));
         if (!n.reports.any()) continue;

@@ -25,13 +25,17 @@ static QJsonValue handle(HidBackend &backend, const QJsonObject &req) {
             return backend.apply(id, req.value("payload").toObject());
         return backend.device(id);
     }
-    // --simulate only: press/release controls on the simulated mouse,
-    // payload {"cids": ["0x0053"]} (empty list = all released)
+    // --simulate only: press/release controls on the simulated mouse (or keyboard),
+    // payload {"cids": ["0x0053"], "device": "mouse" | "keyboard"} (empty list = all released)
     if (path == QLatin1String("/simulate/press") && backend.simMouse()) {
+        const QJsonObject pl = req.value("payload").toObject();
         std::vector<uint16_t> cids;
-        for (const QJsonValue &v : req.value("payload").toObject().value("cids").toArray())
+        for (const QJsonValue &v : pl.value("cids").toArray())
             cids.push_back(uint16_t(v.toString().toUInt(nullptr, 0)));
-        backend.simMouse()->pressButtons(cids);
+        hid::SimDevice *target = backend.simMouse();
+        if (pl.value("device").toString() == QLatin1String("keyboard") && backend.simKeyboard())
+            target = backend.simKeyboard();
+        target->pressButtons(cids);
         return QJsonObject{{"queued", int(cids.size())}};
     }
     if (path.endsWith("/permissions"))
@@ -46,7 +50,7 @@ int main(int argc, char *argv[]) {
     QCommandLineParser cli;
     cli.setApplicationDescription("HID++ device backend for the logiconnect client");
     cli.addHelpOption();
-    QCommandLineOption simOpt("simulate", "Serve a simulated MX Anywhere 3S instead of hidraw devices.");
+    QCommandLineOption simOpt("simulate", "Serve a simulated MX Anywhere 3S and MX Keys S instead of hidraw devices.");
     QCommandLineOption sockOpt("socket", "LogiConn socket path.", "path", logiconn::hidagentSocket());
     QCommandLineOption setOpt("settings", "Settings file.", "file",
                               QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) +

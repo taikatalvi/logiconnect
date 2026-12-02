@@ -7,9 +7,13 @@
 #include "HidEnum.h"
 #include <algorithm>
 #include <chrono>
+#include <cwchar>
 #include <map>
 
 #include <hidapi.h>
+#ifdef __APPLE__
+#include <hidapi_darwin.h>
+#endif
 
 namespace hid {
 
@@ -31,6 +35,12 @@ void ensureInit() {
     static bool done = false;
     if (!done) {
         hid_init();
+#ifdef __APPLE__
+        // hid_init() turns on exclusive (seize) opens on macOS. Seizing a Bluetooth mouse
+        // cuts the system off from its pointer, and seizing a receiver locks out other
+        // software, so open devices shared.
+        hid_darwin_set_open_exclusive(0);
+#endif
         done = true;
     }
 }
@@ -63,7 +73,12 @@ public:
         for (auto &h : m_handles)
             if (std::find(h.reportIds.begin(), h.reportIds.end(), report[0]) != h.reportIds.end())
                 dev = h.dev;
-        return hid_write(dev, report.data(), report.size()) == int(report.size());
+        const int n = hid_write(dev, report.data(), report.size());
+        // Windows pads to the collection's longest output report and returns that size;
+        // hidapi 0.14 also returns -1 without an error when WriteFile completes at once
+        if (n >= int(report.size())) return true;
+        const wchar_t *err = hid_error(dev);
+        return n < 0 && err && std::wcscmp(err, L"Success") == 0;
     }
 
     int read(Bytes &report, int timeoutMs) override {
@@ -84,8 +99,9 @@ public:
             const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
                                   deadline - Clock::now()).count();
             if (left <= 0) return 0;
-            // block briefly on the first handle so the loop does not spin
-            const int n = hid_read_timeout(m_handles.front().dev, buf, sizeof(buf),
+            // block briefly so the loop does not spin; most HID++ 2.0 replies are long
+            // reports, so wait on the handle that receives them
+            const int n = hid_read_timeout(waitHandle(), buf, sizeof(buf),
                                            int(std::min<long long>(left, 5)));
             if (n < 0) return -1;
             if (n > 0) {
@@ -96,6 +112,12 @@ public:
     }
 
 private:
+    hid_device *waitHandle() const {
+        for (const auto &h : m_handles)
+            if (std::find(h.reportIds.begin(), h.reportIds.end(), uint8_t(0x11)) != h.reportIds.end())
+                return h.dev;
+        return m_handles.front().dev;
+    }
     struct Handle {
         std::string path;
         hid_device *dev;
@@ -141,15 +163,10 @@ std::vector<HidDeviceInfo> enumerateDevices() {
     hid_free_enumeration(list);
 
     std::vector<HidDeviceInfo> out;
-    for (auto &kv : groups) {
-        // only "short" collection seen (e.g. macOS lists the primary usage only):
-        // long reports go through the same handle
-        if (!kv.second.reports.longReport) {
-            kv.second.reports.longReport = true;
-            cols[kv.first].push_back(Collection{kv.second.paths.front(), 0x11});
-        }
-        out.push_back(kv.second);
-    }
+    // hidapi lists one entry per usage pair (macOS: all with the same path), so the
+    // reports a device really has are known; HidppNode falls back to short reports when
+    // there is no long one.
+    for (auto &kv : groups) out.push_back(kv.second);
     g_collections = std::move(cols);
     return out;
 }

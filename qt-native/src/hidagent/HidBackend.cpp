@@ -48,6 +48,33 @@ int uiFromScale(int v) {
     return int(std::lround(5 + 5 * s));
 }
 
+// 0x1982 levels are a raw byte whose range the notes do not decode; the UI range is an
+// assumption (0..100, the scale 0x1981 reports) and the device may clamp or reject larger values.
+constexpr int kBacklightUiMax = 100;
+
+QJsonObject backlightJson(const BacklightState &b) {
+    QJsonObject o{{"enabled", b.enabled}};
+    if (b.status >= 0) o["status"] = QString::fromLatin1(hidpp::backlightStatusName(b.status));
+    if (b.feature == 0x1982) {
+        const bool manual = b.mode == 3 || b.mode == 4;
+        o["level"] = manual ? b.manualLevel : std::max(0, b.level);
+        o["max"] = kBacklightUiMax;
+        o["mode"] = b.mode;
+        o["modeName"] = QString::fromLatin1(hidpp::backlightModeName(b.mode));
+        o["powerSave"] = b.powerSave;
+        if (b.effect >= 0) {
+            o["effect"] = b.effect;
+            o["effectName"] = QString::fromLatin1(hidpp::backlightEffectName(b.effect));
+        }
+    } else {
+        // 0x1983 has no level setter: the level is read-only, so no "max" (no slider)
+        if (b.level >= 0) o["level"] = b.level;
+        o["duration"] = b.duration;
+        o["handDetection"] = b.handDetection;
+    }
+    return o;
+}
+
 bool controlListed(const Control &c) {
     if (c.cid == 0x0050 || c.cid == 0x0051) return false;   // keep left/right click safe
     return c.divertable() || c.reprogrammable();
@@ -85,6 +112,14 @@ void HidBackend::start() {
         info.name = "Simulated MX Anywhere 3S";
         info.reports.longReport = true;
         openNode(info, std::move(sim), QStringLiteral("sim"));
+
+        auto kb = std::make_unique<SimKeyboard>();
+        m_simKb = kb.get();
+        HidDeviceInfo kbInfo = info;
+        kbInfo.key = "sim-kb";
+        kbInfo.product = 0xB378;
+        kbInfo.name = "Simulated MX Keys S";
+        openNode(kbInfo, std::move(kb), QStringLiteral("sim-kb"));
     } else {
         qInfo().noquote() << "[hid] discovery:" << discoveryBackend();
         rescan();
@@ -116,7 +151,7 @@ void HidBackend::rescan() {
     }
     std::vector<QString> gone;
     for (const auto &kv : m_nodes)
-        if (kv.first != "sim" && (!present.count(kv.first) || !kv.second.node->alive()))
+        if (!kv.first.startsWith(QLatin1String("sim")) && (!present.count(kv.first) || !kv.second.node->alive()))
             gone.push_back(kv.first);
     for (const QString &k : gone) closeNode(k);
 }
@@ -142,8 +177,13 @@ void HidBackend::openNode(const HidDeviceInfo &info, std::unique_ptr<HidIo> io, 
     Node &stored = m_nodes[key] = std::move(n);
 
     if (stored.info.receiver) {
-        // wireless notifications + "software present" so the receiver reports (dis)connects
-        stored.node->registerAccess(0xFF, 0x80, 0x00, Bytes{0x00, 0x09, 0x00});
+        // wireless notifications + "software present" so the receiver reports (dis)connects;
+        // read first and only add these bits, other software may rely on the rest
+        Bytes flags{0x00, 0x00, 0x00};
+        const Reply cur = stored.node->registerAccess(0xFF, 0x81, 0x00, {});
+        if (cur.ok() && cur.params.size() >= 3) flags.assign(cur.params.begin(), cur.params.begin() + 3);
+        flags[1] |= 0x09;
+        stored.node->registerAccess(0xFF, 0x80, 0x00, flags);
         for (uint8_t i = 1; i <= 6; ++i) probeIndex(stored, i);
     } else {
         probeIndex(stored, kDirectIndex);
@@ -153,7 +193,10 @@ void HidBackend::openNode(const HidDeviceInfo &info, std::unique_ptr<HidIo> io, 
 
 void HidBackend::closeNode(const QString &key) {
     for (auto &kv : m_entries)
-        if (kv.second->nodeKey == key) setOffline(*kv.second);
+        if (kv.second->nodeKey == key) {
+            setOffline(*kv.second);
+            kv.second->dev.reset();   // drops the last reference to the node and its fd
+        }
     auto it = m_nodes.find(key);
     if (it == m_nodes.end()) return;
     // this may run inside the node's own notifier/timer callback: delete those later
@@ -170,10 +213,27 @@ void HidBackend::closeNode(const QString &key) {
 }
 
 void HidBackend::probeIndex(Node &n, uint8_t index) {
+    const QString key = n.key;
     auto dev = std::make_unique<HidppDevice>(n.node, index);
-    if (!dev->ping()) return;
-    if (!dev->init()) return;
-    attach(n, std::move(dev));
+    if (dev->ping() && dev->init()) attach(n, std::move(dev));
+    schedulePump(key);
+}
+
+void HidBackend::schedulePump(const QString &key) {
+    auto it = m_nodes.find(key);
+    if (it == m_nodes.end() || !it->second.node->hasPending()) return;
+    QTimer::singleShot(0, this, [this, key] { pumpNode(key); });
+}
+
+bool HidBackend::kernelManagesHiRes(const Entry &e) const {
+    auto it = m_nodes.find(e.nodeKey);
+    return it != m_nodes.end() && it->second.info.kernelManagesHiRes;
+}
+
+void HidBackend::releaseHeld(Entry &e) {
+    const std::set<uint16_t> held = e.pressed;
+    e.pressed.clear();
+    for (uint16_t c : held) runAction(e, c, false);
 }
 
 void HidBackend::attach(Node &n, std::unique_ptr<HidppDevice> dev) {
@@ -186,9 +246,9 @@ void HidBackend::attach(Node &n, std::unique_ptr<HidppDevice> dev) {
     e.id = id;
     e.nodeKey = n.key;
     e.index = dev->index();
+    releaseHeld(e);
     e.dev = std::move(dev);
     e.online = true;
-    e.pressed.clear();
     qInfo().noquote() << "[hid] device" << id << QString::fromStdString(e.dev->name)
                       << "on" << n.key << "index" << e.index;
     applySaved(e);
@@ -197,8 +257,8 @@ void HidBackend::attach(Node &n, std::unique_ptr<HidppDevice> dev) {
 
 void HidBackend::setOffline(Entry &e) {
     if (!e.online) return;
+    releaseHeld(e);
     e.online = false;
-    e.pressed.clear();
     e.state["online"] = false;
     qInfo().noquote() << "[hid] device offline" << e.id;
     emit deviceChanged(e.state);
@@ -215,7 +275,7 @@ HidBackend::Entry *HidBackend::entryFor(const QString &nodeKey, uint8_t index) {
 void HidBackend::pumpNode(const QString &key) {
     if (m_pumping) return;
     m_pumping = true;
-    for (int round = 0; round < 8; ++round) {
+    for (int round = 0; round < 64; ++round) {   // until drained (bounded against floods)
         auto it = m_nodes.find(key);
         if (it == m_nodes.end()) break;
         std::deque<Bytes> events = it->second.node->drainEvents();
@@ -270,6 +330,26 @@ void HidBackend::handleEvent(Entry &e, const DeviceEvent &ev) {
     case DeviceEvent::WheelSwitch:
         refresh(e);
         break;
+    case DeviceEvent::Reconfigure:
+        qInfo().noquote() << "[hid]" << e.id << "reconnected, re-applying settings";
+        applySaved(e);
+        refresh(e);
+        break;
+    case DeviceEvent::Backlight: {
+        // backlight keys or the ambient light sensor changed the current level
+        QJsonObject bl = e.state.value("backlight").toObject();
+        if (bl.isEmpty()) break;
+        bl["level"] = ev.level;
+        bl["status"] = QString::fromLatin1(hidpp::backlightStatusName(ev.status));
+        e.state["backlight"] = bl;
+        emit deviceChanged(e.state);
+        break;
+    }
+    case DeviceEvent::FnInversion:
+        if (!e.state.contains("fnInverted")) break;
+        e.state["fnInverted"] = ev.fnInverted;
+        emit deviceChanged(e.state);
+        break;
     default:
         break;
     }
@@ -287,8 +367,9 @@ void HidBackend::runAction(Entry &e, uint16_t cid, bool down) {
         return;
     }
     const ActionDef *a = findAction(name.toStdString());
-    if (!a || a->keys.empty() || !m_input) return;
-    m_input->send(a->keys, down);
+    if (!a || !m_input) return;
+    const std::vector<int> &keys = platformKeys(*a);
+    if (!keys.empty()) m_input->send(keys, down);
 }
 
 // ------------------------------------------------------------------ state
@@ -299,7 +380,14 @@ QString HidBackend::assignedAction(const Entry &e, uint16_t cid) const {
 }
 
 void HidBackend::refresh(Entry &e) {
+    if (!e.dev) return;
     HidppDevice &d = *e.dev;
+    // a device behind a receiver can be asleep or out of range: do not publish a
+    // half-empty state as online, and do not wait on every feature
+    if (!d.ping()) {
+        setOffline(e);
+        return;
+    }
     auto nodeIt = m_nodes.find(e.nodeKey);
     QJsonObject s;
     s["id"] = e.id;
@@ -353,18 +441,26 @@ void HidBackend::refresh(Entry &e) {
         s["wheel"] = o;
     }
     if (auto w = d.wheel())
-        s["scroll"] = QJsonObject{{"hiRes", w->hiRes}, {"inverted", w->inverted},
+        s["scroll"] = kernelManagesHiRes(e)
+            ? QJsonObject{{"inverted", w->inverted}, {"multiplier", w->multiplier}}
+            : QJsonObject{{"hiRes", w->hiRes}, {"inverted", w->inverted},
                                   {"multiplier", w->multiplier}};
     if (auto h = d.hosts())
         s["hosts"] = QJsonObject{{"count", h->count}, {"current", h->current}};
+    if (auto b = d.backlight()) s["backlight"] = backlightJson(*b);
+    if (auto f = d.fnInversion()) {
+        s["fnInverted"] = f->inverted;
+        if (f->defaultState >= 0) s["fnInvertedDefault"] = f->defaultState != 0;
+    }
 
     QJsonArray buttons;
+    const QString unnamed = pointer ? QStringLiteral("Button %1") : QStringLiteral("Key %1");
     for (const Control &c : d.controls()) {
         if (!controlListed(c)) continue;
         const char *label = controlName(c.cid);
         buttons.append(QJsonObject{
             {"id", cidKey(c.cid)},
-            {"label", label ? QString::fromLatin1(label) : QStringLiteral("Button %1").arg(cidKey(c.cid))},
+            {"label", label ? QString::fromLatin1(label) : unnamed.arg(cidKey(c.cid))},
             {"action", assignedAction(e, c.cid)}});
     }
     s["buttons"] = buttons;
@@ -374,6 +470,7 @@ void HidBackend::refresh(Entry &e) {
 
     e.state = s;
     emit deviceChanged(e.state);
+    schedulePump(e.nodeKey);
 }
 
 QJsonArray HidBackend::devices() const {
@@ -433,11 +530,44 @@ bool HidBackend::applyPatch(Entry &e, const QJsonObject &p) {
         auto cur = d.wheel();
         if (cur) {
             const QJsonObject in = p.value("scroll").toObject();
-            const bool hiRes = in.value("hiRes").toBool(cur->hiRes);
+            const bool hiRes = kernelManagesHiRes(e) ? cur->hiRes : in.value("hiRes").toBool(cur->hiRes);
             const bool inv = in.value("inverted").toBool(cur->inverted);
             ok &= d.setWheel(hiRes, inv);
             storeSetting(e.id, "scroll", QJsonObject{{"hiRes", hiRes}, {"inverted", inv}});
         }
+    }
+    if (p.contains("backlight")) {
+        if (auto cur = d.backlight()) {
+            const QJsonObject in = p.value("backlight").toObject();
+            QJsonObject saved = savedFor(e.id).value("backlight").toObject();
+            for (auto k = in.begin(); k != in.end(); ++k) saved[k.key()] = k.value();
+            if (cur->feature == 0x1982 && (in.contains("level") || in.contains("mode"))) {
+                // a level only applies in the manual modes (3 PermanentManual, 4 BasicManual)
+                int mode = in.value("mode").toInt(-1);
+                if (mode < 0 && in.contains("level"))
+                    mode = (cur->mode == 3 || cur->mode == 4) ? cur->mode : 3;
+                const int level = in.contains("level") ? std::max(0, std::min(255, in.value("level").toInt())) : -1;
+                ok &= d.setBacklightLevel(mode, level);
+                if (mode >= 0) saved["mode"] = mode;
+            }
+            if (cur->feature == 0x1982 && in.contains("powerSave"))
+                ok &= d.setBacklightPowerSave(in.value("powerSave").toBool());
+            if (cur->feature == 0x1982 && in.contains("effect"))
+                ok &= d.setBacklightEffect(in.value("effect").toInt());
+            if (cur->feature == 0x1983 && in.contains("duration"))
+                ok &= d.setBacklightDuration(in.value("duration").toInt());
+            if (cur->feature == 0x1983 && in.contains("handDetection"))
+                ok &= d.setBacklightHandDetection(in.value("handDetection").toBool());
+            if (in.contains("enabled")) ok &= d.setBacklightEnabled(in.value("enabled").toBool());
+            saved.remove("status");
+            saved.remove("max");
+            storeSetting(e.id, "backlight", saved);
+        }
+    }
+    if (p.contains("fnInverted") && d.fnInversion()) {
+        const bool on = p.value("fnInverted").toBool();
+        ok &= d.setFnInversion(on);
+        storeSetting(e.id, "fnInverted", on);
     }
     if (p.contains("hosts")) {
         const int h = p.value("hosts").toObject().value("current").toInt(-1);
@@ -501,6 +631,8 @@ void HidBackend::applySaved(Entry &e) {
     if (s.contains("pointerSpeed")) patch["pointerSpeed"] = s.value("pointerSpeed");
     if (s.contains("wheel")) patch["wheel"] = s.value("wheel");
     if (s.contains("scroll")) patch["scroll"] = s.value("scroll");
+    if (s.contains("backlight")) patch["backlight"] = s.value("backlight");
+    if (s.contains("fnInverted")) patch["fnInverted"] = s.value("fnInverted");
     applyPatch(e, patch);
     const QJsonObject btns = s.value("buttons").toObject();
     for (auto it = btns.begin(); it != btns.end(); ++it)

@@ -1,6 +1,6 @@
 #pragma once
 // Direct device backend: finds Logitech HID++ devices on hidraw (or a simulated
-// mouse), exposes them in the same JSON shape the client gets from the Logi agent and
+// mouse and keyboard), exposes them in the same JSON shape the client gets from the Logi agent and
 // applies SET requests to the hardware. Settings are saved and re-applied whenever a
 // device (re)connects, because diverts and remaps do not survive a power cycle.
 #include "../hid/Actions.h"
@@ -29,6 +29,7 @@ public:
     QJsonObject apply(const QString &id, const QJsonObject &patch);
 
     hid::SimMouse *simMouse() const { return m_sim; }
+    hid::SimKeyboard *simKeyboard() const { return m_simKb; }
 
 signals:
     void deviceChanged(const QJsonObject &device);
@@ -57,6 +58,9 @@ private:
     void probeIndex(Node &n, uint8_t index);
     void attach(Node &n, std::unique_ptr<hid::HidppDevice> dev);
     void setOffline(Entry &e);
+    void releaseHeld(Entry &e);              // key-up for every diverted control still held
+    void schedulePump(const QString &key);   // handle events read during a request
+    bool kernelManagesHiRes(const Entry &e) const;
     void pumpNode(const QString &key);
     void handleEvent(Entry &e, const hid::DeviceEvent &ev);
     Entry *entryFor(const QString &nodeKey, uint8_t index);
@@ -81,5 +85,6 @@ private:
     QTimer m_rescan, m_battery;
     std::unique_ptr<hid::InputSink> m_input;
     hid::SimMouse *m_sim = nullptr;        // owned by its HidppNode
+    hid::SimKeyboard *m_simKb = nullptr;   // owned by its HidppNode
     bool m_pumping = false;
 };

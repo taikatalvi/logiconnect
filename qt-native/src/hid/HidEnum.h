@@ -17,6 +17,9 @@ struct HidDeviceInfo {
     std::string name;
     bool receiver = false;           // address paired devices by index 1..6
     bool skip = false;               // reachable through another node (Linux DJ child)
+    // Linux: the kernel's hid-logitech-hidpp driver owns the device and sets hi-res
+    // scrolling itself (and scales wheel input to match), so leave that bit alone
+    bool kernelManagesHiRes = false;
     HidppReports reports;
 };
 

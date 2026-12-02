@@ -1,5 +1,6 @@
-// Drives HidppDevice against the simulated MX Anywhere 3S (src/hid/SimDevice.h):
-// feature discovery, identity, battery, DPI, SmartShift, wheel, hosts, buttons, events.
+// Drives HidppDevice against the simulated MX Anywhere 3S and MX Keys S
+// (src/hid/SimDevice.h): feature discovery, identity, battery, DPI, SmartShift, wheel,
+// hosts, buttons, keyboard backlight, Fn inversion, events.
 #include "../src/hid/Actions.h"
 #include "../src/hid/HidDescriptor.h"
 #include "../src/hid/Hidpp.h"
@@ -8,6 +9,7 @@
 #endif
 #include "../src/hid/SimDevice.h"
 #include <cstdio>
+#include <string>
 
 using namespace hid;
 static int g_failed = 0;
@@ -45,6 +47,13 @@ static void testUevent() {
     CHECK(n.bus == 5 && n.vendor == 0x046D && n.product == 0xB037);
     CHECK(n.name == "MX Anywhere 3S" && n.driver == "logitech-hidpp-device" && !isDjChildNode(n));
     CHECK(isReceiverProduct(0xC548) && !isReceiverProduct(0xB037));
+    // receiver child vs. its parents: USB interface "1-2:1.2", Bluetooth "uhid"
+    CHECK(isHidDeviceName("0003:046D:C548.0003"));
+    CHECK(!isHidDeviceName("1-2:1.2") && !isHidDeviceName("uhid"));
+    HidrawNode child;
+    child.driver = "logitech-hidpp-device";
+    child.parentIsHid = true;
+    CHECK(isDjChildNode(child));
 }
 #endif
 
@@ -108,6 +117,90 @@ static void testDevice() {
     CHECK(d.call(0x1982, 0).error == ErrNoFeature);
 }
 
+static void testKeyboard1982() {
+    auto sim = std::make_unique<SimKeyboard>(0x1982, 0x40A3);
+    SimKeyboard *s = sim.get();
+    auto node = std::make_shared<HidppNode>(std::move(sim), false, true);
+    HidppDevice d(node, kDirectIndex);
+    CHECK(d.ping() && d.init());
+    CHECK(d.name == "MX Keys S" && d.kind == 0 && std::string(deviceKindName(d.kind)) == "keyboard");
+    CHECK(d.unitId == "5E6F7081" && d.has(0x1982) && d.version(0x1982) == 3);
+
+    auto b = d.backlight();
+    CHECK(b && b->feature == 0x1982 && b->enabled && b->mode == 1 && b->level == 4 &&
+          b->status == 2 && b->effect == 0 && !b->powerSave);
+    CHECK(b && b->config.durations[0] == 300 && b->config.durations[1] == 600);
+
+    CHECK(d.setBacklightEnabled(false) && !s->backlightEnabled());
+    CHECK(s->backlightUndecodedBits() == 0x02);          // byte 1 bits 0-1 preserved
+    b = d.backlight();
+    CHECK(b && !b->enabled && b->level == 0);            // level reported 0 unless status 2
+    CHECK(d.setBacklightEnabled(true) && s->backlightEnabled());
+    CHECK(d.setBacklightLevel(3, 7) && s->backlightMode() == 3 && s->backlightLevel() == 7);
+    CHECK(d.setBacklightLevel(-1, 2) && s->backlightMode() == 3 && s->backlightLevel() == 2);
+    CHECK(d.setBacklightLevel(1, -1) && s->backlightMode() == 1 && s->backlightLevel() == 2);
+    CHECK(d.setBacklightPowerSave(true) && s->powerSave() && s->backlightMode() == 1);
+    CHECK(d.setBacklightEffect(2) && s->backlightEffect() == 2);   // version 3: function 3
+    CHECK(!d.setBacklightDuration(10) && !d.setBacklightHandDetection(false));   // 0x1983 only
+    CHECK(s->backlightUndecodedBits() == 0x02);
+
+    auto f = d.fnInversion();
+    CHECK(f && f->feature == 0x40A3 && !f->inverted && f->host == 0 && f->defaultState == 0);
+    CHECK(d.setFnInversion(true) && s->fnInverted() && s->fnHost() == 0);
+    f = d.fnInversion();
+    CHECK(f && f->inverted);
+
+    auto ctrls = d.controls();
+    CHECK(ctrls.size() == 5 && ctrls[0].cid == 0x00E2 && ctrls[0].divertable());
+    CHECK(std::string(controlName(0x00E2)) == "Backlight Down" && controlName(0x00C7) == nullptr);
+    hidpp::ReportingArgs a;
+    a.cid = 0x00C7;
+    CHECK(d.setReporting(hidpp::ReportingOp::Divert, a) && s->reporting(0x00C7).flags == 0x01);
+
+    // backlight keys on the keyboard change the level: event 0
+    s->setBacklightLevelEvent(5);
+    auto evs = node->drainEvents();
+    CHECK(evs.size() == 1);
+    if (evs.size() == 1) {
+        const DeviceEvent e = decodeEvent(d, evs[0]);
+        CHECK(e.kind == DeviceEvent::Backlight && e.level == 5 && e.status == 2);
+    }
+}
+
+static void testKeyboard1983() {
+    // older backlight version: the effect goes into SetBacklightConfig byte 2
+    {
+        auto sim = std::make_unique<SimKeyboard>(0x1982, 0x40A2, 2);
+        SimKeyboard *s = sim.get();
+        auto node = std::make_shared<HidppNode>(std::move(sim), false, true);
+        HidppDevice d(node, kDirectIndex);
+        CHECK(d.ping() && d.init());
+        CHECK(d.setBacklightEffect(4) && s->backlightEffect() == 4 && s->backlightEnabled());
+        auto f = d.fnInversion();
+        CHECK(f && f->feature == 0x40A2 && !f->inverted && f->defaultState == 0);
+        CHECK(d.setFnInversion(true) && s->fnInverted() && d.fnInversion()->inverted);
+    }
+    auto sim = std::make_unique<SimKeyboard>(0x1983, 0x40A0);
+    SimKeyboard *s = sim.get();
+    auto node = std::make_shared<HidppNode>(std::move(sim), false, true);
+    HidppDevice d(node, kDirectIndex);
+    CHECK(d.ping() && d.init());
+    auto b = d.backlight();
+    CHECK(b && b->feature == 0x1983 && b->enabled && b->duration == 300 && b->handDetection &&
+          b->level == 4 && b->mode == -1);
+    CHECK(d.setBacklightEnabled(false) && !s->backlightEnabled() && s->duration() == 300 &&
+          s->handDetection() && s->backlightUndecodedBits() == 0x02);   // bits 1-2 preserved
+    CHECK(d.setBacklightDuration(600) && s->duration() == 600 && !s->backlightEnabled());
+    CHECK(d.setBacklightHandDetection(false) && !s->handDetection() && s->duration() == 600);
+    CHECK(!d.setBacklightLevel(3, 5) && !d.setBacklightEffect(1));    // 0x1982 only
+
+    auto f = d.fnInversion();
+    CHECK(f && f->feature == 0x40A0 && !f->inverted);   // high nibble 0x30 ignored
+    CHECK(d.setFnInversion(true) && s->fnInverted());
+    f = d.fnInversion();
+    CHECK(f && f->inverted);
+}
+
 static void testActions() {
     CHECK(findAction("Copy") && findAction("Copy")->keys.size() == 2);
     CHECK(findAction("Back")->nativeCid == 0x0053);
@@ -122,6 +215,8 @@ int main() {
     testUevent();
 #endif
     testDevice();
+    testKeyboard1982();
+    testKeyboard1983();
     testActions();
     if (g_failed) { std::printf("%d check(s) failed\n", g_failed); return 1; }
     std::printf("all checks passed\n");

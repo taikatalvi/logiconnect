@@ -58,6 +58,8 @@ public:
             if (it == keyMap().end()) return;   // e.g. brightness: no virtual key
             i.type = INPUT_KEYBOARD;
             i.ki.wVk = it->second.vk;
+            // some apps (games, remote desktop) read scan codes, not virtual keys
+            i.ki.wScan = WORD(MapVirtualKeyW(it->second.vk, MAPVK_VK_TO_VSC));
             i.ki.dwFlags = (down ? 0 : KEYEVENTF_KEYUP) | (it->second.extended ? KEYEVENTF_EXTENDEDKEY : 0);
             in.push_back(i);
         };
@@ -66,6 +68,7 @@ public:
         } else {
             for (auto it = keys.rbegin(); it != keys.rend(); ++it) add(*it);
         }
+        // fewer events than sent: input to an elevated window is blocked (UIPI)
         if (!in.empty()) SendInput(UINT(in.size()), in.data(), sizeof(INPUT));
     }
 };

@@ -28,16 +28,14 @@ Reply HidppNode::request(uint8_t devIndex, uint8_t featIndex, uint8_t function,
     pkt[2] = featIndex;
     pkt[3] = fnSwid;
     for (size_t i = 0; i < params.size() && 4 + i < pkt.size(); ++i) pkt[4 + i] = params[i];
-    if (!m_io->write(pkt)) {
-        m_alive = false;
-        return Reply{ErrIo, {}};
-    }
+    if (!m_io->write(pkt)) return Reply{ErrIo, {}};   // a failed read marks the node dead
     return waitFor(devIndex, featIndex, fnSwid, false, timeoutMs);
 }
 
 Reply HidppNode::registerAccess(uint8_t devIndex, uint8_t subId, uint8_t reg,
                                 const Bytes &params, int timeoutMs) {
     if (!m_alive) return Reply{ErrIo, {}};
+    if (subId != 0x82 && !m_short) return Reply{ErrIo, {}};   // no short report on this node
     // only "set long register" (0x82) needs a 20-byte request
     Bytes pkt(subId == 0x82 ? 20 : 7, 0);
     pkt[0] = pkt.size() == 20 ? 0x11 : 0x10;
@@ -45,10 +43,7 @@ Reply HidppNode::registerAccess(uint8_t devIndex, uint8_t subId, uint8_t reg,
     pkt[2] = subId;
     pkt[3] = reg;
     for (size_t i = 0; i < params.size() && 4 + i < pkt.size(); ++i) pkt[4 + i] = params[i];
-    if (!m_io->write(pkt)) {
-        m_alive = false;
-        return Reply{ErrIo, {}};
-    }
+    if (!m_io->write(pkt)) return Reply{ErrIo, {}};   // a failed read marks the node dead
     return waitFor(devIndex, subId, reg, true, timeoutMs);
 }
 
@@ -127,6 +122,13 @@ const char *controlName(uint16_t cid) {
     case 0x00D7: return "Virtual Gesture Button";
     case 0x00FD: return "DPI Switch";
     case 0x01A0: return "Top Button";
+    // keyboard controls whose function is fixed by the agent's native remap table
+    // (notes/11-buttons-mapping.md §2.2)
+    case 0x000D: return "Eject";
+    case 0x00E2: return "Backlight Down";
+    case 0x00E3: return "Backlight Up";
+    case 0x0121: return "Language Switch";
+    case 0x0141: return "Play/Pause";
     default: return nullptr;
     }
 }
@@ -368,6 +370,7 @@ std::optional<HostsState> HidppDevice::hosts() {
 }
 
 bool HidppDevice::setHost(int host) {
+    if (!has(0x1814)) return false;
     // The device switches away immediately and usually does not answer.
     m_node->request(m_index, featureIndex(0x1814), 1, Bytes{uint8_t(host)}, 300);
     return true;
@@ -398,6 +401,154 @@ bool HidppDevice::setReporting(hidpp::ReportingOp op, const hidpp::ReportingArgs
     return call(0x1B04, 3, Bytes(q.begin(), q.end())).ok();
 }
 
+// ------------------------------------------------------------------ keyboard
+
+namespace {
+// The agent reports the level as 0 unless BacklightStatus is 2 (ENABLED) or above 3.
+int reportedLevel(int level, int status) {
+    return (status == 2 || status > 3) ? level : 0;
+}
+} // namespace
+
+std::optional<BacklightState> HidppDevice::backlight() {
+    BacklightState b;
+    if (has(0x1982)) {
+        b.feature = 0x1982;
+        Reply r = call(0x1982, 0);           // GetBacklightConfig
+        if (!r.ok()) return std::nullopt;
+        auto cfg = hidpp::parseBacklight1982Config(r.params);
+        if (!cfg) return std::nullopt;
+        b.config = *cfg;
+        b.enabled = cfg->enabled;
+        b.mode = cfg->mode;
+        b.manualLevel = cfg->level;
+        b.powerSave = cfg->powerSave;
+        Reply i = call(0x1982, 2);           // GetBacklightInfo
+        if (i.ok() && i.params.size() >= 4) {
+            b.status = i.params[2];
+            b.level = reportedLevel(i.params[1], b.status);
+            b.effect = i.params[3];
+        }
+        return b;
+    }
+    if (has(0x1983)) {
+        b.feature = 0x1983;
+        Reply r = call(0x1983, 1);           // GetBacklightConfig
+        if (!r.ok() || r.params.size() < 3) return std::nullopt;
+        b.duration = (r.params[0] << 8) | r.params[1];
+        b.configByte2 = r.params[2];
+        b.enabled = r.params[2] & 0x01;
+        b.handDetection = r.params[2] & 0x08;
+        Reply i = call(0x1983, 3);           // GetBacklightInfo
+        if (i.ok() && i.params.size() >= 3) {
+            b.status = i.params[2];
+            b.level = reportedLevel(i.params[1], b.status);
+        }
+        return b;
+    }
+    return std::nullopt;
+}
+
+static bool write1983(HidppDevice &d, const BacklightState &b, int duration, bool enabled,
+                      bool handDetection) {
+    const uint16_t dur = uint16_t(std::max(0, std::min(0xFFFF, duration)));
+    return d.call(0x1983, 2, hidpp::encodeBacklight1983Config(dur, enabled, handDetection,
+                                                             b.configByte2)).ok();
+}
+
+bool HidppDevice::setBacklightEnabled(bool on) {
+    auto b = backlight();
+    if (!b) return false;
+    if (b->feature == 0x1983) return write1983(*this, *b, b->duration, on, b->handDetection);
+    hidpp::Backlight1982Config c = b->config;
+    c.enabled = on;
+    return call(0x1982, 1, hidpp::encodeBacklight1982Config(c)).ok();
+}
+
+bool HidppDevice::setBacklightLevel(int mode, int level) {
+    auto b = backlight();
+    if (!b || b->feature != 0x1982) return false;
+    hidpp::Backlight1982Config c = b->config;
+    if (mode >= 0) c.mode = std::min(mode, 7);
+    // the level range is not decoded; the byte is sent as is
+    if (level >= 0) c.level = std::min(level, 255);
+    return call(0x1982, 1, hidpp::encodeBacklight1982Config(c)).ok();
+}
+
+bool HidppDevice::setBacklightPowerSave(bool on) {
+    auto b = backlight();
+    if (!b || b->feature != 0x1982) return false;
+    hidpp::Backlight1982Config c = b->config;
+    c.powerSave = on;
+    return call(0x1982, 1, hidpp::encodeBacklight1982Config(c)).ok();
+}
+
+bool HidppDevice::setBacklightEffect(int effect) {
+    if (!has(0x1982) || effect < 0 || effect > 0xFF) return false;
+    if (version(0x1982) >= 3) return call(0x1982, 3, Bytes{uint8_t(effect)}).ok();
+    auto b = backlight();
+    if (!b) return false;
+    return call(0x1982, 1, hidpp::encodeBacklight1982Config(b->config, effect)).ok();
+}
+
+bool HidppDevice::setBacklightDuration(int duration) {
+    auto b = backlight();
+    if (!b || b->feature != 0x1983) return false;
+    return write1983(*this, *b, duration, b->enabled, b->handDetection);
+}
+
+bool HidppDevice::setBacklightHandDetection(bool on) {
+    auto b = backlight();
+    if (!b || b->feature != 0x1983) return false;
+    return write1983(*this, *b, b->duration, b->enabled, on);
+}
+
+std::optional<FnInversionState> HidppDevice::fnInversion() {
+    FnInversionState f;
+    if (has(0x40A3)) {
+        // per-host state; the agent asks for the current host
+        f.feature = 0x40A3;
+        int host = 0;
+        if (auto h = hosts()) host = h->current;
+        Reply r = call(0x40A3, 0, Bytes{uint8_t(host)});
+        if (!r.ok() || r.params.size() < 4) return std::nullopt;
+        f.host = r.params[0];
+        f.inverted = r.params[1] != 0;
+        f.defaultState = r.params[2] != 0;
+        f.lock = r.params[3];
+        return f;
+    }
+    if (has(0x40A2)) {
+        f.feature = 0x40A2;
+        // request byte 0 is sent as zero, like the agent (its purpose is not decoded)
+        Reply r = call(0x40A2, 0, Bytes{0});
+        if (!r.ok() || r.params.size() < 2) return std::nullopt;
+        f.inverted = r.params[0] != 0;
+        f.defaultState = r.params[1] != 0;
+        return f;
+    }
+    if (has(0x40A0)) {
+        f.feature = 0x40A0;
+        Reply r = call(0x40A0, 0);
+        if (!r.ok() || r.params.empty()) return std::nullopt;
+        f.inverted = (r.params[0] & 0x0F) == 1;   // only the low nibble is the flag
+        return f;
+    }
+    return std::nullopt;
+}
+
+bool HidppDevice::setFnInversion(bool inverted) {
+    const uint8_t v = inverted ? 1 : 0;
+    if (has(0x40A3)) {
+        int host = 0;
+        if (auto h = hosts()) host = h->current;
+        return call(0x40A3, 1, Bytes{uint8_t(host), v}).ok();
+    }
+    if (has(0x40A2)) return call(0x40A2, 1, Bytes{v}).ok();
+    if (has(0x40A0)) return call(0x40A0, 1, Bytes{v}).ok();
+    return false;
+}
+
 // ------------------------------------------------------------------ events
 
 DeviceEvent decodeEvent(const HidppDevice &dev, const Bytes &r) {
@@ -425,6 +576,19 @@ DeviceEvent decodeEvent(const HidppDevice &dev, const Bytes &r) {
         }
     } else if (feature == 0x2121 && event == 1) {
         e.kind = DeviceEvent::WheelSwitch;
+    } else if ((feature == 0x1982 || feature == 0x1983) && event == 0 && p.size() >= 3) {
+        // byte 0 not decoded, byte 1 = level, byte 2 = BacklightStatus
+        e.kind = DeviceEvent::Backlight;
+        e.status = p[2];
+        e.level = reportedLevel(p[1], e.status);
+    } else if (feature == 0x1D4B && event == 0) {
+        // WirelessDeviceStatus broadcast after a (re)connection: diverts and remaps
+        // were reset, the host has to configure the device again
+        e.kind = DeviceEvent::Reconfigure;
+    } else if (feature == 0x40A3 && p.size() >= 4) {
+        // same layout as GetGlobalFnInversion: host, state, default, lock
+        e.kind = DeviceEvent::FnInversion;
+        e.fnInverted = p[1] != 0;
     }
     return e;
 }

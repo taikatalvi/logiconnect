@@ -1,6 +1,7 @@
 #pragma once
 // HID++ 2.0 request/response on top of a HidIo, plus the device-level features the
-// client configures (name, battery, DPI, SmartShift, wheel, Easy-Switch, buttons).
+// client configures (name, battery, DPI, SmartShift, wheel, Easy-Switch, buttons,
+// keyboard backlight, Fn inversion).
 #include "../HidppCodec.h"
 #include "HidIo.h"
 #include <deque>
@@ -44,6 +45,8 @@ public:
     // Reads whatever the device has queued without blocking and returns all events.
     std::deque<Bytes> drainEvents();
     bool alive() const { return m_alive; }
+    // Reports read while waiting for a reply and not yet handed out by drainEvents().
+    bool hasPending() const { return !m_events.empty(); }
     int fd() const { return m_io->fd(); }
 
 private:
@@ -101,6 +104,35 @@ struct Control {
     bool rawXy() const { return xflags & 0x01; }
 };
 
+// Keyboard backlight, from 0x1982 Backlight or 0x1983 KeyboardBacklight
+// (notes/10-lighting-mapping.md §2). Fields a feature does not have stay at -1 / false.
+struct BacklightState {
+    uint16_t feature = 0;      // 0x1982 or 0x1983
+    bool enabled = false;      // 0x1982 config byte 0 bit 0 / 0x1983 config byte 2 bit 0
+    int level = -1;            // current level (GetBacklightInfo byte 1; 0 unless status is 2)
+    int status = -1;           // GetBacklightInfo byte 2 (BacklightStatus)
+    // 0x1982 only
+    int mode = -1;             // BacklightMode (config byte 1 bits 3-5)
+    int manualLevel = -1;      // config byte 5, meaningful in modes 3 and 4
+    bool powerSave = false;    // config byte 1 bit 2
+    int effect = -1;           // GetBacklightInfo byte 3 (BacklightEffect)
+    hidpp::Backlight1982Config config;   // raw config, written back read-modify-write
+    // 0x1983 only
+    int duration = -1;         // hand-detection duration, u16 big-endian; unit not decoded
+    bool handDetection = false; // config byte 2 bit 3
+    uint8_t configByte2 = 0;   // raw byte 2 (bits 1-2 are undecoded and preserved)
+};
+
+// Global Fn inversion, from 0x40A0, 0x40A2 or 0x40A3. The notes name the state
+// "Fn inversion" without saying which key row is primary when it is set.
+struct FnInversionState {
+    uint16_t feature = 0;
+    bool inverted = false;
+    int defaultState = -1;     // 0x40A2 / 0x40A3 only
+    int host = -1;             // 0x40A3: host index the state belongs to
+    int lock = -1;             // 0x40A3: lock byte (meaning not decoded)
+};
+
 // Device kinds from 0x0005 GetDeviceType.
 const char *deviceKindName(int kind);   // "keyboard", "mouse", ...
 // Human names for common control IDs (public HID++ naming).
@@ -146,6 +178,22 @@ public:
     std::vector<Control> controls();
     bool setReporting(hidpp::ReportingOp op, const hidpp::ReportingArgs &args);
 
+    // Keyboard backlight (0x1982, else 0x1983). Every write is read-modify-write.
+    std::optional<BacklightState> backlight();
+    bool setBacklightEnabled(bool on);
+    // 0x1982 only. mode = BacklightMode 0..4; the level byte is only sent in modes 3 and 4.
+    bool setBacklightLevel(int mode, int level);
+    bool setBacklightPowerSave(bool on);
+    // 0x1982 only: function 3 for feature version >= 3, else SetBacklightConfig byte 2.
+    bool setBacklightEffect(int effect);
+    // 0x1983 only.
+    bool setBacklightDuration(int duration);
+    bool setBacklightHandDetection(bool on);
+
+    // Fn inversion (0x40A3, else 0x40A2, else 0x40A0).
+    std::optional<FnInversionState> fnInversion();
+    bool setFnInversion(bool inverted);
+
 private:
     std::shared_ptr<HidppNode> m_node;
     uint8_t m_index;
@@ -155,10 +203,13 @@ private:
 
 // Decoded asynchronous report from a device (swid 0).
 struct DeviceEvent {
-    enum Kind { None, Battery, DivertedButtons, WheelSwitch, Connection } kind = None;
+    enum Kind { None, Battery, DivertedButtons, WheelSwitch, Connection, Backlight, FnInversion,
+                Reconfigure } kind = None;   // Reconfigure: 0x1D4B, device asks for its settings again
     hidpp::UnifiedBatteryStatus battery;
     std::vector<uint16_t> pressed;   // DivertedButtons: control IDs currently held
     bool linkUp = false;             // Connection (receiver 0x41)
+    int level = -1, status = -1;     // Backlight (0x1982 / 0x1983 event 0)
+    bool fnInverted = false;         // FnInversion (0x40A3 report)
 };
 DeviceEvent decodeEvent(const HidppDevice &dev, const Bytes &report);
 

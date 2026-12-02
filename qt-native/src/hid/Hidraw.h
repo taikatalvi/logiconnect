@@ -19,6 +19,7 @@ struct HidrawNode {
     std::string phys;         // HID_PHYS
     std::string uniq;         // HID_UNIQ
     std::string driver;       // bound HID driver (logitech-djreceiver, logitech-hidpp-device, ...)
+    bool parentIsHid = false; // the HID device hangs off another HID device (receiver child)
     HidppReports reports;
 };
 
@@ -28,6 +29,9 @@ std::vector<HidrawNode> enumerateHidpp(const std::string &sysRoot = "/sys/class/
 // Nodes the kernel creates for each device paired to a receiver; they are reached through
 // the receiver node instead.
 bool isDjChildNode(const HidrawNode &n);
+
+// True for sysfs HID device names "BBBB:VVVV:PPPP.NNNN" (e.g. "0003:046D:C548.0003").
+bool isHidDeviceName(const std::string &name);
 
 // Parses a uevent body ("KEY=value" lines) into the node's identity fields.
 void parseHidUevent(const std::string &text, HidrawNode &n);

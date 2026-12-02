@@ -100,8 +100,20 @@ qt_add_qml_module(logiqt
 )
 
 target_link_libraries(logiqt PRIVATE Qt6::Quick Qt6::Gui devioenums)
+# GUI app: no console window on Windows
+set_target_properties(logiqt PROPERTIES WIN32_EXECUTABLE TRUE)
 
 # `cmake --install build --prefix ~/.local` puts hidagent and logiqt into ~/.local/bin
 install(TARGETS hidagent logiqt
         RUNTIME DESTINATION bin
         BUNDLE DESTINATION bin)
+# Windows / macOS: also copy the Qt libraries and QML modules next to the binaries
+# (Linux uses the system Qt)
+if(WIN32 OR APPLE)
+    qt_generate_deploy_qml_app_script(TARGET logiqt OUTPUT_SCRIPT logiqt_deploy
+                                      NO_UNSUPPORTED_PLATFORM_ERROR)
+    qt_generate_deploy_app_script(TARGET hidagent OUTPUT_SCRIPT hidagent_deploy
+                                  NO_UNSUPPORTED_PLATFORM_ERROR)
+    install(SCRIPT ${logiqt_deploy})
+    install(SCRIPT ${hidagent_deploy})
+endif()

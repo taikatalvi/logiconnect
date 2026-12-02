@@ -1,0 +1,99 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Ubuntu 24.04 ships Qt 6.4, but the project requires >= 6.5,
+  # so Qt is installed from the official binaries on every OS.
+  QT_VERSION: "6.8.3"
+  BUILD_DIR: qt-native/build
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-24.04
+            qt_host: linux
+            qt_arch: linux_gcc_64
+          - name: macos-arm64
+            os: macos-14
+            qt_host: mac
+            qt_arch: clang_64
+          - name: windows-x64
+            os: windows-2022
+            qt_host: windows
+            qt_arch: win64_msvc2022_64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Qt Gui needs the OpenGL/EGL and xkbcommon development headers on Linux.
+      # linux/uinput.h and hidraw headers come from linux-libc-dev (preinstalled).
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev
+
+      - name: Install Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      # Puts cl.exe and the Windows SDK on PATH so Ninja can drive MSVC.
+      - name: Set up MSVC environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      # qtbase + qtdeclarative (Quick/QML) are part of the default install.
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: ${{ matrix.qt_host }}
+          target: desktop
+          arch: ${{ matrix.qt_arch }}
+          cache: true
+
+      # On macOS/Windows this also fetches hidapi via FetchContent (needs network).
+      - name: Configure
+        run: cmake -S qt-native -B ${{ env.BUILD_DIR }} -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build ${{ env.BUILD_DIR }} --parallel
+
+      - name: Test
+        run: ctest --test-dir ${{ env.BUILD_DIR }} --output-on-failure
+
+      # Raw build outputs only (no Qt runtime deployment): executables on
+      # Linux/Windows, .app bundles on macOS (qt_standard_project_setup
+      # enables MACOSX_BUNDLE).
+      - name: Upload binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: logiconnect-${{ matrix.name }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            ${{ env.BUILD_DIR }}/hidagent
+            ${{ env.BUILD_DIR }}/hidagent.exe
+            ${{ env.BUILD_DIR }}/hidagent.app
+            ${{ env.BUILD_DIR }}/logiqt
+            ${{ env.BUILD_DIR }}/logiqt.exe
+            ${{ env.BUILD_DIR }}/logiqt.app

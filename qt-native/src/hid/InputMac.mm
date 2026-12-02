@@ -48,25 +48,32 @@ CGEventFlags modifierFlag(int code) {
 
 class MacSink : public InputSink {
 public:
+    // Modifier state is tracked as keys go down and up, so every event carries the
+    // flags that are actually held at that moment (Cmd-down already has Cmd set,
+    // Cmd-up has it cleared).
     void send(const std::vector<int> &keys, bool down) override {
-        CGEventFlags flags = 0;
-        for (int k : keys) flags |= modifierFlag(k);
         if (down) {
-            for (int k : keys) one(k, true, flags);
+            for (int k : keys) {
+                m_flags |= modifierFlag(k);
+                one(k, true);
+            }
         } else {
-            for (auto it = keys.rbegin(); it != keys.rend(); ++it) one(*it, false, flags);
+            for (auto it = keys.rbegin(); it != keys.rend(); ++it) {
+                m_flags &= ~modifierFlag(*it);
+                one(*it, false);
+            }
         }
     }
 
 private:
-    void one(int code, bool down, CGEventFlags flags) {
+    void one(int code, bool down) {
         if (code >= key::BtnLeft && code <= key::BtnExtra) return mouse(code, down);
         const int media = mediaKey(code);
         if (media >= 0) return system(media, down);
         auto it = keyMap().find(code);
         if (it == keyMap().end()) return;
         CGEventRef e = CGEventCreateKeyboardEvent(nullptr, it->second, down);
-        CGEventSetFlags(e, flags);
+        CGEventSetFlags(e, m_flags);
         CGEventPost(kCGHIDEventTap, e);
         CFRelease(e);
     }
@@ -108,6 +115,8 @@ private:
             CGEventPost(kCGHIDEventTap, [ev CGEvent]);
         }
     }
+
+    CGEventFlags m_flags = 0;
 };
 
 } // namespace

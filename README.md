@@ -90,7 +90,11 @@ keyboards, through a Bolt or Unifying receiver or over Bluetooth. Supported sett
 - wheel mode (ratchet or free spin), SmartShift and its sensitivity;
 - high-resolution and reversed scrolling;
 - Easy-Switch channel;
-- button assignments (native remaps, or key, media and mouse actions through uinput);
+- button and keyboard key assignments (native remaps, or key, media and mouse actions through
+  input emulation);
+- keyboard backlight: on/off, brightness, mode, effect and power saving (0x1982), or on/off,
+  hand detection and its duration (0x1983);
+- keyboard Fn inversion (0x40A0, 0x40A2, 0x40A3);
 - battery.
 
 Settings are saved and re-applied on every reconnect. See
@@ -138,10 +142,12 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ```
 
 Allow the terminal (or wherever `hidagent` runs) under **Input Monitoring**, so it can open the
-devices, and under **Accessibility**, so emulated actions such as ⌘C reach other apps.
+devices, and under **Accessibility**, so emulated actions such as ⌘C reach other apps. After a
+rebuild, remove `hidagent` (or the terminal) from Accessibility and add it again; macOS ties the
+grant to the binary.
 
 ### Windows
 
 Quit Logi Options+, build with Qt 6 and CMake (MSVC or MinGW), then start `hidagent.exe` and
-`logiqt.exe`. The client connects to the `logiconnect` named pipe. No extra permissions are
+`logiqt.exe`. The client connects to the `logiconnect-<user>` named pipe. No extra permissions are
 needed.

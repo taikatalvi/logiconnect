@@ -127,8 +127,9 @@ Item {
         property string label
         property bool checked: false
         signal toggled(bool on)
-        width: 380; height: 28
-        Text { text: tg.label; font.family: uiFont; font.pixelSize: 14; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+        width: 380; height: Math.max(28, tgLbl.implicitHeight)
+        Text { id: tgLbl; text: tg.label; font.family: uiFont; font.pixelSize: 14; color: Theme.text
+               width: tg.width - 56; wrapMode: Text.WordWrap; anchors.verticalCenter: parent.verticalCenter }
         Rectangle {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             width: 40; height: 22; radius: 11
@@ -240,7 +241,7 @@ Item {
 
             // scrolling: 0x2121
             Toggle {
-                visible: !!root.dev.scroll
+                visible: !!root.dev.scroll && root.dev.scroll.hiRes !== undefined
                 label: "Smooth scrolling (high resolution)"
                 checked: root.dev.scroll ? root.dev.scroll.hiRes : false
                 onToggled: function(on){ agent.updateCurrent({ "scroll": { "hiRes": on } }); }
@@ -266,13 +267,35 @@ Item {
                 onChosen: function(v){ agent.updateCurrent({ "hosts": { "current": v } }); }
             }
 
-            // keyboard: backlight
+            // keyboard: backlight (0x1982 / 0x1983; the mock agent only sends level and max)
+            Toggle {
+                visible: !root.isMouse && !!root.dev.backlight && root.dev.backlight.enabled !== undefined
+                label: "Backlight"
+                checked: root.dev.backlight ? !!root.dev.backlight.enabled : false
+                onToggled: function(on){ agent.updateCurrent({ "backlight": { "enabled": on } }); }
+            }
             Setting {
-                visible: !root.isMouse && !!root.dev.backlight
-                label: "Backlight brightness"; suffix: " %"
-                from: 0; to: (root.dev.backlight ? root.dev.backlight.max : 100)
-                value: root.dev.backlight ? root.dev.backlight.level : 0
+                visible: !root.isMouse && !!root.dev.backlight && root.dev.backlight.max !== undefined
+                         && root.dev.backlight.enabled !== false
+                label: "Backlight brightness"
+                from: 0; to: (root.dev.backlight && root.dev.backlight.max !== undefined ? root.dev.backlight.max : 100)
+                value: root.dev.backlight && root.dev.backlight.level !== undefined ? root.dev.backlight.level : 0
                 onCommitted: function(v){ agent.updateCurrent({ "backlight": { "level": Math.round(v) } }); }
+            }
+            Toggle {
+                visible: !root.isMouse && !!root.dev.backlight && root.dev.backlight.handDetection !== undefined
+                         && root.dev.backlight.enabled !== false
+                label: "Hand detection"
+                checked: root.dev.backlight ? !!root.dev.backlight.handDetection : false
+                onToggled: function(on){ agent.updateCurrent({ "backlight": { "handDetection": on } }); }
+            }
+
+            // keyboard: Fn inversion (0x40A0 / 0x40A2 / 0x40A3)
+            Toggle {
+                visible: !root.isMouse && root.dev.fnInverted !== undefined
+                label: "Fn inversion (swap the F1-F12 and media key functions)"
+                checked: !!root.dev.fnInverted
+                onToggled: function(on){ agent.updateCurrent({ "fnInverted": on }); }
             }
         }
         }

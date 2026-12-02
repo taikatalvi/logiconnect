@@ -92,6 +92,7 @@ qt_add_qml_module(logiqt
         qml/Theme.qml
         qml/HomeView.qml
         qml/DeviceView.qml
+        qml/ThemeToggle.qml
     RESOURCES
         fonts/iconfont.ttf
         fonts/BrownPro-Regular.ttf

@@ -26,12 +26,7 @@ Item {
                 Text { text: "ADD DEVICE"; font.family: uiFont; font.pixelSize: 13; font.letterSpacing: 1.3; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
             }
             Rectangle { width: 1; height: 24; color: Theme.line; anchors.verticalCenter: parent.verticalCenter }
-            Text {
-                text: Theme.ic.theme; font.family: iconFont; font.pixelSize: 20; color: Theme.text
-                anchors.verticalCenter: parent.verticalCenter
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: Theme.toggle() }
-            }
+            ThemeToggle { anchors.verticalCenter: parent.verticalCenter }
             Text { text: Theme.ic.account;  font.family: iconFont; font.pixelSize: 20; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
             Text { text: Theme.ic.settings; font.family: iconFont; font.pixelSize: 20; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
         }

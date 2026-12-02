@@ -61,12 +61,7 @@ Item {
         Row {   // battery
             anchors { right: parent.right; rightMargin: 36; verticalCenter: parent.verticalCenter }
             spacing: 8
-            Text {
-                text: Theme.ic.theme; font.family: iconFont; font.pixelSize: 18; color: Theme.muted
-                anchors.verticalCenter: parent.verticalCenter
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: Theme.toggle() }
-            }
+            ThemeToggle { iconColor: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
             Rectangle { width: 1; height: 20; color: Theme.line; anchors.verticalCenter: parent.verticalCenter }
             Text { text: (root.dev.battery ? root.dev.battery.percentage : 0) + "%"
                    font.family: uiFont; font.pixelSize: 14; font.weight: Font.Bold; color: Theme.battGreen; anchors.verticalCenter: parent.verticalCenter }

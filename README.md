@@ -92,6 +92,8 @@ keyboards, through a Bolt or Unifying receiver or over Bluetooth. Supported sett
 - Easy-Switch channel;
 - button and keyboard key assignments (native remaps, or key, media and mouse actions through
   input emulation);
+- gestures: hold the gesture button and move the mouse up, down, left or right (or just click
+  it), with a separate action for each;
 - keyboard backlight: on/off, brightness, mode, effect and power saving (0x1982), or on/off,
   hand detection and its duration (0x1983);
 - keyboard Fn inversion (0x40A0, 0x40A2, 0x40A3);

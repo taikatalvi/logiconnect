@@ -90,7 +90,7 @@ static void testDevice() {
     CHECK(s->host() == 2);
 
     auto ctrls = d.controls();
-    CHECK(ctrls.size() == 6 && ctrls[3].cid == 0x0053 && ctrls[3].divertable() && ctrls[3].group == 1);
+    CHECK(ctrls.size() == 7 && ctrls[3].cid == 0x0053 && ctrls[3].divertable() && ctrls[3].group == 1);
 
     hidpp::ReportingArgs a;
     a.cid = 0x0053;
@@ -111,6 +111,20 @@ static void testDevice() {
         CHECK(e1.kind == DeviceEvent::DivertedButtons && e1.pressed.size() == 1 && e1.pressed[0] == 0x0053);
         const DeviceEvent e2 = decodeEvent(d, evs[1]);
         CHECK(e2.kind == DeviceEvent::Battery && e2.battery.percent == 42 && e2.battery.charging == 1);
+    }
+
+    // gesture button: diverted with raw XY, movement arrives as signed deltas
+    CHECK(ctrls.size() == 7 && ctrls[6].cid == 0x00C3 && ctrls[6].divertable() && ctrls[6].rawXy());
+    hidpp::ReportingArgs g;
+    g.cid = 0x00C3;
+    g.rawXy = true;
+    CHECK(d.setReporting(hidpp::ReportingOp::Divert, g));
+    s->moveRawXY(-7, 300);
+    evs = node->drainEvents();
+    CHECK(evs.size() == 1);
+    if (evs.size() == 1) {
+        const DeviceEvent m = decodeEvent(d, evs[0]);
+        CHECK(m.kind == DeviceEvent::RawXY && m.dx == -7 && m.dy == 300);
     }
 
     // unknown feature -> local error, no device traffic
@@ -206,6 +220,16 @@ static void testActions() {
     CHECK(findAction("Back")->nativeCid == 0x0053);
     CHECK(!findAction("No Such Action"));
     CHECK(allActionKeys().size() > 10);
+
+    CHECK(findAction(kActionGestures) != nullptr);
+    CHECK(classifyGesture(0, 0) == GestureDirection::Click);
+    CHECK(classifyGesture(20, -30) == GestureDirection::Click);
+    CHECK(classifyGesture(10, -120) == GestureDirection::Up);
+    CHECK(classifyGesture(-5, 90) == GestureDirection::Down);
+    CHECK(classifyGesture(-200, 60) == GestureDirection::Left);
+    CHECK(classifyGesture(80, 79) == GestureDirection::Right);
+    CHECK(std::string(gestureDirectionName(GestureDirection::Left)) == "left");
+    CHECK(findAction(defaultGestureAction(GestureDirection::Down)) != nullptr);
 }
 
 int main() {

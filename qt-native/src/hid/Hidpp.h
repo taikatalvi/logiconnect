@@ -204,12 +204,13 @@ private:
 // Decoded asynchronous report from a device (swid 0).
 struct DeviceEvent {
     enum Kind { None, Battery, DivertedButtons, WheelSwitch, Connection, Backlight, FnInversion,
-                Reconfigure } kind = None;   // Reconfigure: 0x1D4B, device asks for its settings again
+                Reconfigure, RawXY } kind = None;   // Reconfigure: 0x1D4B, device asks for its settings again
     hidpp::UnifiedBatteryStatus battery;
     std::vector<uint16_t> pressed;   // DivertedButtons: control IDs currently held
     bool linkUp = false;             // Connection (receiver 0x41)
     int level = -1, status = -1;     // Backlight (0x1982 / 0x1983 event 0)
     bool fnInverted = false;         // FnInversion (0x40A3 report)
+    int dx = 0, dy = 0;              // RawXY: movement while a raw-XY diverted control is held
 };
 DeviceEvent decodeEvent(const HidppDevice &dev, const Bytes &report);
 

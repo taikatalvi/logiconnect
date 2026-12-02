@@ -233,6 +233,7 @@ bool HidBackend::kernelManagesHiRes(const Entry &e) const {
 void HidBackend::releaseHeld(Entry &e) {
     const std::set<uint16_t> held = e.pressed;
     e.pressed.clear();
+    e.gestureMotion.clear();   // an interrupted gesture does nothing
     for (uint16_t c : held) runAction(e, c, false);
 }
 
@@ -330,6 +331,12 @@ void HidBackend::handleEvent(Entry &e, const DeviceEvent &ev) {
     case DeviceEvent::WheelSwitch:
         refresh(e);
         break;
+    case DeviceEvent::RawXY:
+        for (auto &kv : e.gestureMotion) {
+            kv.second.first += ev.dx;
+            kv.second.second += ev.dy;
+        }
+        break;
     case DeviceEvent::Reconfigure:
         qInfo().noquote() << "[hid]" << e.id << "reconnected, re-applying settings";
         applySaved(e);
@@ -358,6 +365,22 @@ void HidBackend::handleEvent(Entry &e, const DeviceEvent &ev) {
 void HidBackend::runAction(Entry &e, uint16_t cid, bool down) {
     const QString name = assignedAction(e, cid);
     qInfo().noquote() << "[hid]" << e.id << cidKey(cid) << (down ? "down" : "up") << "->" << name;
+    if (name == QLatin1String(kActionGestures)) {
+        if (down) {
+            e.gestureMotion[cid] = {0, 0};
+            return;
+        }
+        const auto it = e.gestureMotion.find(cid);
+        if (it == e.gestureMotion.end()) return;
+        const std::pair<int, int> m = it->second;
+        e.gestureMotion.erase(it);
+        const GestureDirection dir = classifyGesture(m.first, m.second);
+        const QString act = gestureAction(e, cid, dir);
+        qInfo().noquote() << "[hid]" << e.id << "gesture" << gestureDirectionName(dir)
+                          << QStringLiteral("(%1, %2)").arg(m.first).arg(m.second) << "->" << act;
+        performOnce(e, act);
+        return;
+    }
     if (name == QLatin1String(kActionSmartShift)) {
         if (!down) return;
         if (auto s = e.dev->smartShift()) {
@@ -377,6 +400,28 @@ void HidBackend::runAction(Entry &e, uint16_t cid, bool down) {
 QString HidBackend::assignedAction(const Entry &e, uint16_t cid) const {
     const QJsonObject btns = savedFor(e.id).value("buttons").toObject();
     return btns.value(cidKey(cid)).toString(QLatin1String(kActionDefault));
+}
+
+QString HidBackend::gestureAction(const Entry &e, uint16_t cid, GestureDirection dir) const {
+    const QJsonObject g = savedFor(e.id).value("gestures").toObject().value(cidKey(cid)).toObject();
+    return g.value(QLatin1String(gestureDirectionName(dir)))
+        .toString(QLatin1String(defaultGestureAction(dir)));
+}
+
+void HidBackend::performOnce(Entry &e, const QString &name) {
+    if (name == QLatin1String(kActionSmartShift)) {
+        if (auto s = e.dev->smartShift()) {
+            e.dev->setSmartShift(!s->ratchet, 0, 0);
+            refresh(e);
+        }
+        return;
+    }
+    const ActionDef *a = findAction(name.toStdString());
+    if (!a || !m_input) return;
+    const std::vector<int> &keys = platformKeys(*a);
+    if (keys.empty()) return;
+    m_input->send(keys, true);
+    m_input->send(keys, false);
 }
 
 void HidBackend::refresh(Entry &e) {
@@ -458,15 +503,28 @@ void HidBackend::refresh(Entry &e) {
     for (const Control &c : d.controls()) {
         if (!controlListed(c)) continue;
         const char *label = controlName(c.cid);
-        buttons.append(QJsonObject{
-            {"id", cidKey(c.cid)},
-            {"label", label ? QString::fromLatin1(label) : unnamed.arg(cidKey(c.cid))},
-            {"action", assignedAction(e, c.cid)}});
+        QJsonObject b{{"id", cidKey(c.cid)},
+                      {"label", label ? QString::fromLatin1(label) : unnamed.arg(cidKey(c.cid))},
+                      {"action", assignedAction(e, c.cid)}};
+        if (c.divertable() && c.rawXy()) {
+            b["gestureCapable"] = true;
+            QJsonObject g;
+            for (GestureDirection dir : {GestureDirection::Click, GestureDirection::Up, GestureDirection::Down,
+                                         GestureDirection::Left, GestureDirection::Right})
+                g[QLatin1String(gestureDirectionName(dir))] = gestureAction(e, c.cid, dir);
+            b["gestures"] = g;
+        }
+        buttons.append(b);
     }
     s["buttons"] = buttons;
-    QJsonArray actions;
-    for (const ActionDef &a : actionTable()) actions.append(QString::fromLatin1(a.name));
+    QJsonArray actions, gestureActions;
+    for (const ActionDef &a : actionTable()) {
+        const QString n = QString::fromLatin1(a.name);
+        actions.append(n);
+        if (n != QLatin1String(kActionDefault) && n != QLatin1String(kActionGestures)) gestureActions.append(n);
+    }
     s["actions"] = actions;
+    s["gestureActions"] = gestureActions;
 
     e.state = s;
     emit deviceChanged(e.state);
@@ -587,6 +645,24 @@ bool HidBackend::applyPatch(Entry &e, const QJsonObject &p) {
             ok = false;
         }
     }
+    if (p.contains("setGesture")) {
+        // {"id": "0x00C3", "direction": "up", "action": "Volume Up"}
+        const QJsonObject sg = p.value("setGesture").toObject();
+        const uint16_t cid = parseCid(sg.value("id").toString());
+        const QString dir = sg.value("direction").toString();
+        const QString action = sg.value("action").toString();
+        static const QStringList dirs{"click", "up", "down", "left", "right"};
+        if (cid && dirs.contains(dir) && findAction(action.toStdString()) &&
+            action != QLatin1String(kActionGestures) && action != QLatin1String(kActionDefault)) {
+            QJsonObject all = savedFor(e.id).value("gestures").toObject();
+            QJsonObject g = all.value(cidKey(cid)).toObject();
+            g[dir] = action;
+            all[cidKey(cid)] = g;
+            storeSetting(e.id, "gestures", all);
+        } else {
+            ok = false;
+        }
+    }
     if (!ok) qWarning().noquote() << "[hid]" << e.id << "some settings were not applied";
     return ok;
 }
@@ -604,6 +680,13 @@ bool HidBackend::assignButton(Entry &e, uint16_t cid, const QString &action) {
     hidpp::ReportingArgs args;
     args.cid = cid;
     args.rawXyCapable = src->rawXy();
+
+    // gestures: divert with raw XY so the device reports movement while the control is held
+    if (action == QLatin1String(kActionGestures)) {
+        if (!src->divertable() || !src->rawXy()) return false;
+        args.rawXy = true;
+        return d.setReporting(hidpp::ReportingOp::Divert, args);
+    }
 
     // the control's own function, or SmartShift toggle on the wheel-mode button
     if (action == QLatin1String(kActionDefault) || a->nativeCid == cid)

@@ -574,6 +574,11 @@ DeviceEvent decodeEvent(const HidppDevice &dev, const Bytes &r) {
             const uint16_t cid = uint16_t((p[i] << 8) | p[i + 1]);
             if (cid) e.pressed.push_back(cid);
         }
+    } else if (feature == 0x1B04 && event == 1 && p.size() >= 4) {
+        // DivertedRawMouseXY: dx, dy as int16 big-endian
+        e.kind = DeviceEvent::RawXY;
+        e.dx = int16_t(uint16_t((p[0] << 8) | p[1]));
+        e.dy = int16_t(uint16_t((p[2] << 8) | p[3]));
     } else if (feature == 0x2121 && event == 1) {
         e.kind = DeviceEvent::WheelSwitch;
     } else if ((feature == 0x1982 || feature == 0x1983) && event == 0 && p.size() >= 3) {

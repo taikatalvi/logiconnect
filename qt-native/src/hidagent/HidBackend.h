@@ -50,6 +50,8 @@ private:
         bool online = false;
         QJsonObject state;
         std::set<uint16_t> pressed;        // diverted controls currently held
+        // gesture buttons currently held: raw XY movement summed since the press
+        std::map<uint16_t, std::pair<int, int>> gestureMotion;
     };
 
     void rescan();
@@ -71,6 +73,8 @@ private:
     bool assignButton(Entry &e, uint16_t cid, const QString &action);
     void runAction(Entry &e, uint16_t cid, bool down);
     QString assignedAction(const Entry &e, uint16_t cid) const;
+    QString gestureAction(const Entry &e, uint16_t cid, hid::GestureDirection dir) const;
+    void performOnce(Entry &e, const QString &action);   // press + release, for gestures
 
     void loadSettings();
     void saveSettings();

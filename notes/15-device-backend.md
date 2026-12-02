@@ -101,6 +101,22 @@ Shortcuts follow the platform:
 | Screenshot | Print | ⌘+Shift+4 | Win+Shift+S |
 | Brightness Up / Down | brightness keys | brightness keys | — (no virtual key) |
 
+### Gestures
+
+*Gestures* is offered on controls that can report raw movement (0x1B04 `GetCidInfo` additional
+flags bit 0), such as the gesture button on the MX Master series and the MX Anywhere 3S. The
+backend diverts the control with raw XY (flags `0x33`), so while it is held the device stops
+moving the pointer and sends 0x1B04 event 1 (`dx`, `dy` as signed big-endian 16-bit) instead.
+The daemon sums the movement and, on release, picks a direction:
+
+- both `|dx|` and `|dy|` below 50 → **click**;
+- otherwise the larger axis wins: **up** / **down** (negative / positive `dy`), **left** /
+  **right** (negative / positive `dx`).
+
+Each direction runs one action (a key tap, a media key, or the SmartShift toggle). Defaults:
+click and up → Activities Overview, down → Show Desktop, left / right → Previous / Next
+Workspace. A gesture cut short by a disconnect does nothing.
+
 Diverts and remaps are lost when the device powers off, so all saved settings are re-applied
 on every (re)connect.
 
@@ -111,6 +127,13 @@ On top of the mock agent's fields: `online`, `unitId`, `modelId`, `protocol`,
 `scroll.{hiRes,inverted,multiplier}`, `hosts.{count,current}`, and `actions` (the names valid in
 `setButton`). SET accepts `dpi.current`, `pointerSpeed`, `wheel.*`, `scroll.*`, `hosts.current`
 and `setButton`.
+
+Buttons that can carry gestures have `gestureCapable: true` and
+`gestures: {click, up, down, left, right}` (the action for each direction). The device-level
+`gestureActions` lists the names valid there (all actions except *Default* and *Gestures*).
+`{"setGesture": {"id": "0x00C3", "direction": "up", "action": "Volume Up"}}` sets one direction;
+it is stored under `gestures` in the settings file and applies once the button is set to
+*Gestures*.
 
 Keyboards add:
 
@@ -166,3 +189,4 @@ Linux, `~/Library/Preferences/logiconnect/hidagent.json` on macOS,
 - `--simulate` serves a simulated mouse and a simulated keyboard (0x1982 backlight, 0x40A3 Fn
   inversion). `SET /simulate/press {"cids": ["0x0053"]}` presses controls on the mouse; add
   `"device": "keyboard"` to press keys on the keyboard.
+  `{"rawxy": [dx, dy]}` sends raw movement, e.g. while the gesture button `0x00C3` is held.

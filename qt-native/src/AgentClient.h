@@ -27,6 +27,9 @@ public:
     Q_INVOKABLE void selectDevice(const QString &id);
     Q_INVOKABLE void updateCurrent(const QVariantMap &patch);              // sends SET /devices/<id>
     Q_INVOKABLE void setButtonAction(const QString &buttonId, const QString &action);
+    // action for one gesture direction (click, up, down, left, right) of a "Gestures" button
+    Q_INVOKABLE void setGestureAction(const QString &buttonId, const QString &direction,
+                                      const QString &action);
 
 signals:
     void staticChanged();

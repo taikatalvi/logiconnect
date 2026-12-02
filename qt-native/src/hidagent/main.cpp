@@ -8,6 +8,7 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QDebug>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -35,7 +36,10 @@ static QJsonValue handle(HidBackend &backend, const QJsonObject &req) {
         hid::SimDevice *target = backend.simMouse();
         if (pl.value("device").toString() == QLatin1String("keyboard") && backend.simKeyboard())
             target = backend.simKeyboard();
-        target->pressButtons(cids);
+        // {"rawxy": [dx, dy]}: movement while a gesture button is held
+        const QJsonArray xy = pl.value("rawxy").toArray();
+        if (xy.size() == 2) target->moveRawXY(xy[0].toInt(), xy[1].toInt());
+        else target->pressButtons(cids);
         return QJsonObject{{"queued", int(cids.size())}};
     }
     if (path.endsWith("/permissions"))

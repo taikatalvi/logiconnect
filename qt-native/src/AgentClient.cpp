@@ -55,6 +55,13 @@ void AgentClient::setButtonAction(const QString &buttonId, const QString &action
     updateCurrent(patch);
 }
 
+void AgentClient::setGestureAction(const QString &buttonId, const QString &direction,
+                                   const QString &action) {
+    QVariantMap sg; sg["id"] = buttonId; sg["direction"] = direction; sg["action"] = action;
+    QVariantMap patch; patch["setGesture"] = sg;
+    updateCurrent(patch);
+}
+
 void AgentClient::onConnected() {
     qInfo() << "[agent] connected";
     m_linkUp = true;

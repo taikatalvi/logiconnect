@@ -17,6 +17,7 @@ public:
 
     // test hooks
     void pressButtons(std::vector<uint16_t> cids);   // queues a 0x1B04 diverted-buttons event
+    void moveRawXY(int dx, int dy);                  // queues a 0x1B04 raw XY event (event 1)
     void setBattery(int percent, bool charging);     // queues a 0x1004 event
     int host() const { return m_host; }
     struct Reporting { uint8_t flags = 0; uint16_t remap = 0; };

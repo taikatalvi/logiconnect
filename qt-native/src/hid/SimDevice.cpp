@@ -128,6 +128,12 @@ void SimDevice::pressButtons(std::vector<uint16_t> cids) {
     reply(0x11, indexOf(0x1B04), 0x00, params);
 }
 
+void SimDevice::moveRawXY(int dx, int dy) {
+    const uint16_t x = uint16_t(int16_t(dx)), y = uint16_t(int16_t(dy));
+    reply(0x11, indexOf(0x1B04), 0x10,
+          Bytes{uint8_t(x >> 8), uint8_t(x), uint8_t(y >> 8), uint8_t(y)});
+}
+
 void SimDevice::setBattery(int percent, bool charging) {
     m_battery = percent;
     m_charging = charging;
@@ -145,7 +151,8 @@ SimMouse::SimMouse()
                  {0x0052, 0x003A, 0x31, 1, 0x01, 0x01},
                  {0x0053, 0x003C, 0x31, 1, 0x01, 0x01},
                  {0x0056, 0x003E, 0x31, 1, 0x01, 0x01},
-                 {0x00C4, 0x009D, 0x31, 2, 0x00, 0x01}}) {
+                 {0x00C4, 0x009D, 0x31, 2, 0x00, 0x01},
+                 {0x00C3, 0x00A9, 0x31, 3, 0x00, 0x01}}) {   // gesture button (raw-XY capable)
     m_features = {0x0000, 0x0001, 0x0003, 0x0005, 0x1004, 0x1814,
                   0x1B04, 0x2110, 0x2121, 0x2201};
 }

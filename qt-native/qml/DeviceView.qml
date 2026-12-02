@@ -10,7 +10,23 @@ Item {
     property int tab: autoTab
     readonly property bool isMouse: dev.type === "mouse"
 
-    property var assigning: null   // button currently being reassigned
+    // what the assignment dialog edits: a button ({id, label, action, ...}) or one gesture
+    // direction ({gesture: true, id, direction, label, action})
+    property var assigning: null
+    readonly property bool assigningGesture: !!(assigning && assigning.gesture)
+    readonly property var gestureDirs: [
+        { key: "click", label: "Click" }, { key: "up", label: "Swipe up" },
+        { key: "down", label: "Swipe down" }, { key: "left", label: "Swipe left" },
+        { key: "right", label: "Swipe right" }
+    ]
+    // dialog choices: gestures cannot nest; "Gestures" only on controls that report movement
+    readonly property var dialogActions: {
+        if (assigningGesture)
+            return dev.gestureActions || actions.filter(a => a !== "Default" && a !== "Gestures");
+        if (dev.gestureActions && assigning && !assigning.gestureCapable)
+            return actions.filter(a => a !== "Gestures");
+        return actions;
+    }
     Component.onCompleted: if (autoDialog && dev.buttons && dev.buttons.length > 0) { tab = 1; assigning = dev.buttons[0]; }
     // the device's own action list (hidagent) or the mock agent's defaults
     readonly property var actions: dev.actions || defaultActions
@@ -222,7 +238,7 @@ Item {
             Toggle {
                 visible: !!root.dev.wheel
                 label: "SmartShift (switch to free spin on fast scroll)"
-                checked: root.dev.wheel ? root.dev.wheel.smartShift : false
+                checked: !!(root.dev.wheel && root.dev.wheel.smartShift)
                 onToggled: function(on){ agent.updateCurrent({ "wheel": { "smartShift": on } }); }
             }
             Setting {
@@ -243,13 +259,13 @@ Item {
             Toggle {
                 visible: !!root.dev.scroll && root.dev.scroll.hiRes !== undefined
                 label: "Smooth scrolling (high resolution)"
-                checked: root.dev.scroll ? root.dev.scroll.hiRes : false
+                checked: !!(root.dev.scroll && root.dev.scroll.hiRes)
                 onToggled: function(on){ agent.updateCurrent({ "scroll": { "hiRes": on } }); }
             }
             Toggle {
                 visible: !!root.dev.scroll
                 label: "Reverse scroll direction"
-                checked: root.dev.scroll ? root.dev.scroll.inverted : false
+                checked: !!(root.dev.scroll && root.dev.scroll.inverted)
                 onToggled: function(on){ agent.updateCurrent({ "scroll": { "inverted": on } }); }
             }
 
@@ -300,14 +316,25 @@ Item {
         }
         }
 
-        // Buttons
-        Column {
+        // Buttons (scrolls: gesture directions add rows)
+        Flickable {
             visible: root.tab === 1
-            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 20; leftMargin: 40; rightMargin: 40 }
+            anchors.fill: parent
+            contentHeight: btnCol.height + 40
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+        Column {
+            id: btnCol
+            x: 40; y: 20
+            width: parent.width - 80
             Repeater {
                 model: root.dev.buttons || []
-                delegate: Rectangle {
-                    required property var modelData
+                delegate: Column {
+                  id: bcol
+                  required property var modelData
+                  width: parent.width
+                  Rectangle {
+                    property var modelData: bcol.modelData
                     width: parent.width; height: 56
                     color: brow.hovered ? Theme.surface : "transparent"
                     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line }
@@ -321,8 +348,35 @@ Item {
                     }
                     HoverHandler { id: brow; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.assigning = modelData }
+                  }
+                  // per-direction actions while the button is held and the mouse moves
+                  Repeater {
+                    model: bcol.modelData.action === "Gestures" && bcol.modelData.gestures ? root.gestureDirs : []
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property string act: bcol.modelData.gestures[modelData.key] || ""
+                        width: bcol.width; height: 44
+                        color: grow.hovered ? Theme.surface : "transparent"
+                        Rectangle { anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.leftMargin: 32
+                                    width: parent.width - 32; height: 1; color: Theme.line }
+                        Text { anchors { left: parent.left; leftMargin: 36; verticalCenter: parent.verticalCenter }
+                               text: modelData.label; font.family: uiFont; font.pixelSize: 14; color: Theme.text }
+                        Row {
+                            anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                            spacing: 10
+                            Text { text: act; font.family: uiFont; font.pixelSize: 13; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: Theme.ic.back; font.family: iconFont; font.pixelSize: 14; color: Theme.muted; rotation: 180; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                        HoverHandler { id: grow; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: root.assigning = { gesture: true, id: bcol.modelData.id, direction: modelData.key,
+                                                         label: bcol.modelData.label + " – " + modelData.label, action: act }
+                        }
+                    }
+                  }
                 }
             }
+        }
         }
     }
 
@@ -340,7 +394,7 @@ Item {
         visible: root.assigning !== null
         anchors.centerIn: parent
         width: 380
-        height: Math.min(560, 112 + root.actions.length * 44)
+        height: Math.min(560, 112 + root.dialogActions.length * 44)
         radius: 14; color: Theme.surface; border.color: Theme.line; border.width: 1
         MouseArea { anchors.fill: parent }   // swallow outside-close clicks
 
@@ -362,7 +416,7 @@ Item {
             Rectangle { width: parent.width; height: 1; color: Theme.line }
             ListView {
                 width: parent.width; height: parent.height - 57; clip: true
-                model: root.actions
+                model: root.dialogActions
                 delegate: Rectangle {
                     required property string modelData
                     property bool current: root.assigning && root.assigning.action === modelData
@@ -380,7 +434,15 @@ Item {
                         width: 8; height: 8; radius: 4; color: Theme.accent
                     }
                     HoverHandler { id: ahover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { agent.setButtonAction(root.assigning.id, modelData); root.assigning = null; } }
+                    TapHandler {
+                        onTapped: {
+                            if (root.assigningGesture)
+                                agent.setGestureAction(root.assigning.id, root.assigning.direction, modelData);
+                            else
+                                agent.setButtonAction(root.assigning.id, modelData);
+                            root.assigning = null;
+                        }
+                    }
                 }
             }
         }

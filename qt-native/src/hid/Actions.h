@@ -39,6 +39,17 @@ const ActionDef *findAction(const std::string &name);
 constexpr const char *kActionDefault = "Default";
 constexpr const char *kActionDisabled = "Disabled";
 constexpr const char *kActionSmartShift = "SmartShift Toggle";
+// Hold the control and move the mouse: one action per direction (see GestureDirection).
+constexpr const char *kActionGestures = "Gestures";
+
+enum class GestureDirection { Click, Up, Down, Left, Right };
+const char *gestureDirectionName(GestureDirection d);   // "click", "up", ...
+// Movement (sum of raw XY while held) below this, in sensor counts, counts as a click.
+constexpr int kGestureThreshold = 50;
+// Direction of a finished gesture: the dominant axis wins, screen coordinates (dy < 0 = up).
+GestureDirection classifyGesture(int dx, int dy, int threshold = kGestureThreshold);
+// Default action for each direction of a newly assigned gesture button.
+const char *defaultGestureAction(GestureDirection d);
 
 // All key codes any action can emit (to register them with uinput).
 std::vector<int> allActionKeys();

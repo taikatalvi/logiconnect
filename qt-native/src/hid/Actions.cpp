@@ -16,6 +16,7 @@ const std::vector<ActionDef> &actionTable() {
         {"Back", 0x0053, {BtnSide}},
         {"Forward", 0x0056, {BtnExtra}},
         {kActionSmartShift, 0x00C4, {}},
+        {kActionGestures, 0, {}},
         {"Copy", 0, {LeftCtrl, C}, {LeftMeta, C}, {}},
         {"Paste", 0, {LeftCtrl, V}, {LeftMeta, V}, {}},
         {"Cut", 0, {LeftCtrl, X}, {LeftMeta, X}, {}},
@@ -45,6 +46,35 @@ const ActionDef *findAction(const std::string &name) {
     for (const ActionDef &a : actionTable())
         if (name == a.name) return &a;
     return nullptr;
+}
+
+const char *gestureDirectionName(GestureDirection d) {
+    switch (d) {
+    case GestureDirection::Click: return "click";
+    case GestureDirection::Up: return "up";
+    case GestureDirection::Down: return "down";
+    case GestureDirection::Left: return "left";
+    case GestureDirection::Right: return "right";
+    }
+    return "click";
+}
+
+GestureDirection classifyGesture(int dx, int dy, int threshold) {
+    const int ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+    if (ax < threshold && ay < threshold) return GestureDirection::Click;
+    if (ax > ay) return dx > 0 ? GestureDirection::Right : GestureDirection::Left;
+    return dy > 0 ? GestureDirection::Down : GestureDirection::Up;
+}
+
+const char *defaultGestureAction(GestureDirection d) {
+    switch (d) {
+    case GestureDirection::Click: return "Activities Overview";
+    case GestureDirection::Up: return "Activities Overview";
+    case GestureDirection::Down: return "Show Desktop";
+    case GestureDirection::Left: return "Previous Workspace";
+    case GestureDirection::Right: return "Next Workspace";
+    }
+    return kActionDisabled;
 }
 
 const std::vector<int> &platformKeys(const ActionDef &a) {

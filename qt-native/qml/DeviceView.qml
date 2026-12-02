@@ -12,7 +12,9 @@ Item {
 
     property var assigning: null   // button currently being reassigned
     Component.onCompleted: if (autoDialog && dev.buttons && dev.buttons.length > 0) { tab = 1; assigning = dev.buttons[0]; }
-    readonly property var actions: [
+    // the device's own action list (hidagent) or the mock agent's defaults
+    readonly property var actions: dev.actions || defaultActions
+    readonly property var defaultActions: [
         "Left Click", "Right Click", "Middle Click", "Back", "Forward", "Gestures",
         "Mission Control", "Launchpad", "Copy", "Paste", "Play / Pause",
         "Volume Up", "Volume Down", "Keystroke", "Launch Application"
@@ -36,6 +38,8 @@ Item {
             }
             Text { text: Theme.devGlyph(root.dev.type); font.family: iconFont; font.pixelSize: 30; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
             Text { text: root.dev.name || ""; font.family: uiFont; font.pixelSize: 22; font.weight: Font.Bold; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: root.dev.online === false; text: "OFFLINE"; font.family: uiFont; font.pixelSize: 12
+                   font.letterSpacing: 1.2; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
         }
 
         Row {   // battery
@@ -92,6 +96,7 @@ Item {
         property real to: 100
         property real value: 0
         property string suffix: ""
+        property real step: 1
         signal committed(real v)
         width: 380; spacing: 8
         Row {
@@ -101,6 +106,7 @@ Item {
         }
         Slider {
             id: sl; width: cfg.width; from: cfg.from; to: cfg.to; value: cfg.value
+            stepSize: cfg.step; snapMode: Slider.SnapOnRelease
             onPressedChanged: if (!pressed) cfg.committed(sl.value)
             background: Rectangle {
                 x: sl.leftPadding; y: sl.topPadding + sl.availableHeight/2 - 2
@@ -115,45 +121,160 @@ Item {
         }
     }
 
+    // ---------- on/off row ----------
+    component Toggle : Item {
+        id: tg
+        property string label
+        property bool checked: false
+        signal toggled(bool on)
+        width: 380; height: 28
+        Text { text: tg.label; font.family: uiFont; font.pixelSize: 14; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+        Rectangle {
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            width: 40; height: 22; radius: 11
+            color: tg.checked ? Theme.accent : Theme.line
+            Rectangle {
+                width: 16; height: 16; radius: 8; y: 3
+                x: tg.checked ? parent.width - width - 3 : 3
+                color: tg.checked ? Theme.accentInk : Theme.muted
+                Behavior on x { NumberAnimation { duration: 100 } }
+            }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: tg.toggled(!tg.checked) }
+        }
+    }
+
+    // ---------- segmented choice ----------
+    component Choice : Column {
+        id: ch
+        property string label
+        property var options: []        // [{ text, value }]
+        property var current
+        signal chosen(var value)
+        width: 380; spacing: 8
+        Text { text: ch.label; font.family: uiFont; font.pixelSize: 14; color: Theme.text }
+        Row {
+            spacing: 8
+            Repeater {
+                model: ch.options
+                delegate: Rectangle {
+                    required property var modelData
+                    readonly property bool on: ch.current === modelData.value
+                    width: Math.max(44, optLbl.implicitWidth + 24); height: 30; radius: 15
+                    color: on ? Theme.accent : Theme.surface2
+                    Text { id: optLbl; anchors.centerIn: parent; text: modelData.text; font.family: uiFont; font.pixelSize: 13
+                           color: parent.on ? Theme.accentInk : Theme.text; font.weight: parent.on ? Font.DemiBold : Font.Normal }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: ch.chosen(modelData.value) }
+                }
+            }
+        }
+    }
+
     // ---------- content ----------
     Item {
         anchors { top: tabs.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; topMargin: 10 }
 
         // Point & Scroll / Lighting
-        Column {
+        Flickable {
             visible: root.tab === 0
-            anchors { left: parent.left; leftMargin: 40; top: parent.top; topMargin: 30 }
-            spacing: 34
+            anchors.fill: parent
+            contentHeight: pointCol.height + 60
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+        Column {
+            id: pointCol
+            x: 40; y: 30
+            spacing: 30
 
             // mouse: DPI + pointer + scroll
             Setting {
-                visible: root.isMouse
+                visible: root.isMouse && !!root.dev.dpi
                 label: "Pointer sensitivity (DPI)"; suffix: " DPI"
                 from: root.dev.dpi ? root.dev.dpi.min : 200
                 to:   root.dev.dpi ? root.dev.dpi.max : 8000
+                step: root.dev.dpi && root.dev.dpi.step ? root.dev.dpi.step : 1
                 value: root.dev.dpi ? root.dev.dpi.current : 1000
                 onCommitted: function(v){ agent.updateCurrent({ "dpi": { "current": Math.round(v) } }); }
             }
             Setting {
-                visible: root.isMouse
+                visible: root.isMouse && root.dev.pointerSpeed !== undefined
                 label: "Pointer speed"
                 from: 0; to: 10; value: root.dev.pointerSpeed || 0
                 onCommitted: function(v){ agent.updateCurrent({ "pointerSpeed": Math.round(v) }); }
             }
             Setting {
-                visible: root.isMouse
+                visible: root.isMouse && root.dev.scrollSpeed !== undefined
                 label: "Scroll speed"
                 from: 0; to: 10; value: root.dev.scrollSpeed || 0
                 onCommitted: function(v){ agent.updateCurrent({ "scrollSpeed": Math.round(v) }); }
             }
+
+            // wheel: ratchet / free spin and SmartShift (0x2110 / 0x2111)
+            Choice {
+                visible: !!root.dev.wheel
+                label: "Scroll wheel mode"
+                options: [ { text: "Ratchet", value: "ratchet" }, { text: "Free spin", value: "freespin" } ]
+                current: root.dev.wheel ? root.dev.wheel.mode : ""
+                onChosen: function(v){ agent.updateCurrent({ "wheel": { "mode": v } }); }
+            }
+            Toggle {
+                visible: !!root.dev.wheel
+                label: "SmartShift (switch to free spin on fast scroll)"
+                checked: root.dev.wheel ? root.dev.wheel.smartShift : false
+                onToggled: function(on){ agent.updateCurrent({ "wheel": { "smartShift": on } }); }
+            }
+            Setting {
+                visible: !!root.dev.wheel && root.dev.wheel.smartShift
+                label: "SmartShift sensitivity"
+                from: 1; to: 50; value: root.dev.wheel ? root.dev.wheel.sensitivity : 10
+                onCommitted: function(v){ agent.updateCurrent({ "wheel": { "sensitivity": Math.round(v) } }); }
+            }
+            Setting {
+                visible: !!root.dev.wheel && root.dev.wheel.tunable
+                label: "Wheel force"; suffix: " %"
+                from: 1; to: root.dev.wheel && root.dev.wheel.maxTorque ? root.dev.wheel.maxTorque : 100
+                value: root.dev.wheel && root.dev.wheel.torque ? root.dev.wheel.torque : 50
+                onCommitted: function(v){ agent.updateCurrent({ "wheel": { "torque": Math.round(v) } }); }
+            }
+
+            // scrolling: 0x2121
+            Toggle {
+                visible: !!root.dev.scroll
+                label: "Smooth scrolling (high resolution)"
+                checked: root.dev.scroll ? root.dev.scroll.hiRes : false
+                onToggled: function(on){ agent.updateCurrent({ "scroll": { "hiRes": on } }); }
+            }
+            Toggle {
+                visible: !!root.dev.scroll
+                label: "Reverse scroll direction"
+                checked: root.dev.scroll ? root.dev.scroll.inverted : false
+                onToggled: function(on){ agent.updateCurrent({ "scroll": { "inverted": on } }); }
+            }
+
+            // Easy-Switch: 0x1814
+            Choice {
+                visible: !!root.dev.hosts && root.dev.hosts.count > 1
+                label: "Easy-Switch channel (switching moves the device to that computer)"
+                options: {
+                    var o = [];
+                    var n = root.dev.hosts ? root.dev.hosts.count : 0;
+                    for (var i = 0; i < n; ++i) o.push({ text: String(i + 1), value: i });
+                    return o;
+                }
+                current: root.dev.hosts ? root.dev.hosts.current : -1
+                onChosen: function(v){ agent.updateCurrent({ "hosts": { "current": v } }); }
+            }
+
             // keyboard: backlight
             Setting {
-                visible: !root.isMouse
+                visible: !root.isMouse && !!root.dev.backlight
                 label: "Backlight brightness"; suffix: " %"
                 from: 0; to: (root.dev.backlight ? root.dev.backlight.max : 100)
                 value: root.dev.backlight ? root.dev.backlight.level : 0
                 onCommitted: function(v){ agent.updateCurrent({ "backlight": { "level": Math.round(v) } }); }
             }
+        }
         }
 
         // Buttons

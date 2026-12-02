@@ -14,6 +14,7 @@ Reference documents:
 - [12-pointer-mapping.md](12-pointer-mapping.md) — pointer speed → DPI, haptics waveforms
 - [13-receiver-pairing.md](13-receiver-pairing.md) — receiver enumeration, Unifying and Bolt pairing
 - [14-core-battery-dfu.md](14-core-battery-dfu.md) — battery status, feature flags, DFU sequence
+- [15-linux-backend.md](15-linux-backend.md) — hidagent: direct HID++ over hidraw, button actions via uinput, settings re-applied on reconnect
 - [02-feature-functions.md](02-feature-functions.md) — table of function numbers for all features
 - [hidpp10.md](hidpp10.md) — HID++ 1.0 (receiver registers, pairing, DFU) with the allowed headers
 - [04-ui-mapping.md](04-ui-mapping.md) — mapping of Electron UI settings to features, IPC

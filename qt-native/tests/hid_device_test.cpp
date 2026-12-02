@@ -1,0 +1,108 @@
+// Drives HidppDevice against the simulated MX Anywhere 3S (src/hid/SimDevice.h):
+// feature discovery, identity, battery, DPI, SmartShift, wheel, hosts, buttons, events.
+#include "../src/hid/Actions.h"
+#include "../src/hid/HidDescriptor.h"
+#include "../src/hid/Hidpp.h"
+#include "../src/hid/Hidraw.h"
+#include "../src/hid/SimDevice.h"
+#include <cstdio>
+
+using namespace hid;
+static int g_failed = 0;
+#define CHECK(cond) do { if (!(cond)) { std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); ++g_failed; } } while (0)
+
+static void testDescriptor() {
+    // Usage Page 0xFF43, Usage 0x0202, Collection, Report ID 0x11, ..., Report ID 0x12
+    const Bytes d{0x06, 0x43, 0xFF, 0x0A, 0x02, 0x02, 0xA1, 0x01, 0x85, 0x11, 0x75, 0x08,
+                  0x95, 0x13, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x09, 0x02, 0x81, 0x00, 0x85, 0x12,
+                  0xC0, 0x05, 0x01, 0x85, 0x10};    // 0x10 here is on the generic desktop page
+    const HidppReports r = scanHidppReports(d);
+    CHECK(r.longReport && r.veryLongReport && !r.shortReport && r.any());
+    CHECK(!scanHidppReports(Bytes{0x05, 0x01, 0x85, 0x02}).any());
+}
+
+static void testUevent() {
+    HidrawNode n;
+    parseHidUevent("DRIVER=logitech-hidpp-device\nHID_ID=0005:0000046D:0000B037\n"
+                   "HID_NAME=MX Anywhere 3S\nHID_UNIQ=aa:bb\n", n);
+    CHECK(n.bus == 5 && n.vendor == 0x046D && n.product == 0xB037);
+    CHECK(n.name == "MX Anywhere 3S" && n.driver == "logitech-hidpp-device" && !isDjChildNode(n));
+    CHECK(isReceiverProduct(0xC548) && !isReceiverProduct(0xB037));
+}
+
+static void testDevice() {
+    auto sim = std::make_unique<SimMouse>();
+    SimMouse *s = sim.get();
+    auto node = std::make_shared<HidppNode>(std::move(sim), false, true);
+    HidppDevice d(node, kDirectIndex);
+    CHECK(d.ping() && d.protocolMajor == 4);
+    CHECK(d.init());
+    CHECK(d.name == "MX Anywhere 3S" && d.kind == 3);
+    CHECK(d.unitId == "1A2B3C4D" && d.modelId == "B03700000000");
+    CHECK(d.has(0x2201) && d.version(0x2201) == 2 && !d.has(0x2205));
+
+    auto b = d.battery();
+    CHECK(b && b->percent == 80 && b->level == 3);
+
+    auto dpi = d.dpi();
+    CHECK(dpi && dpi->min == 200 && dpi->max == 8000 && dpi->step == 50 && dpi->current == 1000);
+    CHECK(d.setDpi(1637) && s->dpi() == 1650);
+    CHECK(d.setDpi(99999) && s->dpi() == 8000);
+
+    auto ss = d.smartShift();
+    CHECK(ss && ss->ratchet && ss->threshold == 12);
+    CHECK(d.setSmartShift(false, 30, 0) && s->ratchetMode() == 1 && s->threshold() == 30);
+
+    auto w = d.wheel();
+    CHECK(w && w->hiRes && !w->inverted && w->multiplier == 8);
+    CHECK(d.setWheel(true, true) && s->wheelFlags() == 0x06);
+
+    auto h = d.hosts();
+    CHECK(h && h->count == 3 && h->current == 0);
+    d.setHost(2);
+    CHECK(s->host() == 2);
+
+    auto ctrls = d.controls();
+    CHECK(ctrls.size() == 6 && ctrls[3].cid == 0x0053 && ctrls[3].divertable() && ctrls[3].group == 1);
+
+    hidpp::ReportingArgs a;
+    a.cid = 0x0053;
+    a.rawXyCapable = true;
+    CHECK(d.setReporting(hidpp::ReportingOp::Divert, a));
+    CHECK(s->reporting(0x0053).flags == 0x01);
+    a.target = 0x0056;
+    CHECK(d.setReporting(hidpp::ReportingOp::Remap, a));
+    CHECK(s->reporting(0x0053).flags == 0x00 && s->reporting(0x0053).remap == 0x0056);
+
+    // events: a diverted button press and a battery change
+    s->pressButtons({0x0053});
+    s->setBattery(42, true);
+    auto evs = node->drainEvents();
+    CHECK(evs.size() == 2);
+    if (evs.size() == 2) {
+        const DeviceEvent e1 = decodeEvent(d, evs[0]);
+        CHECK(e1.kind == DeviceEvent::DivertedButtons && e1.pressed.size() == 1 && e1.pressed[0] == 0x0053);
+        const DeviceEvent e2 = decodeEvent(d, evs[1]);
+        CHECK(e2.kind == DeviceEvent::Battery && e2.battery.percent == 42 && e2.battery.charging == 1);
+    }
+
+    // unknown feature -> local error, no device traffic
+    CHECK(d.call(0x1982, 0).error == ErrNoFeature);
+}
+
+static void testActions() {
+    CHECK(findAction("Copy") && findAction("Copy")->keys.size() == 2);
+    CHECK(findAction("Back")->nativeCid == 0x0053);
+    CHECK(!findAction("No Such Action"));
+    CHECK(allActionKeys().size() > 10);
+}
+
+int main() {
+    testDescriptor();
+    testUevent();
+    testDevice();
+    testActions();
+    if (g_failed) { std::printf("%d check(s) failed\n", g_failed); return 1; }
+    std::printf("all checks passed\n");
+    return 0;
+}

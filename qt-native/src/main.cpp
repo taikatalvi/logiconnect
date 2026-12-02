@@ -3,6 +3,9 @@
 #include <QQmlContext>
 #include <QFontDatabase>
 #include <QDebug>
+#include <QFileInfo>
+#include <QQuickWindow>
+#include <QTimer>
 #include "AgentClient.h"
 
 static QString loadFont(const QString &path) {
@@ -38,8 +41,26 @@ int main(int argc, char *argv[]) {
     if (engine.rootObjects().isEmpty())
         return -1;
 
-    const QString sockPath = (argc > 1) ? QString::fromLocal8Bit(argv[1])
-                                        : QStringLiteral("/tmp/logiconn_mock.sock");
+    // socket: argv[1], else $LOGICONNECT_SOCKET, else a running hidagent, else the mock agent
+    QString sockPath = (argc > 1) ? QString::fromLocal8Bit(argv[1])
+                                  : qEnvironmentVariable("LOGICONNECT_SOCKET");
+    if (sockPath.isEmpty()) {
+        const QString rt = qEnvironmentVariable("XDG_RUNTIME_DIR");
+        const QString hidagent = rt.isEmpty()
+            ? QStringLiteral("/tmp/logiconnect-%1.sock").arg(qEnvironmentVariable("USER"))
+            : rt + QStringLiteral("/logiconnect.sock");
+        sockPath = QFileInfo::exists(hidagent) ? hidagent : QStringLiteral("/tmp/logiconn_mock.sock");
+    }
     agent.start(sockPath);
+
+    // test hook: LOGIQT_GRAB=<file.png> renders the window to a file after 2.5 s and exits
+    const QString grab = qEnvironmentVariable("LOGIQT_GRAB");
+    if (!grab.isEmpty()) {
+        QTimer::singleShot(2500, &app, [&engine, grab] {
+            if (auto *w = qobject_cast<QQuickWindow *>(engine.rootObjects().first()))
+                w->grabWindow().save(grab);
+            QCoreApplication::quit();
+        });
+    }
     return app.exec();
 }

@@ -1,0 +1,162 @@
+#include "SimDevice.h"
+#include <cstring>
+
+namespace hid {
+
+namespace {
+struct SimControl { uint16_t cid, tid; uint8_t flags, group, gmask, xflags; };
+// cid, tid, flags (0x10 reprogrammable, 0x20 divertable), group, gmask, xflags
+const SimControl kControls[] = {
+    {0x0050, 0x0038, 0x01, 0, 0, 0},
+    {0x0051, 0x0039, 0x01, 0, 0, 0},
+    {0x0052, 0x003A, 0x31, 1, 0x01, 0x01},
+    {0x0053, 0x003C, 0x31, 1, 0x01, 0x01},
+    {0x0056, 0x003E, 0x31, 1, 0x01, 0x01},
+    {0x00C4, 0x009D, 0x31, 2, 0x00, 0x01},
+};
+const char kName[] = "MX Anywhere 3S";
+} // namespace
+
+SimMouse::SimMouse() {
+    m_features = {0x0000, 0x0001, 0x0003, 0x0005, 0x1004, 0x1814,
+                  0x1B04, 0x2110, 0x2121, 0x2201};
+}
+
+uint8_t SimMouse::indexOf(uint16_t f) const {
+    for (size_t i = 0; i < m_features.size(); ++i)
+        if (m_features[i] == f) return uint8_t(i);
+    return 0;
+}
+
+SimMouse::Reporting SimMouse::reporting(uint16_t cid) const {
+    auto it = m_reporting.find(cid);
+    return it == m_reporting.end() ? Reporting{0, cid} : it->second;
+}
+
+void SimMouse::reply(uint8_t rid, uint8_t feat, uint8_t fnSwid, const Bytes &params) {
+    Bytes r(rid == 0x10 ? 7 : 20, 0);
+    r[0] = rid; r[1] = 0xFF; r[2] = feat; r[3] = fnSwid;
+    for (size_t i = 0; i < params.size() && 4 + i < r.size(); ++i) r[4 + i] = params[i];
+    m_out.push_back(r);
+}
+
+void SimMouse::error(uint8_t rid, uint8_t feat, uint8_t fnSwid, uint8_t code) {
+    Bytes r(rid == 0x10 ? 7 : 20, 0);
+    r[0] = rid; r[1] = 0xFF; r[2] = 0xFF; r[3] = feat; r[4] = fnSwid; r[5] = code;
+    m_out.push_back(r);
+}
+
+bool SimMouse::write(const Bytes &q) {
+    if (q.size() < 7 || q[1] != 0xFF) return true;   // only answers device index 0xFF
+    const uint8_t rid = 0x11, feat = q[2], fnSwid = q[3], fn = fnSwid >> 4;
+    const uint8_t *p = q.data() + 4;
+    if (feat >= m_features.size()) { error(rid, feat, fnSwid, 0x02); return true; }
+    switch (m_features[feat]) {
+    case 0x0000:
+        if (fn == 0) {
+            const uint16_t want = uint16_t((p[0] << 8) | p[1]);
+            const uint8_t idx = indexOf(want);
+            reply(rid, feat, fnSwid, Bytes{idx, 0, uint8_t(idx ? 1 : 0)});
+        } else if (fn == 1) {
+            reply(rid, feat, fnSwid, Bytes{4, 5, p[2]});
+        }
+        break;
+    case 0x0001:
+        if (fn == 0) reply(rid, feat, fnSwid, Bytes{uint8_t(m_features.size() - 1)});
+        else if (fn == 1 && p[0] < m_features.size()) {
+            const uint16_t id = m_features[p[0]];
+            const uint8_t ver = id == 0x1004 ? 3 : id == 0x2201 ? 2 : id == 0x1B04 ? 5 : 0;
+            reply(rid, feat, fnSwid, Bytes{uint8_t(id >> 8), uint8_t(id), 0, ver});
+        }
+        break;
+    case 0x0003:
+        if (fn == 0)
+            reply(rid, feat, fnSwid, Bytes{3, 0x1A, 0x2B, 0x3C, 0x4D, 0x00, 0x0E,
+                                           0xB0, 0x37, 0x00, 0x00, 0x00, 0x00});
+        break;
+    case 0x0005:
+        if (fn == 0) reply(rid, feat, fnSwid, Bytes{uint8_t(std::strlen(kName))});
+        else if (fn == 1) {
+            Bytes s;
+            for (size_t i = p[0]; i < std::strlen(kName) && s.size() < 16; ++i) s.push_back(uint8_t(kName[i]));
+            reply(rid, feat, fnSwid, s);
+        } else if (fn == 2) reply(rid, feat, fnSwid, Bytes{3});
+        break;
+    case 0x1004:
+        if (fn == 0) reply(rid, feat, fnSwid, Bytes{0x0F, 0x03});
+        else if (fn == 1) {
+            const uint8_t lvl = m_battery >= 50 ? 0x08 : m_battery >= 20 ? 0x04 : 0x02;
+            reply(rid, feat, fnSwid, Bytes{uint8_t(m_battery), lvl, uint8_t(m_charging ? 1 : 0),
+                                           uint8_t(m_charging ? 1 : 0)});
+        }
+        break;
+    case 0x1814:
+        if (fn == 0) reply(rid, feat, fnSwid, Bytes{3, uint8_t(m_host), 0, 0});
+        else if (fn == 1) m_host = p[0];                 // switches away, no answer
+        break;
+    case 0x1B04:
+        if (fn == 0) reply(rid, feat, fnSwid, Bytes{uint8_t(sizeof(kControls) / sizeof(kControls[0]))});
+        else if (fn == 1 && p[0] < sizeof(kControls) / sizeof(kControls[0])) {
+            const SimControl &c = kControls[p[0]];
+            reply(rid, feat, fnSwid, Bytes{uint8_t(c.cid >> 8), uint8_t(c.cid), uint8_t(c.tid >> 8),
+                                           uint8_t(c.tid), c.flags, p[0], c.group, c.gmask, c.xflags});
+        } else if (fn == 2) {
+            const uint16_t cid = uint16_t((p[0] << 8) | p[1]);
+            const Reporting r = reporting(cid);
+            reply(rid, feat, fnSwid, Bytes{p[0], p[1], r.flags, uint8_t(r.remap >> 8), uint8_t(r.remap), 0});
+        } else if (fn == 3) {
+            const uint16_t cid = uint16_t((p[0] << 8) | p[1]);
+            Reporting r = reporting(cid);
+            if (p[2] & 0x02) r.flags = uint8_t((r.flags & ~0x01) | (p[2] & 0x01));   // divert valid
+            const uint16_t remap = uint16_t((p[3] << 8) | p[4]);
+            if (remap) r.remap = remap;
+            m_reporting[cid] = r;
+            reply(rid, feat, fnSwid, Bytes(p, p + 6));
+        }
+        break;
+    case 0x2110:
+        if (fn == 0) reply(rid, feat, fnSwid, Bytes{m_ratchet, m_threshold});
+        else if (fn == 1) {
+            if (p[0]) m_ratchet = p[0];
+            if (p[1]) m_threshold = p[1];
+            reply(rid, feat, fnSwid, Bytes{m_ratchet, m_threshold});
+        }
+        break;
+    case 0x2121:
+        if (fn == 0) reply(rid, feat, fnSwid, Bytes{8, 0x0C, 0, 0});
+        else if (fn == 1) reply(rid, feat, fnSwid, Bytes{m_wheel, 0, 0});
+        else if (fn == 2) { m_wheel = p[0] & 0x07; reply(rid, feat, fnSwid, Bytes{m_wheel, 0, 0}); }
+        break;
+    case 0x2201:
+        if (fn == 0) reply(rid, feat, fnSwid, Bytes{1});
+        else if (fn == 1) reply(rid, feat, fnSwid, Bytes{0, 0x00, 0xC8, 0xE0, 0x32, 0x1F, 0x40, 0, 0});
+        else if (fn == 2) reply(rid, feat, fnSwid, Bytes{0, uint8_t(m_dpi >> 8), uint8_t(m_dpi), 0x03, 0xE8});
+        else if (fn == 3) { m_dpi = (p[1] << 8) | p[2]; reply(rid, feat, fnSwid, Bytes{0}); }
+        break;
+    default:
+        error(rid, feat, fnSwid, 0x02);
+    }
+    return true;
+}
+
+int SimMouse::read(Bytes &report, int) {
+    if (m_out.empty()) return 0;
+    report = m_out.front();
+    m_out.pop_front();
+    return 1;
+}
+
+void SimMouse::pressButtons(std::vector<uint16_t> cids) {
+    Bytes params;
+    for (uint16_t c : cids) { params.push_back(uint8_t(c >> 8)); params.push_back(uint8_t(c)); }
+    reply(0x11, indexOf(0x1B04), 0x00, params);
+}
+
+void SimMouse::setBattery(int percent, bool charging) {
+    m_battery = percent;
+    m_charging = charging;
+    reply(0x11, indexOf(0x1004), 0x00,
+          Bytes{uint8_t(percent), uint8_t(percent >= 50 ? 0x08 : 0x04), uint8_t(charging ? 1 : 0), 0});
+}
+
+} // namespace hid

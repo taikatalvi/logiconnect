@@ -15,11 +15,17 @@ with documentation of the protocol itself.
     and the HID usage page → report ID → interface mapping), `HidppCodec` (HID++ encoders and
     decoders that follow what the agent sends: VLP packetizing and reassembly, battery 0x1004 /
     0x1001, backlight 0x1982 / 0x1983, button reporting 0x1B04, pointer speed, haptics 0x19B0).
-  - `tests/` — checks for `DevioEnums` and `HidppCodec` (run with `ctest --test-dir build`).
+  - `src/hid/` — direct device access without the Logi agent: hidraw discovery, HID++ 2.0
+    requests and features, button actions via uinput, and a simulated MX Anywhere 3S.
+  - `src/hidagent/` — `hidagent`, a LogiConn server backed by real devices (Linux).
+  - `linux/` — udev rules and a systemd user service for `hidagent`.
+  - `tests/` — checks for `DevioEnums`, `HidppCodec` and the device layer against the
+    simulated mouse (run with `ctest --test-dir build`).
   - `qml/` — screens: device list, device detail (Point & Scroll / Lighting /
     Buttons), button-assignment modal, light/dark theme.
   - `fonts/` — UI and icon fonts.
-- **`notes/`** — protocol documentation: `PROTOCOL.md` (single reference),
+- **`notes/`** — protocol documentation: `PROTOCOL.md` (single reference), the Linux
+  backend (`15-linux-backend.md`),
   the devio transport, HID++ 1.0/2.0, the per-feature catalog
   (`notes/features/*.md`), and design tokens.
 - **`proto/`** — the complete set of 84 protobuf schemas of the application model
@@ -55,3 +61,56 @@ Run (client + mock agent):
 cd qt-native
 ./build/mockagent & ./build/logiqt
 ```
+
+Without a device, `hidagent --simulate` serves a simulated MX Anywhere 3S:
+
+```bash
+cd qt-native
+./build/hidagent --simulate & ./build/logiqt
+```
+
+## Configuring real devices on Linux
+
+`hidagent` takes the place of the Logi agent. It talks HID++ directly to Logitech mice and
+keyboards, through a Bolt or Unifying receiver or over Bluetooth. Supported settings:
+
+- DPI and pointer speed;
+- wheel mode (ratchet or free spin), SmartShift and its sensitivity;
+- high-resolution and reversed scrolling;
+- Easy-Switch channel;
+- button assignments (native remaps, or key, media and mouse actions through uinput);
+- battery.
+
+Settings are saved and re-applied on every reconnect. See
+[`notes/15-linux-backend.md`](notes/15-linux-backend.md).
+
+Ubuntu 24.04 or newer:
+
+```bash
+sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev \
+     qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-window qml6-module-qtqml-workerscript
+cd qt-native
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build && ctest --test-dir build
+cmake --install build --prefix ~/.local
+```
+
+Give your user access to the devices and to `/dev/uinput`, then reconnect the receiver or
+the Bluetooth device:
+
+```bash
+sudo cp linux/70-logiconnect.rules /etc/udev/rules.d/
+sudo udevadm control --reload && sudo udevadm trigger
+```
+
+Run the backend as a user service, then start the client (it finds the hidagent socket in
+`$XDG_RUNTIME_DIR` automatically):
+
+```bash
+mkdir -p ~/.config/systemd/user && cp linux/logiconnect-hidagent.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now logiconnect-hidagent
+logiqt
+```
+
+Logs: `journalctl --user -u logiconnect-hidagent -f`. Do not run Solaar or logiops at the
+same time, because they set the same device settings.

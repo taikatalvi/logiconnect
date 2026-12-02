@@ -1,0 +1,12 @@
+# logiconnect: let the logged-in user open Logitech HID++ devices and /dev/uinput.
+# Install:  sudo cp 70-logiconnect.rules /etc/udev/rules.d/
+#           sudo udevadm control --reload && sudo udevadm trigger
+# then unplug/replug the receiver or reconnect the Bluetooth device.
+
+# USB receivers and wired devices (Logitech vendor ID 046d)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", TAG+="uaccess"
+# Bluetooth devices: the HID device name is BUS:VENDOR:PRODUCT.N, bus 0005
+SUBSYSTEM=="hidraw", KERNELS=="0005:046D:*", TAG+="uaccess"
+
+# virtual keyboard/mouse for button actions such as Copy or Volume Up
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

@@ -91,19 +91,20 @@ Response:
 
 ## Function 6 — setMode
 
-Signature `setMode(int, Mode, int*, Mode*)`. The code analysis lost the first argument; two request bytes arrive in the code. Request (`operator_new(2)`):
+Signature `setMode(int, Mode, int*, Mode*)` (@ 0x1004b29bc). Machine code: byte 0 = low byte of the `int`
+argument, byte 1 = low byte of `Mode`; function 6 [asm]. Request (`operator_new(2)`):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | param (signalId?) [?] | — |
-| 1 | 1 | Mode | — |
+| 0 | 1 | `int` argument (same role as the `int` argument of `getMode`; unnamed in the binary) [asm] | — |
+| 1 | 1 | Mode [asm] | — |
 
-Response:
+Response (at least 1 byte, else error code 2):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | out param [?] | — |
-| 1 | 1 | out Mode | — |
+| 0 | 1 | → `int*` output [asm] | — |
+| 1 | 1 | → `Mode*` output (stored as 16-bit) [asm] | — |
 
 ### Mode values (`getModeFromInt`)
 
@@ -118,17 +119,23 @@ Response:
 
 At least 1 byte of payload is required (otherwise an error). Two events:
 
-- **Event 1**: byte 0 and byte 1 are read → two fields (uint, ushort) in `Report`. Names [?].
+Mapping confirmed in machine code (onFeatureReport @ 0x1004b2b04) [asm]:
+
+- **Event 1** → `Report::onMicModeChanged(int, Mode)`: byte 0 → the `int`, byte 1 → `Mode`. Same shape as
+  the `getMode`/`setMode` response (int, Mode).
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | [?] | — |
-| 1 | 1 | [?] | — |
+| 0 | 1 | `int` argument (the same index-like value as in `getMode`; name not in the binary) | — |
+| 1 | 1 | Mode (values as in the table above) | — |
 
-- **Event 0**: byte 0, byte 1, byte 2 are read → three fields in `Report`. Names [?].
+- **Event 0** → `Report::onMicBlendLevelChanged(int, int, int)`: bytes 0, 1, 2 → arguments 1, 2, 3.
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | [?] | — |
-| 1 | 1 | [?] | — |
-| 2 | 1 | [?] | — |
+| 0 | 1 | argument 1 (unnamed) [?] | — |
+| 1 | 1 | argument 2 (unnamed) [?] | — |
+| 2 | 1 | argument 3 (unnamed; probably the blend level, from the method name) [?] | — |
+
+Other event numbers are ignored. The agent has no listener for this feature, so argument meanings beyond
+the method names cannot be established.

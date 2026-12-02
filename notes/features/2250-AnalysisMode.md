@@ -15,7 +15,7 @@ Response (at least 2 bytes required, missing ones are zero-padded):
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | analysis mode enabled (`!= 0`) | — |
-| 1 | 1 | bit 0 — additional boolean flag [?] | — |
+| 1 | 1 | bit 0 — additional boolean flag, returned through the optional `bool*` out-parameter of `getAnalysisMode(bool&, bool*)` [code]; its meaning is not named — no higher-level wrapper uses 0x2250 [?] | — |
 
 ## Function 1 — setAnalysisMode
 

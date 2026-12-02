@@ -1,0 +1,18 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/card_register.proto
+syntax = "proto3";
+
+package logi.protocol.card_register;
+
+import "google/protobuf/any.proto";
+import "logi/protocol/devices.proto";
+
+message CardRouteRegister {
+  string attribute = 1;
+  string route = 2;
+  string inner_card_path = 3;
+}
+
+message TaskExecute {
+  .logi.protocol.devices.TriggerEvent trigger = 1;
+  map<string, .google.protobuf.Any> inner_cards = 2;
+}

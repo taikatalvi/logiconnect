@@ -1,8 +1,12 @@
 # HID++ 1.0 — register protocol (`devio::HPP10Command`)
 
-Commands are issued by `UnifyingBus`/`UnifyingDevice`.
+Commands are issued by `UnifyingBus` (the receiver itself, device index 0xFF) and by
+`UnifyingDevice`. The receiver-side pairing / enumeration flows that use these registers are
+described end to end in `notes/13-receiver-pairing.md`.
 
-Marker status: read from the code — no marker; inferred/not verified — **[?]**.
+Markers: **[code]** — read from the agent's code (function bodies); **[asm]** — read from
+the machine code instruction by instruction; **[?]** — inferred / not verified.
+Unmarked statements in tables are [code].
 
 ## Report format
 
@@ -10,323 +14,300 @@ Unlike HID++ 2.0 features (where offsets are counted from byte 4), `HPP10Command
 a **raw register report**, so below all offsets are counted **from byte 0 of the packet**.
 
 ```
-byte 0 report ID 0x10 — short (7-byte buffer), 0x11 — long (20-byte buffer = 0x14)
-byte 1 device index 0xFF by default; UnifyingDevice::write overwrites with (slot+1)
-byte 2 sub-id 0x80 SetRegister, 0x81 GetRegister, 0x83 GetLongRegister
-byte 3 register address
-byte 4+ register value (for short — bytes 4–6, for long — bytes 4–19)
+byte 0   report ID   0x10 — short (7-byte buffer), 0x11 — long (20-byte buffer = 0x14)
+byte 1   device index 0xFF by default; UnifyingDevice::write overwrites with (slot+1)
+byte 2   sub-id      0x80 SetRegister, 0x81 GetRegister, 0x82 SetLongRegister, 0x83 GetLongRegister
+byte 3   register address
+byte 4+  register value (short — bytes 4–6, long — bytes 4–19)
 ```
 
-- The report ID is not written directly in the code for "canonical" commands (see below), but it unambiguously
- follows from the size of the `operator_new` buffer: 7 → `0x10`, `0x14` → `0x11`.
-- The device index in the buffer plays no role here — it is overwritten by the bus (`+0x1c0 + 1`),
- see `notes/01-transport.md`.
-- The response is checked by byte 3 (`*(char*)(resp+3) == *(char*)(req+3)`), that is, by the
- (function/sub-id) pair — this is seen in `start_session`, `mdf_*`, `read_software_extra_information`.
+- The device index in the buffer plays no role for device-side commands — it is overwritten
+  by the bus (`+0x1c0 + 1`), see `notes/01-transport.md`. Commands sent to the receiver keep 0xFF.
+- The response is matched by byte 3 (`resp[3] == req[3]`, i.e. the register address) —
+  seen in `start_session`, `set_passwd0`, `mdf_*`, `read_software_extra_information`. [code]
+- GetLongRegister (0x83) requests are 7-byte short reports (report 0x10); only the answer is long.
+  Answers shorter than expected are zero-padded on the right before parsing (all parsers below
+  resize the vector to 7 or 20 bytes first). [asm]
 
-### Header constants `DAT_*` (not resolved in the code)
+### Register header constants
 
-Most methods write the first 4 bytes as a single word: `*buf = (int)DAT_1029XXXXX`.
-The actual bytes (and hence the exact sub-id and register address) lie in the data section of the binary
-and **are not visible in the pseudo-code [?]**. The report ID (byte 0) is reliably inferred from the buffer size.
-The symbol → method(s) correspondence table — a guide for subsequent analysis:
+Most methods write the first 4 bytes as one 32-bit word loaded from a constant in `__const`.
+Each constant is `[report_id, device_index=0xFF, sub_id, register]`. [asm]
 
-The `DAT_*` headers are resolved by reading the `__DATA` section of the binary (`tools/readvm.py`). Each one — 4 bytes `[report_id, device_index=0xFF, sub_id, register]`. Sub-id: `0x80`=SetRegister (short), `0x81`=GetRegister (short), `0x82`=SetLongRegister (long, report 0x11), `0x83`=GetLongRegister (long).
-
-| Symbol | report_id | sub_id | register | Methods |
+| Constant @ | report_id | sub_id | register | Methods |
 |---|---|---|---|---|
-| `DAT_10293ffd8` | 0x10 | 0x80 SetReg | 0x02 | set_receiver_connection_state |
-| `DAT_10293ffe0` | 0x10 | 0x81 GetReg | 0x02 | read_receiver_connection_state |
-| `DAT_10293ffe8` | 0x10 | 0x83 GetLong | 0xB5 | read_receiver_paired_device_name, read_pairing_info, ble_pro_read_pairing_info |
-| `DAT_10293fff0` | 0x10 | 0x81 GetReg | 0x03 | set_config_pending (RMW: reads, then writes sub-id 0x80) |
-| `DAT_10293fff8` | 0x10 | 0x80 SetReg | 0xB2 | open_lock, open_lock_LS2, close_lock, unpair |
-| `DAT_102940000` | 0x10 | 0x83 GetLong | 0xB3 | get_activity |
-| `DAT_102940008` | 0x10 | 0x81 GetReg | 0xC0 | ble_pro_read_discovery_status |
-| `DAT_102940010` | 0x10 | 0x80 SetReg | 0xC0 | ble_pro_perform_discovery |
-| `DAT_102940018` | 0x11 | 0x82 SetLong | 0xC1 | ble_pro_cancel_pairing, ble_pro_unpair, ble_pro_pair |
-| `DAT_102940020` | 0x10 | 0x83 GetLong | 0xF5 | read_dfu_control |
-| `DAT_102940028` | 0x11 | 0x82 SetLong | 0xF5 | set_dfu_control |
-| `DAT_102940030` | 0x11 | 0x82 SetLong | 0xF7 | start_session |
-| `DAT_102940038` | 0x11 | 0x82 SetLong | 0xF8 | set_passwd0 |
-| `DAT_102940040` | 0x10 | 0x81 GetReg | 0xF9 | mdf_get_info |
-| `DAT_102940048` | 0x10 | 0x80 SetReg | 0xF9 | mdf_disable_features |
-| `DAT_102940050` | 0x10 | 0x80 SetReg | 0xFA | mdf_enable_features |
-| `DAT_102940058` | 0x10 | 0x83 GetLong | 0xFB | read_unique_identifier_async |
-| `DAT_102940060` | 0x10 | 0x83 GetLong | 0xF4 | read_receiver_firmware_info_async |
-| `DAT_102940068` | 0x10 | 0x83 GetLong | 0xFC | read_software_extra_information (both overloads) |
+| 0x10293ffd8 | 0x10 | 0x80 SetReg | 0x02 | set_receiver_connection_state |
+| 0x10293ffe0 | 0x10 | 0x81 GetReg | 0x02 | read_receiver_connection_state |
+| 0x10293ffe8 | 0x10 | 0x83 GetLong | 0xB5 | read_receiver_paired_device_name, read_pairing_info, ble_pro_read_pairing_info |
+| 0x10293fff0 | 0x10 | 0x81 GetReg | 0x03 | set_config_pending (RMW: reads, then writes sub-id 0x80) |
+| 0x10293fff8 | 0x10 | 0x80 SetReg | 0xB2 | open_lock, open_lock_LS2, close_lock, unpair |
+| 0x102940000 | 0x10 | 0x83 GetLong | 0xB3 | get_activity |
+| 0x102940008 | 0x10 | 0x81 GetReg | 0xC0 | ble_pro_read_discovery_status |
+| 0x102940010 | 0x10 | 0x80 SetReg | 0xC0 | ble_pro_perform_discovery |
+| 0x102940018 | 0x11 | 0x82 SetLong | 0xC1 | ble_pro_cancel_pairing, ble_pro_unpair, ble_pro_pair |
+| 0x102940020 | 0x10 | 0x83 GetLong | 0xF5 | read_dfu_control |
+| 0x102940028 | 0x11 | 0x82 SetLong | 0xF5 | set_dfu_control |
+| 0x102940030 | 0x11 | 0x82 SetLong | 0xF7 | start_session |
+| 0x102940038 | 0x11 | 0x82 SetLong | 0xF8 | set_passwd0 |
+| 0x102940040 | 0x10 | 0x81 GetReg | 0xF9 | mdf_get_info |
+| 0x102940048 | 0x10 | 0x80 SetReg | 0xF9 | mdf_disable_features |
+| 0x102940050 | 0x10 | 0x80 SetReg | 0xFA | mdf_enable_features |
+| 0x102940058 | 0x10 | 0x83 GetLong | 0xFB | read_unique_identifier_async |
+| 0x102940060 | 0x10 | 0x83 GetLong | 0xF4 | read_receiver_firmware_info_async |
+| 0x102940068 | 0x10 | 0x83 GetLong | 0xFC | read_software_extra_information (both overloads) |
 
-Within a shared symbol, the methods differ only by the value in byte 4 (action/index),
-that is, they share one register.
+Registers written without a constant: 0x00 (`short_register_bit_operation_async`, header built
+byte by byte) and 0xF0 (`enter_dfu`).
 
-Below, for `DAT` methods the header is written as: byte 0 — from the buffer size, bytes 1–3 — **[?]**
-(in the constant).
+### Device-slot numbering
+
+`slot` below is the 0-based pairing slot (`UnifyingDevice +0x1c0`); the HID++ device index is
+`slot + 1` (`UnifyingDevice::bus_port()` @ 1002af484 returns `+0x1c0` + 1). [asm]
+`get_devname` / `get_pairing_info` / `get_ble_pro_pairing_info` pass the 0-based slot. [asm]
 
 ---
 
-## short_register_bit_operation / short_register_bit_operation_async
+## Register 0x00 — notification flags (short_register_bit_operation[_async])
 
-The only method where the header is read in full. The synchronous wrapper
-(`short_register_bit_operation`) simply calls the async version and waits for the result.
-
-`short_register_bit_operation_async(dev, reg, set0, set1, set2, clr0, clr1, clr2)` —
+`short_register_bit_operation_async(dev, reg, set4, set5, set6, clr4, clr5, clr6)` —
 read-modify-write over a short register. Trace string:
 `short_register_bit_operation_async(%02x: set %02x %02x %02x clear %02x %02x %02x )`.
+The synchronous wrapper calls the async version and waits.
 
-Step 1 — reads the register (GetRegister), 7-byte request:
+Step 1 — GetRegister: `[0x10, 0xFF, 0x81, reg, 0, 0, 0]`.
 
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 0 | 1 | `0x10` report ID | — |
-| 1 | 1 | device index = `0xFF` | — |
-| 2 | 1 | sub-id = `0x81` (GetRegister) | — |
-| 3 | 1 | register address = `reg` (param_2) | — |
-| 4 | 3 | `0x00` | — |
+Step 2 (continuation @ 100202d50) [asm]: the request buffer is reused, byte 2 ← `0x80`, and
+for i = 4..6: `byte[i] = (resp[i] & ~clr[i]) | set[i]`. If all three bytes equal the read
+values, nothing is written (trace `exit (true, no change)`); otherwise SetRegister
+`[0x10, 0xFF, 0x80, reg, b4, b5, b6]` is sent.
 
-(`*buf = 0xff10` places bytes 0–1; `buf+2 = 0x81`; `buf+3 = reg`.)
+Callers on register 0x00 [asm]:
 
-Step 2 — from the read value, a SetRegister (`0x80`) is built: the read bytes are
-OR'd with the mask `set0..set2` and AND-NOT'd with the mask `clr0..clr2`, then written back.
-The exact assembly of the second packet — in the async continuation (lambda), not traced [?].
+| Caller | Bits set | Meaning (from caller name / trace) |
+|---|---|---|
+| `UnifyingBus::enable_receiver_notifications` @ 10028e500 | byte 5 \|= 0x01 | wireless (device connect/disconnect) notifications |
+| `UnifyingBus::set_software_present` @ 100297640 | byte 5 \|= 0x08 | "software present" |
+| `UnifyingBus::onRegisterZeroOverwritten` @ 10029779c | byte 5 \|= 0x09, or 0x01 when no device is configured | restore both bits (trace strings) |
+
+The receiver echoes writes to register 0 made by other software as `[0x10, 0xFF, 0x80, 0x00, …]`;
+`UnifyingBus::onRead` detects `byte1==0xFF && byte2==0x80 && byte3==0x00` and fires
+`RegisterZeroOverwritten` (trace: "other software might have cleared software present and
+wireless notification bits"). [code]
 
 ---
 
 ## Receiver / connection registers
 
-### set_receiver_connection_state(dev, bool)
-Short SetRegister. Header — `DAT_10293ffd8` [?]. Request (7 bytes):
+### 0x02 — set_receiver_connection_state(dev, bool)
+SetRegister `[0x10, 0xFF, 0x80, 0x02, v, 0, 0]`, `v = 0x02` if bool is true, else `0x00`.
+Used with `true` by `UnifyingBus::enumerate_devices_attempt` (continuation @ 1002a7958) to
+make the receiver re-announce every paired device as a 0x41 notification ("fake device
+arrival"). [asm]
 
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 0 | 1 | `0x10` (from the buffer size) | — |
-| 1 | 3 | header from `DAT_10293ffd8` [?] (index, sub-id, register) | — |
-| 4 | 1 | value = `0x02` if bool=true, otherwise `0x00` | — |
-| 5 | 2 | `0x00` | — |
-
-### read_receiver_connection_state(dev)
-Short GetRegister, header `DAT_10293ffe0` [?]. Request (7 bytes): bytes 0–3 — header,
-bytes 4–6 = 0. The response is parsed in the async continuation (lambda) — not traced [?].
-
-### read_receiver_paired_device_name(dev, index)
-Header `DAT_10293ffe8` [?] (the same symbol as `read_pairing_info`). Request (7 bytes):
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 0 | 1 | `0x10` | — |
-| 1 | 3 | header from `DAT_10293ffe8` [?] | — |
-| 4 | 1 | `0x00` | — |
-| 5 | 1 | device index (param_4) | — |
-| 6 | 1 | `0x00` | — |
-
-Note: the index here is placed in byte **5**, whereas in `read_pairing_info` the value
-is written in byte 4 (see below) — a discrepancy with the same register, not explained [?].
-The response is multi-packet (name assembly), assembled in the continuation — not traced [?].
-
-### read_pairing_info(dev, index)
-Header `DAT_10293ffe8` [?]. Request (7 bytes):
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 0 | 1 | `0x10` | — |
-| 1 | 3 | header from `DAT_10293ffe8` [?] | — |
-| 4 | 1 | `index + 0x20` (param_3 + 0x20) | — |
-| 5 | 2 | `0x00` | — |
-
-The response is long (`0x11`); parsing — in the continuation, not traced [?].
-
-### set_config_pending(dev, bitN)
-Read-modify-write over a short register, header `DAT_10293fff0` [?].
-1. GetRegister (header as is), reads the response.
-2. If the response length > 6: edits the same buffer — **byte 2 ← `0x80`** (switching
- the sub-id to SetRegister, directly in the code), and copies the value from the response:
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 4 | 1 | `resp[4] \| (1 << (bitN & 0x1f))` — sets bit number `bitN` | — |
-| 5 | 1 | `resp[5]` | — |
-| 6 | 1 | `resp[6]` | — |
-
-3. Sends SetRegister. Confirms that byte 2 = sub-id, byte 3 = register.
-
-### get_activity(dev)
-Short GetRegister, header `DAT_102940000` [?]. Request (7 bytes): bytes 4–6 = 0.
-Response (needs ≥ 10 bytes):
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 4 | 4 | activity data (`undefined4`) | little-endian [?] |
-| 8 | 2 | activity data (`undefined2`) | little-endian [?] |
-
-(The output structure — 6 bytes: `[4..7]` then `[8..9]`.)
-
-### unpair(dev, slot)
-Header `DAT_10293fff8` [?] — shared with open/close_lock (the register "device
-connection/disconnection", string `HPP_DEVICE_CONNECTION_AND_DISCONNECTION`). Request (7 bytes):
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 0 | 1 | `0x10` | — |
-| 1 | 3 | header `DAT_10293fff8` [?] | — |
-| 4 | 1 | action = `0x03` (unpair) | — |
-| 5 | 1 | device slot (param_2) | — |
-| 6 | 1 | `0x00` | — |
-
-### open_lock(dev) / open_lock_LS2(dev) / close_lock(dev)
-The same register `DAT_10293fff8` [?]. Short SetRegister. Differ only in byte 4:
-
-| Method | Byte 4 (action) |
-|---|---|
-| open_lock | `0x01` |
-| close_lock | `0x02` |
-| open_lock_LS2 | `0x07` |
-
-Request (7 bytes): byte 4 — the value from the table, bytes 5–6 = 0.
-
----
-
-## BLE Pro
-
-### ble_pro_read_discovery_status(dev, &out)
-Short GetRegister, header `DAT_102940008` [?]. Request (7 bytes), bytes 4–6 = 0.
-Response: byte 4 → status (`out`).
-
-### ble_pro_perform_discovery(dev, a, b)
-Short SetRegister, header `DAT_102940010` [?]. Request (7 bytes):
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 4 | 1 | param_2 (a) | — |
-| 5 | 1 | param_3 (b) | — |
-| 6 | 1 | `0x00` | — |
-
-### ble_pro_cancel_pairing(dev)
-Long (20 bytes) SetRegister, header `DAT_102940018` [?] (shared for the three ble_pro).
-Byte 4 = `0x02` (action), bytes 5–19 = 0.
-
-### ble_pro_unpair(dev, index)
-Long (20 bytes), `DAT_102940018` [?]. Byte 4 = `0x03`, byte 5 = index (param_2),
-the rest zeros.
-
-### ble_pro_pair(dev, info, param_3, param_4)
-Long (20 bytes) SetRegister, `DAT_102940018` [?]. Request:
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 0 | 4 | header `DAT_102940018` [?] | — |
-| 4 | 1 | action = `0x01` (pair) | — |
-| 5 | 1 | `0x00` | — |
-| 6 | 6 | BLE address, bytes in reverse order: `addr[5],addr[4],addr[3],addr[2],addr[1],addr[0]` (6→11) | big-endian relative to the array |
-| 12 | 1 | param_3 (address type? [?]) | — |
-| 13 | 1 | param_4 | — |
-| 14 | 6 | `0x00` | — |
-
-(`info` — a BLE device structure; the 6-byte address is read from `puVar7[0..5]` and placed
-reversed.)
-
-### ble_pro_read_pairing_info(dev, index)
-Header `DAT_10293ffe8` [?] (the same register as read_pairing_info). Short GetLong.
-Request (7 bytes): byte 4 = `index + 0x51` (param_3 + 0x51), bytes 5–6 = 0.
-Response — in the continuation, not traced [?].
-
----
-
-## DFU / session (analysis of the wire layout only)
-
-### enter_dfu(dev, p2, p3, p4, p5)
-**The only DFU method with a fully readable header** (written byte by byte, not from `DAT`):
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 0 | 1 | `0x10` report ID | — |
-| 1 | 1 | device index = `0x00` (bzero; overwritten by the bus) | — |
-| 2 | 1 | sub-id = `0x80` (SetRegister) | — |
-| 3 | 1 | register address = `0xF0` | — |
-| 4 | 3 | `0x00` | — |
-
-(`*buf = 0x10`; `*(u16*)(buf+2) = 0xf080` → byte 2 = `0x80`, byte 3 = `0xF0`.)
-The parameters p2..p5 do not reach the buffer in this fragment; a possible write of the value —
-in the unprocessed part [?].
-
-### read_dfu_control(dev)
-Short GetRegister, header `DAT_102940020` [?]. Request (7 bytes), bytes 4–6 = 0.
-Default value in the absence of a response: `0x1e` (in field `+0x14c`) [?]. Parsing of the response —
-in the continuation, not traced [?].
-
-### set_dfu_control(dev, enable, &data)
-Long (20 bytes = 0x14) SetRegister, header `DAT_102940028` [?]. Request:
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 0 | 4 | header `DAT_102940028` [?] | — |
-| 4 | 1 | enable (param_3) | — |
-| 5 | 3 | `0x00` | — |
-| 8 | 1 | data[0] | — |
-| 9 | 1 | data[1] (if length > 1) | — |
-| 10 | 1 | data[2] (if length > 2) | — |
-
-(data — a vector; up to 3 "magic" bytes are copied into offsets 8–10.)
-
-### start_session(dev, payload, &out)
-Long (20 bytes) SetRegister, header `DAT_102940030` [?]. Request:
-
-| Offset | Size | Field | Byte order |
-|---|---|---|---|
-| 0 | 4 | header `DAT_102940030` [?] | — |
-| 4 | 16 | payload (vector, up to 0x10 bytes; the tail is padded with zeros) | — |
-
-Response: byte 3 is checked; `out ← resp[4]`.
-
-### set_passwd0(dev, payload, &out)
-Identical to `start_session` in layout, header `DAT_102940038` [?]:
-payload (up to 16 bytes) in offsets 4–19, response `out ← resp[4]`, check by byte 3.
-
----
-
-## MDF (multi-device features) and reading of information
-
-### mdf_get_info(dev, &b0, &b1, &b2)
-Short GetRegister, header `DAT_102940040` [?]. Request (7 bytes), bytes 4–6 = 0.
-Response (check by byte 3):
+### 0x02 — read_receiver_connection_state(dev)
+GetRegister `[0x10, 0xFF, 0x81, 0x02, 0, 0, 0]`.
+Response (continuation @ 1001fecf4, trace
+`read_receiver_connection_state got connectedDevices=%d remainingSlots=%d`) [asm]:
 
 | Offset | Size | Field |
 |---|---|---|
-| 4 | 1 | b0 |
-| 5 | 1 | b1 |
-| 6 | 1 | b2 |
+| 5 | 1 | connectedDevices — number of paired/connected devices |
+| 6 | 1 | remainingSlots — free pairing slots |
 
-### mdf_disable_features(dev, mask) / mdf_enable_features(dev, mask)
-Short SetRegister, headers `DAT_102940048` / `DAT_102940050` [?]. Request (7 bytes):
-byte 4 = mask (param_2), bytes 5–6 = 0. Differ only in register (different `DAT`).
+`ReceiverConnectionStateResponse = { u32 connectedDevices; u32 remainingSlots }`.
 
-### read_unique_identifier_async(dev)
-Short GetRegister, header `DAT_102940058` [?]. Request (7 bytes), bytes 4–6 = 0.
-Parsing of the response — in the continuation, not traced [?].
+### 0xB5 — read_receiver_paired_device_name(dev, slot, part)
+GetLongRegister `[0x10, 0xFF, 0x83, 0xB5, sel, part, 0]`. The selector depends on
+`IDevice::is_ble_pro_receiver()` (vtable slot +0x1d8) [asm]:
 
-### read_receiver_firmware_info_async(dev, entity)
-Short GetRegister, header `DAT_102940060` [?]. Request (7 bytes):
-byte 4 = entity (param_3), bytes 5–6 = 0. Parsing of the response — in the continuation [?].
+| Receiver | byte 4 (sel) | byte 5 |
+|---|---|---|
+| Unifying / other | `0x40 + slot` | `0x00` |
+| BLE Pro (Bolt) | `0x61 + slot` (= `0x60 + device index`) | part number 1..n |
 
-### read_software_extra_information (two overloads)
-Both use header `DAT_102940068` [?], short (7 bytes), bytes 4–6 = 0.
-- Overload `@1001ef39c (…, int)`: builds a 16-bit match key `(param_3<<8) | req[3]`
- (byte 3 of the request) — service, does not affect the packet layout.
-- Overload `@1001efdd8 (…, &vec1, &vec2, &u16)`: checks byte 3 and parses the response into two
- strings/vectors (vec1, vec2) and a 16-bit value (u16). The exact offsets of the response fields — in
- the unprocessed part [?].
+Response parsing (continuation @ 100201a9c) [asm]:
+
+- Unifying: `resp[5]` = name length (capped at 14), name = `resp[6 .. 6+len)`.
+- Bolt, part 1: `resp[6]` = total name length, name chars = `resp[7..19]` (13 bytes).
+- Bolt, part ≥ 2: name chars = `resp[6..19]` (14 bytes).
+
+For Bolt with `part == 0` the method first reads part 1, then (continuation @ 100200454)
+computes `n = ceil((total_len − received)/14)` and reads parts 2..n+1, concatenating the chunks.
+A zero total length logs `got device_name_length=0`. [asm]
+
+### 0xB5 — read_pairing_info(dev, slot) — Unifying
+GetLongRegister `[0x10, 0xFF, 0x83, 0xB5, 0x20 + slot, 0, 0]`. Response (continuation
+@ 1002065ec, padded to 20 bytes) → `devio::PairingInfo` [asm]:
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 7 | 2 | wireless PID (`PairingInfo+8`) | big-endian (`resp[7]<<8 \| resp[8]`) |
+| 9 | 1 | `PairingInfo+4` — consumer not found [?] | — |
+| 11 | 1 | device type (`PairingInfo+0`), `DeviceType` enum 1..13 | — |
+
+The device-type use is confirmed by `logi::devices::devio_helper::dev_type` (continuation
+@ 1008b8a24), which maps `PairingInfo+0` (1..13) through a table. [asm]
+
+### 0xB5 — ble_pro_read_pairing_info(dev, slot) — Bolt
+GetLongRegister `[0x10, 0xFF, 0x83, 0xB5, 0x51 + slot, 0, 0]` (= `0x50 + device index`).
+Response (continuation @ 1002055f4, padded to 20 bytes) → `BleProPairing::Info` [asm]:
+
+| Offset | Size | Field (Info offset) | Byte order / note |
+|---|---|---|---|
+| 5 | 1 | device type (`+4`), low nibble only (`& 0x0F`) | — |
+| 6 | 2 | `+8` — wireless PID [?] | little-endian (`resp[6] \| resp[7]<<8`) |
+| 8 | 4 | `+0x14` — unit id [?] | big-endian |
+| 12 | 1 | `+0x18` [?] | — |
+| 13 | 1 | `+0x1c` [?] | — |
+| 14 | 1 | authentication method bitmask (`+0`) | see `notes/13` |
+| 15 | 1 | entropy length (`+0xc`) | — |
+| 16 | 1 | `+0x10 = (resp[16] == 0)` → `in_recovery_state` | — |
+
+Confirmed by `device_base::add_interface` (continuation @ 1007e6fa4), which copies `+0` →
+`Receiver.BleProPairingInfo.authentication_method`, `+0xc` → `entropy_length`, `+0x10` →
+`in_recovery_state`, and `+4` → device type. [asm]
+
+### 0x03 — set_config_pending(dev, bitN)
+Read-modify-write over register 0x03:
+1. GetRegister `[0x10, 0xFF, 0x81, 0x03, 0, 0, 0]`.
+2. If the response length > 6: byte 2 ← `0x80`, byte 4 ← `resp[4] | (1 << (bitN & 0x1f))`,
+   bytes 5–6 ← `resp[5..6]`; SetRegister is sent.
+
+### 0xB3 — get_activity(dev)
+GetLongRegister `[0x10, 0xFF, 0x83, 0xB3, 0, 0, 0]`. The response must be ≥ 10 bytes;
+`resp[4..9]` are copied **as raw bytes** into a 6-byte vector (no integer decoding, so no byte
+order applies) [code]. One byte per pairing slot (6 slots) [?].
+
+### 0xB2 — pairing lock and unpair (Unifying)
+SetRegister `[0x10, 0xFF, 0x80, 0xB2, action, p5, 0]` [asm]:
+
+| Method | byte 4 (action) | byte 5 |
+|---|---|---|
+| open_lock | `0x01` | `0x00` |
+| close_lock | `0x02` | `0x00` |
+| unpair | `0x03` | device index (1-based, see below) |
+| open_lock_LS2 | `0x07` | `0x00` |
+
+`unpair` receives `IDevice::bus_port()` = slot + 1 from `device_base::on_unpair_device`
+(@ 1007c75dc → `IIReceiver` slot +0x60 = `UnifyingBus::unpair`). `UnifyingBus::unpair`
+sends this register only when `pairing_method() != 0`; for Bolt receivers it uses
+`ble_pro_unpair` (0xC1) instead. [asm]
+`open_lock` is used by `device_base::on_locking_status` (Locking.Status OPEN_LOCK);
+`open_lock_LS2` is not called from that handler (caller not found [?]).
 
 ---
 
-## Not analyzed
+## BLE Pro (Bolt) registers
 
-- **The exact bytes of all `DAT_1029xxxxx`** — that is, the real sub-ids and register addresses for
- all methods except `enter_dfu` and `short_register_bit_operation_async` (otool/reading of the
- binary is out of scope for the task — "text files only"). Structurally: byte 0 — report ID
- (from the buffer size), byte 1 — device index, byte 2 — sub-id, byte 3 — register.
-- **Parsing of responses in async continuations (lambdas)**: read_receiver_connection_state,
- read_pairing_info, ble_pro_read_pairing_info, read_dfu_control, read_unique_identifier_async,
- read_receiver_firmware_info_async, read_receiver_paired_device_name (name assembly), and the second
- step (SetRegister) in short_register_bit_operation_async.
-- **enter_dfu**: the fate of parameters p2..p5 (they are not written to the buffer in the read fragment).
-- **read_receiver_paired_device_name vs read_pairing_info**: index in byte 5 versus byte 4
- with the same register `DAT_10293ffe8`.
-- **ble_pro_pair**: the meaning of param_3 (presumably the BLE address type) and param_4.
-- **read_software_extra_information** (overload @1001efdd8): the exact offsets of the response fields.
+### 0xC0 — ble_pro_read_discovery_status(dev, &status)
+GetRegister `[0x10, 0xFF, 0x81, 0xC0, 0, 0, 0]`; response needs ≥ 7 bytes, `status ← resp[4]`.
+
+### 0xC0 — ble_pro_perform_discovery(dev, timeout, status)
+SetRegister `[0x10, 0xFF, 0x80, 0xC0, timeout, status, 0]`. `UnifyingBus` passes
+`(timeout_seconds, Status)`; `device_base::on_discovery_status` sends status 1 (discover) with
+the request's `timeout_seconds`, and status 2 (cancel) with timeout 0. [asm]
+
+### 0xC1 — ble_pro_pair(dev, address, auth, entropy)
+SetLongRegister (report 0x11) [asm, stores @ 1001ea1a4..1001ea1e0]:
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 0 | 4 | `0x11 0xFF 0x82 0xC1` | — |
+| 4 | 1 | `0x01` (pair) | — |
+| 5 | 1 | `0x00` | — |
+| 6 | 6 | BLE address; the text `"AA:BB:CC:DD:EE:FF"` is split on `:` and stored reversed (byte 6 = FF … byte 11 = AA) | little-endian |
+| 12 | 1 | authentication method (devio bitmask, see `notes/13`) | — |
+| 13 | 1 | entropy length: 20 for PASSKEY, 10 for TWO_BUTTONS, 0 otherwise | — |
+| 14 | 6 | `0x00` | — |
+
+### 0xC1 — ble_pro_cancel_pairing(dev)
+`[0x11, 0xFF, 0x82, 0xC1, 0x02, 0 × 15]`.
+
+### 0xC1 — ble_pro_unpair(dev, index)
+`[0x11, 0xFF, 0x82, 0xC1, 0x03, index, 0 × 14]`; `index` is the 1-based device index
+(same value as for `unpair`). [asm]
+
+---
+
+## DFU / session
+
+### 0xF0 — enter_dfu(dev, index, c1, c2, c3)
+`[0x10, index, 0x80, 0xF0, c1, c2, c3]` — byte 1 is the method's `int` argument (not 0xFF),
+bytes 4–6 are the three `char` arguments. [asm @ 1001eaa6c..1001eaa88]
+The three chars are a magic value supplied by the DFU layer; their values are not set in this
+method [?].
+
+### 0xF5 — read_dfu_control(dev)
+GetLongRegister `[0x10, 0xFF, 0x83, 0xF5, 0, 0, 0]`. Response (continuation @ 100207e3c,
+≥ 8 bytes) → `IIReceiver::DfuControlInfo` [asm]:
+
+| Offset | Size | Field |
+|---|---|---|
+| 4 | bit 0 | enabled flag (`+0`) |
+| 6 | 1 | `+4` [?] |
+| 7 | 1 | `+8` [?] |
+
+A 0x56 notification from the receiver fires `DfuControlTimeout` (see `notes/13`).
+
+### 0xF5 — set_dfu_control(dev, enable, data)
+`[0x11, 0xFF, 0x82, 0xF5, enable, 0, 0, 0, data[0], data[1], data[2], 0 …]` — up to 3 bytes of
+`data` at offsets 8–10.
+
+### 0xF7 — start_session(dev, payload, &out) / 0xF8 — set_passwd0(dev, payload, &out)
+`[0x11, 0xFF, 0x82, 0xF7|0xF8, payload (≤16 bytes, zero-padded)]`. The response must have
+`resp[3]` equal to the register; `out ← resp[4]`.
+
+---
+
+## MDF and information registers
+
+### 0xF9 — mdf_get_info(dev, &b0, &b1, &b2)
+GetRegister `[0x10, 0xFF, 0x81, 0xF9, 0, 0, 0]`; `b0..b2 ← resp[4..6]` (check on byte 3).
+
+### 0xF9 / 0xFA — mdf_disable_features(dev, mask) / mdf_enable_features(dev, mask)
+SetRegister `[0x10, 0xFF, 0x80, 0xF9|0xFA, mask, 0, 0]`.
+
+### 0xFB — read_unique_identifier_async(dev)
+GetLongRegister `[0x10, 0xFF, 0x83, 0xFB, 0, 0, 0]`. Result (continuation @ 100208e6c):
+the bytes from `resp[4]` up to (not including) the first `0x00`, or to the end. [asm]
+
+### 0xF4 — read_receiver_firmware_info_async(dev, entity)
+GetLongRegister `[0x10, 0xFF, 0x83, 0xF4, entity, 0, 0]`. Response (continuation
+@ 10020a6c4, padded to 20 bytes) → `ReceiverFirmwareInfo` [asm]:
+
+| Offset | Size | Field | Byte order |
+|---|---|---|---|
+| 4 | 1 | `+0x150` — entity echo [?] | — |
+| 5 | 1 | `+0x154` — major [?] | — |
+| 6 | 1 | `+0x158` — minor [?] | — |
+| 7 | 2 | `+0x15c` — build [?] | big-endian |
+| 9 | 5 | `+0x160` — 5 raw bytes (vector) | as is |
+
+(The offsets `+0x150…` are inside the future state; the field names are not present in the
+code, only the positions.)
+
+### 0xFC — read_software_extra_information
+Both overloads send `[0x10, 0xFF, 0x83, 0xFC, 0, 0, 0]` and require a ≥ 20-byte answer with
+`resp[3] == 0xFC`. `parse_software_extra_information(resp, parse_entries)` @ 1001f00f4 [asm]:
+
+- raw vector = `resp[4..end]`;
+- if `parse_entries`: walk from `resp[4]`; each entry is a tag byte `t` followed by a
+  big-endian value whose size depends on the tag: `t < 0x80` → 1 byte, `0x80..0xBF` → 2 bytes,
+  `0xC0..0xDF` → 3 bytes, `≥ 0xE0` → 4 bytes. A tag `0x00` ends the list. Entries are
+  `pair<tag, value>`; the async overload stores them as
+  `pair<uchar, DFU_FIRMWARE_ENTITY_UPDATE_STATUS>` (DFU update history).
+- if an entry's value runs past the end of the packet, `optional<uchar>` (struct `+0x30`)
+  is set to that tag (`0x100 | tag`) so the caller can continue.
+
+The 16-bit "match key" in the `(…, bool)` overload `(param << 8) | req[3]` is internal and does
+not change the packet.
+
+---
+
+## Still open
+
+- `PairingInfo+4` (Unifying `resp[9]`, 0x1894 response byte 4): no consumer found.
+- Bolt pairing info bytes 6–13: PID / unit id naming is by analogy with the discovery
+  notification (see `notes/13`), not confirmed by a consumer.
+- `DfuControlInfo` fields `+4` / `+8`, `ReceiverFirmwareInfo` field names, `enter_dfu` magic bytes.
+- `get_activity`: per-slot meaning of the 6 bytes.

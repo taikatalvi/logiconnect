@@ -14,7 +14,7 @@ Response:
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | `profileCount` — number of profiles (name from the trace string `profileCount is nullptr`) | — |
-| 1 | 1 | byte 1 (into the second `uint8_t*`; by its use in `setProfileName` — the upper bound on the profile name length [?]) | — |
+| 1 | 1 | maximum profile-name length (into the second `uint8_t*`; `setProfileName` @ 1004a09bc returns false without sending when `name.size() > byte1`) [asm] | — |
 | 2 + i | 1 | profile i: bit 0 and bit 1 are unpacked into two `ProfileInfo` fields (no names in the code) | — |
 
 There are `profileCount` `ProfileInfo` records, one byte each; only bit 0 (field 0) and bit 1 (field 1) are read.
@@ -65,14 +65,14 @@ Response (at least 2 bytes):
 ## Function 4 — setProfileName
 
 Synchronous call `+0x18`, func 4. Arguments `uchar` (profile index) and `std::string` (name).
-Before sending, a virtual call to slot `+0xb0` is made with the signature `getInfo(&profileCount, &byte1, &vector)` (see function 0): the index must be `<= profileCount`, and the name length is limited by byte 1 from getInfo.
+Before sending, a virtual call to slot `+0xb0` is made with the signature `getInfo(&profileCount, &byte1, &vector)` (see function 0): the index must be `<= profileCount` (`csel ... lo` on `profileCount < index`), and a name longer than byte 1 from getInfo makes the call fail without sending anything (it is not truncated) [asm].
 
 Request (nameLength + 2 bytes, buffer zeroed):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | profile index | — |
-| 1 | 1 | `nameLength` — name length (truncated to the bound from getInfo) | — |
+| 1 | 1 | `nameLength` — name length (must not exceed the bound from getInfo) | — |
 | 2 | nameLength | profile name (string bytes) | — |
 
 Response is not decoded.
@@ -81,8 +81,9 @@ Response is not decoded.
 
 ### onFeatureReport(event, data) @ 10049f92c
 
-Only the event with number 0 is handled (when `param_1 != 0` it returns). At least 2 bytes are required. The first 2 bytes are copied as is (without a byte swap) and `IIFeature8137ConfigurationProfiles::Event` is published.
+Only the event with number 0 is handled (when `param_1 != 0` it returns). At least 2 bytes are required. The first 2 bytes are copied as is (without a byte swap) and `IIFeature8137ConfigurationProfiles::Event` is published. Trace string: `IFeature8137ConfigurationProfiles::Report::OnStatusChanged`; handler signature `Event::*(unsigned char, unsigned char)` [code]. These are therefore two separate bytes, not a u16, and the event carries the same two bytes as `getStatus`. `setProfile` publishes the same event locally as `(index, 1)`, so byte 0 is the profile index [code, by that use]; byte 1 is the second `Status` byte (name not in the code).
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | bytes 0–1 (no field name in the code) | little-endian (raw copy) |
+| 0 | 1 | profile index (see above) | — |
+| 1 | 1 | status byte (`setProfile` uses 1; name not in the code) | — |

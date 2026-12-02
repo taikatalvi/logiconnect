@@ -15,7 +15,7 @@ by offset cannot be reconstructed from the code — see the "Not decoded" sectio
 Request: empty.
 
 Response: the raw byte vector is passed to `submoduleInfoFromBytes(...)`, the result is a
-`IIFeature0103Memfault::SubmoduleInfo` structure. The field breakdown is not visible [?].
+`IIFeature0103Memfault::SubmoduleInfo` structure. Breakdown: see "Resolved additionally" below.
 
 ## Function 1 — getMemfaultChunks
 
@@ -23,17 +23,18 @@ Request:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | chunk index/number (argument `unsigned char`) [?] | — |
+| 0 | 1 | the `unsigned char` argument; no caller exists in the agent, so its name is not visible (probably a submodule index, by analogy with `SubmoduleInfo`) [?] | — |
 
 Response: the raw byte vector is passed to `chunkDataFromBytes(...)`, the result is `ChunkData`
-(ultimately a `vector<unsigned char>` — the raw chunk bytes). The field breakdown is not visible [?].
+(ultimately a `vector<unsigned char>` — the raw chunk bytes). Breakdown: see "Resolved additionally" below.
 
 ## Notifications
 
 `onFeatureReport`, event 0 (`param_1 == 0`).
 The payload is passed to `submoduleInfoFromBytes(param_2)`, then the event
-`Feature0103Memfault::Event::onMe…` is produced (the name is truncated in the code) with the
-submodule-info data and an additional `vector<bool>`. The payload field breakdown is not visible [?].
+`Feature0103Memfault::Event::onMemfaultDebugChunksAvailable` is produced (full name from the string table) with
+the `SubmoduleInfo` (whose per-submodule flags are the `vector<bool>`). The payload has the same layout as the
+`getSubmoduleInfo` response (below).
 
 ## Not decoded
 
@@ -58,5 +59,5 @@ The bodies of `submoduleInfoFromBytes` and `chunkDataFromBytes` were obtained se
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | counter/length; if both bytes are zero — there is no data | [?] |
-| 2 | to end | raw chunk bytes (copied as is) | — |
+| 0 | 2 | length L of the chunk data; if 0 — there is no data. At least 3 response bytes are required; reading stops with an error if L runs past the end [asm, `chunkDataFromBytes` @ 0x1004e8e5c] | big-endian (`rev16`) |
+| 2 | L | raw chunk bytes (copied as is) | — |

@@ -5,7 +5,7 @@ Class: `devio::Feature4521DisableKeys` (synchronous, with an `onUnexpectedRespon
 Offsets are counted from byte 4 of the packet. Transport call — `(**(code**)(*this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
 All three methods work with a single mask byte of 5 boolean flags. The specific key
-assignments are not visible in the code (names not established [?]); only the bit layout is known.
+assignments are bound from the agent's higher layer (below).
 
 ## Function 0 — GetCapabilities
 
@@ -58,6 +58,24 @@ Handled only when `func == 2` and the data is non-empty.
 | 0 | 1 | mask byte; unpacked into separate boolean event fields | — |
 
 The storing of `byte0 & 1` into one field is explicitly visible; the remaining bits are distributed into fields
-via a vector (NEON) operation, and the exact bit→field mapping is not recovered from the code
-[?], but it reflects the same 5-bit mask as functions 0–2.
+via a vector (NEON) operation; it reflects the same 5-bit mask as functions 0–2 (bit order assumed
+identical to SetDisabledKeys [?]).
 `swid` is stored as is. The event `IIFeature4521DisableKeys::SettingChange` is generated.
+
+## Key assignment of the bits [asm]
+
+`feature_x4521_disable_keys::apply_configuration` @ 0x100b174e4 reads
+`DisableKeys::GetDisableWinKey/InsertKey/ScrollLockKey/NumLockKey/CapsLockKey` and calls
+`apply_disable_keys_settings(win, insert, scroll, num, caps)` @ 0x100b1711c, which passes them
+in that order as `p1..p5` of `SetDisabledKeys`:
+
+| Bit | Parameter | Key |
+|---|---|---|
+| 4 | p1 | Win |
+| 3 | p2 | Insert |
+| 2 | p3 | Scroll Lock |
+| 1 | p4 | Num Lock |
+| 0 | p5 | Caps Lock |
+
+The same order is used by the protobuf messages `DisableKeysCapabilities {winKey, insertKey,
+scrollLockKey, numLockKey, capsLockKey}` and `DisableKeysSettings {disableWinKey, …}` [code].

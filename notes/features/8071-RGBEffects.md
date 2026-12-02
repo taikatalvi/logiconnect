@@ -301,3 +301,12 @@ with the **whole payload as is**; the difference between events is only the atta
 
 The meaning of the payload bytes by field is not determined in the feature's code (interpreted higher up the stack) — this is the limit
 of the artifact, not an undecoded jump table: the table itself and all bodies are decoded.
+
+## Agent usage (2026-12)
+
+The agent's higher layer never looks this feature up: the only machine-code reference to the
+`typeinfo` of `devio::IFeature8071RGBEffects` is in the static initializer of the class itself, and there is
+no `IIDevice::feature<devio::IFeature8071RGBEffects>` instantiation (that template exists only for
+1300, 1981, 1982, 1983 and 1990 among the lighting features) [asm]. So in this macOS build no
+setting/JSON/protobuf value is translated into this feature's calls, and the remaining `[?]`
+cannot be resolved from the agent's usage. See `../10-lighting-mapping.md`.

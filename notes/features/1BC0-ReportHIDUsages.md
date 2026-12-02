@@ -49,3 +49,11 @@ The field names (reportId, field0) are given by inference — they are not named
 - The exact assembly of the continuation packets in `reportUsages` (the call through slot `+0xb8`, carrying
  the tail of the usage vector) — a large body with manual vector copying, not decoded in detail.
 - The meaning of the 16-bit `field0` field of the `UsagePackage` structure and of the `Byte` argument (reportId).
+
+## Agent usage (2026-12 review)
+
+No class of the agent's higher layer (`logi::devices::*`) wraps this feature: there is no
+`feature_1bc0*` / `devio_feature_1bc0*` symbol, no log string and no caller outside the devio class
+itself [code]. The agent therefore never sends these commands in practice, and the remaining
+field names cannot be bound from the agent's code; they stay [?]. For the closely related
+0x1B04 layout as actually used see `1B04-SpecialKeys.md` and `../11-buttons-mapping.md`.

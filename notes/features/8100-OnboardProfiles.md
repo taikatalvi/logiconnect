@@ -13,7 +13,9 @@ The feature reads/writes the onboard memory page by page in sectors (functions 5
 Request: empty.
 
 Response (requires at least 10 bytes; the `OnboardProfilesInfo` structure, field names are not
-given in the code — the bytes are listed as is):
+given in the code — the bytes are listed as is). The only higher-level caller
+(`logi::devices::devio_interface::_init_interface` @ 0x1008b9698) just obtains the feature; no code in the agent
+reads individual `OnboardProfilesInfo` members by name, so these stay open:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
@@ -141,8 +143,10 @@ Request:
 |---|---|---|---|
 | 0 | 2 | sector | big-endian |
 
-In the code the buffer is allocated for 2 bytes and the value is written with a 16-bit reorder (big-endian),
-but the vector's end pointer is at +1 byte — probably a code artifact [?].
+The request vector is 2 bytes long (begin = buffer, end = buffer + 2) and the sector is stored with
+`rev` + `lsr #16`, i.e. big-endian [asm] — the earlier "+1 end pointer" reading was an analysis artifact.
+The call uses function `0x0A` and the "cached" flag 0. (On failure the agent logs the string
+"ExecuteMacro failed" — a copy-paste slip in the agent, harmless for the wire format.)
 The entire response is copied into the output vector (CRC bytes).
 
 ## Function 11 — GetActiveProfileResolution
@@ -169,9 +173,10 @@ The response is not decoded.
 
 | Event number | Payload | Event |
 |---|---|---|
-| 1 | offset 0, 1 byte | `Report::onActiveProfileResolutionChanged` (resolution value) [?] |
-| other (else branch) | offset 0, 2 bytes, big-endian | `Report::onProfileActivated` (profileId) [?] |
+| 1 | offset 0, 1 byte | `Report::onActiveProfileResolutionChanged` (resolution index) [code] |
+| other (else branch) | offset 0, 2 bytes, big-endian | `Report::onProfileActivated` (profileId) [code] |
 
 String mapping: the report for event 1 is assembled from the string with the suffix
 `...nged` (→ `onActiveProfileResolutionChanged`), the else branch — `onProfileActivated`;
-the binding of number to name is inferred from the field size and the string [?].
+the binding is confirmed by the bound callback signatures: `Report::*(int)` bound with a `Byte const&`
+(the 1-byte branch) and `Report::*(ProfileId)` (the 2-byte branch) [code].

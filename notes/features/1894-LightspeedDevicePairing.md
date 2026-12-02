@@ -37,9 +37,14 @@ Request (3-byte buffer; method `openLock(uchar, uchar, uchar)`):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | argument 1 [?] | — |
-| 1 | 1 | argument 2 [?] | — |
-| 2 | 1 | argument 3 [?] | — |
+| 0 | 1 | action — `0x01` open lock, `0x07` open lock "LS2" (same values as HID++ 1.0 register 0xB2 byte 4) [code] | — |
+| 1 | 1 | argument 2 — always 0 in the agent; meaning not used [?] | — |
+| 2 | 1 | argument 3 — always 0 in the agent; meaning not used [?] | — |
+
+The only callers are `devio::AccessoryBus::open_lock` @ 10005ab28 → `openLock(1, 0, 0)` and
+`AccessoryBus::open_lock_LS2` @ 10005aedc → `openLock(7, 0, 0)`. [code]
+`AccessoryBus` is the LIGHTSPEED-receiver counterpart of `UnifyingBus`; see
+`notes/13-receiver-pairing.md`.
 
 Response (lambda @ 100359f1c, `OpenLockResponse`; at least 3 bytes needed):
 
@@ -99,13 +104,19 @@ Response (lambda @ 10035e534; at least 13 bytes needed):
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | deviceIndex — checked against the request | — |
-| 1 | 1 | value [?] | — |
-| 2 | 1 | value [?] | — |
-| 3 | 1 | value [?] | — |
-| 4 | 4 | value [?] | raw bytes (as is) |
+| 1 | 1 | value (struct byte 1) [?] | — |
+| 2 | 2 | wireless PID → `PairingInfo+8` | big-endian (byte 2 = MSB) [asm] |
+| 4 | 1 | → `PairingInfo+4` (same slot as HID++ 1.0 0xB5/0x20 `resp[9]`; no consumer found) [?] | — |
+| 5 | 1 | value [?] | — |
+| 6 | 1 | device type → `PairingInfo+0` (`DeviceType` enum) [asm] | — |
+| 7 | 1 | value [?] | — |
 | 8 | 5 | value [?] | raw bytes (as is) |
 
-The bytes are packed into a structure without decoding the fields; names are not visible in the code [?].
+The lambda stores the response as struct bytes `[r0, r1, r3, r2, r4..r7, r8..r11, r12]` (bytes 2 and 3
+swapped). `AccessoryBus::get_pairing_info` continuation @ 10007932c converts it to the common
+`devio::PairingInfo`: device type = struct byte 6, `+4` = struct byte 4, wpid = struct bytes 2–3
+as a little-endian u16, i.e. response bytes 2–3 big-endian. [asm] This matches the HID++ 1.0
+Unifying pairing-info register (wpid BE, device type 4 bytes after it); see `notes/hidpp10.md`.
 
 ## Function 7 — getDeviceExtendedPairingInfo
 
@@ -140,9 +151,13 @@ notes/02.
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | lockingInfo (also cached as "lock open" = (byte==1)) | — |
-| 1 | 1 | errorType | — |
-| 2 | 1 | remaining | — |
+| 0 | 1 | lockingInfo — `IIReceiver::LockingChange::State`: 1 = open, 0 = closed (also cached as "lock open") | — |
+| 1 | 1 | errorType — `IIReceiver::LockingChange::ErrorType`, same codes as HID++ 1.0 notification 0x4A byte 4 | — |
+| 2 | 1 | remaining (`unsigned char`, third argument of the bus event) — free pairing slots [?] | — |
+
+The values reach `AccessoryBus::lockChangeNotificationEvent(LockingChange::State,
+LockingChange::ErrorType, unsigned char)` @ 10005b828, i.e. the same `LockingChange` event as the
+Unifying 0x4A notification (error codes in `notes/13-receiver-pairing.md` §6). [code]
 
 Emits `IIFeature1894LightspeedDevicePairing::Event`. Events with a different number are
 ignored (log `unexpected id`); length < 3 → `lockChangeNotification: invalid data size`.

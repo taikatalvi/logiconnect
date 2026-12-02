@@ -1,0 +1,10 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/common.proto
+syntax = "proto3";
+
+package logi.protocol.common;
+
+enum KeyLayer {
+  BASE = 0;
+  FN = 1;
+  ALL = 2;
+}

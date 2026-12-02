@@ -34,13 +34,13 @@ Response (at least 16 bytes; byte 0 must match the property index):
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | index (echo) | — |
-| 1 | bit 7 | boolean flag → setInfo arg2 (readOnly?) [?] | — |
-| 2 | bit 0 | boolean flag → setInfo arg3 [?] | — |
-| 2 | bit 1 | boolean flag → setInfo arg1 [?] | — |
+| 1 | 1 | the whole byte → setInfo arg4 (type/size byte): low nibble = data size in bytes, bits 4–6 = type (0 int32, 1 float); bit 7 additionally → setInfo arg2 = `canPersist` [asm, 0x1003d9aac] | — |
+| 2 | bit 0 | → setInfo arg3 (`this+0x98`): when it is 0, `getCurrMinMaxFromBuffer` replaces min/max with the full int32 range, i.e. "min/max are valid" [asm]; no getter names it [?] | — |
+| 2 | bit 1 | → setInfo arg1 = `isReadOnly` (getter reads `this+0x90`) [asm] | — |
 | 3 | 12 | buffer for `getCurrMinMaxFromBuffer`: current/min/max | see below |
 
 `getCurrMinMaxFromBuffer` reads three 4-byte integers at sub-offsets 0/4/8 (i.e. response bytes 3–6, 7–10, 11–14) by direct dereference of `int*` → **little-endian**: current, min, max.
-The data type/size byte (size nibble + int32/float type) that `setInfo` expects as its fourth argument is not visible in the call code — only 3 boolean arguments are visible in the code [?]. Where dataSize comes from is not established from this method.
+The data type/size byte that `setInfo` expects as its fourth argument is response byte 1 itself (`w4 = data[1]`) [asm, 0x1003d9aac].
 
 ## Function 2 — GetName
 
@@ -82,7 +82,7 @@ Request (16-byte buffer, zeroed):
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | property index | — |
-| 1 | 1 | 4 (data size?) [?] | — |
+| 1 | 1 | constant 4 (`mov w8,#4`), not taken from `dataSizeInBytes`; it equals the size of the value field, name not visible [?] | — |
 | 2 | 4 | value to write (`setCurrToBuffer`, offset 2) | little-endian (byte by byte from int32/float) |
 | 6 | 1 | 0xFF | — |
 | 7 | 9 | zeros (padding) | — |
@@ -126,4 +126,4 @@ That is, each entry is: `[index][1 skip byte][value, dataSize bytes]`. The value
 
 - `GetAll` — not a separate HID++ command: it calls `GetCount`, creates property objects, and in a loop calls `GetValue`/`GetInfo` (`+0xc0`/`+0xb8`) for each index. Debug output `printf("props: %u\n")`.
 - `GetPropertyCount`, `GetPropertyAt` — local accessors to the property vector (`this+0x110..0x118`), not commands.
-- The exact source of the data size/type byte for `setInfo` (see function 1) [?].
+- Resolved: the data size/type byte for `setInfo` is response byte 1 of function 1.

@@ -51,3 +51,12 @@ element of size 3 bytes (RGB). The response is not decoded (promise<void>).
 ## Notifications
 
 There is no `onFeatureReport` in the class.
+
+## Agent usage (2026-12)
+
+The agent's higher layer never looks this feature up: the only machine-code reference to the
+`typeinfo` of `devio::IFeature8088MultiLightbar` is in the static initializer of the class itself, and there is
+no `IIDevice::feature<devio::IFeature8088MultiLightbar>` instantiation (that template exists only for
+1300, 1981, 1982, 1983 and 1990 among the lighting features) [asm]. So in this macOS build no
+setting/JSON/protobuf value is translated into this feature's calls, and the remaining `[?]`
+cannot be resolved from the agent's usage. See `../10-lighting-mapping.md`.

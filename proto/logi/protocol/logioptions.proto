@@ -1,0 +1,10 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/logioptions.proto
+syntax = "proto3";
+
+package logi.protocol.logioptions;
+
+message LogiOptionsInfo {
+  bool installed = 1;
+  string path = 2;
+  string version = 3;
+}

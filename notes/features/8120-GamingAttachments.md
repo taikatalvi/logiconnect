@@ -4,7 +4,8 @@ Class: `devio::Feature8120GamingAttachments` (synchronous, has `onFeatureReport`
 
 Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
-There are no trace strings.
+There are no trace strings. No higher-level `logi::devices::*` wrapper requests `IFeature8120`, so the
+attachment id values are not named anywhere in the agent [code].
 
 Common format of the attachment list (parsed by `parseForAttachments`):
 
@@ -13,12 +14,11 @@ Common format of the attachment list (parsed by `parseForAttachments`):
 | 0 | 1 | count — number of attachments | — |
 | 1.. | 1 each | attachmentId after attachmentId (count of them) | — |
 
-## Function ? — supportedAttachments
+## Function 0 — supportedAttachments
 
-The function number is not visible in the code (code analysis discarded the arguments of the `+0x18` call);
-by order relative to `currentAttachments`=1 and `subscribe`=2, this is probably function 0 [?].
-The request is empty [?]. The result is cached (`this+0x25`). The response is parsed by
-`parseForAttachments` into a list of supported attachments (list format above).
+`supportedAttachments()` @ 0x100487180 calls the transport slot `+0x18` with function `0`, an empty
+request vector and the "cached" flag = 1 [asm]. The result is cached (guard byte at `this+0x128`). The response
+is parsed by `parseForAttachments` into a list of supported attachments (list format above).
 
 ## Function 1 — currentAttachments
 

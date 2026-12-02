@@ -12,13 +12,19 @@ Response (the minimum length is checked as ≥4 bytes, but byte 4 is also read):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | bit 0 → boolean (`bool* param_1 = byte0 & 1` argument); the other bits are not read | — |
-| 1 | 1 | byte 1 (`Byte&` argument, no name) | — |
-| 2 | 1 | byte 2 (`Byte&` argument) | — |
-| 3 | 1 | byte 3 (`Byte&` argument) | — |
-| 4 | 1 | byte 4 (`Byte&` argument) | — |
+| 0 | 1 | bit 0 → has_tunable_torque (`bool*`); the other bits are not read | — |
+| 1 | 1 | auto_disengage_default (`Byte*`) | — |
+| 2 | 1 | default_tunable_torque (`Byte*`) | — |
+| 3 | 1 | max_force (`Byte*`) | — |
+| 4 | 1 | byte 4 (`Byte*`) — the agent passes NULL, never read | — |
 
-Note: the length check `< 4` only skips the first 4 bytes, whereas byte 4 (the fifth) is also read — if the response is exactly 4 bytes, the fifth byte is unreliable [?].
+Names [asm]: `devio_feature_xsmartshift::read_capabilities` @ 0x1009940c8 calls
+`GetCapabilities(&b0, &b1, &b2, &b3, NULL)` and logs them as
+`has_tunable_torque: %d, auto_disangage_default: %d, default_tunable_torque: %d, max_force: %d`
+(spelling as in the agent).
+
+Note: the length check `< 4` only skips the first 4 bytes, whereas byte 4 (the fifth) is also read
+when its pointer is non-null; since the agent always passes NULL for it, this has no effect in practice [asm].
 
 ## Function 1 — GetRatchetControlMode
 

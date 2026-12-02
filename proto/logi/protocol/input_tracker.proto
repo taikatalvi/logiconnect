@@ -1,0 +1,53 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/input_tracker.proto
+syntax = "proto3";
+
+package logi.protocol.input_tracker;
+
+message Event {
+  uint64 timestamp_microseconds = 1;
+  Event.Keyboard keyboard = 2;
+  Event.Mouse mouse = 3;
+  message Keyboard {
+    uint32 hid_usage = 1;
+    bool is_down = 2;
+    string display_name = 3;
+    string virtual_key_id = 4;
+  }
+  message Mouse {
+    Event.Mouse.Button button = 1;
+    Event.Mouse.Move move = 2;
+    Event.Mouse.Wheel wheel = 3;
+    message Button {
+      uint32 hid_usage = 1;
+      bool is_down = 2;
+    }
+    message Move {
+      int32 dx = 1;
+      int32 dy = 2;
+    }
+    message Wheel {
+      uint32 hid_usage = 1;
+      bool is_positive = 2;
+    }
+  }
+}
+
+message Options {
+  bool keyboard_exclusive = 1;
+  repeated Filter filter = 2;
+  CaptureMode capture_mode = 3;
+}
+
+enum Filter {
+  NONE = 0;
+  MOUSE_MOVE = 1;
+  MOUSE_BUTTON = 2;
+  MOUSE_WHEEL = 3;
+  KEYBOARD = 4;
+}
+
+enum CaptureMode {
+  MODIFIERS_BASED = 0;
+  ANY = 1;
+  ANY_BUT_ONLY_ONE = 2;
+}

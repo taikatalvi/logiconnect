@@ -4,6 +4,8 @@ Class: `devio::Feature0101DeviceName` (asynchronous, calls through vtable slot `
 
 Offsets are counted from the first parameter byte (byte 4 of the packet).
 There are no `xTrace` strings in this class — field names are by offset, purpose `[?]`.
+No code in the agent outside this class calls its methods or reads its response structures
+(checked by symbol search), so the unnamed fields cannot be named from the agent.
 
 ## Function 0 — getName
 
@@ -56,7 +58,8 @@ Response:
 ## Notifications
 
 `onFeatureReport`, event 0 (`param_1 == 0`) — name change.
-Produces the event `Feature0101DeviceName::Event::on…`. Payload:
+Produces the event `Feature0101DeviceName::Event::onDeviceNameChange` (full callback name from
+the string table). Payload:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|

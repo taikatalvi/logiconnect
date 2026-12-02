@@ -72,12 +72,14 @@ After the 4-byte header comes a sequence byte, then the data:
 ```
 bit 7 (0x80) first packet
 bit 6 (0x40) last packet
-bit 5 (0x20) always set [purpose ?]
+bit 5 (0x20) ACK request, set on every packet (see 09-transport-tail.md)
 bits 0–3 packet number (0 for the first)
 ```
 
-The chunk size is request field `+0x138`, the number of packets `+0x134`. Response reassembly —
-`DeviceRequest::set_vlp_response` @ 1001ca018 (not decoded) [?].
+The chunk size is request field `+0x138` (= output payload size − 4), the number of packets `+0x134`
+(= ceil((command length − 4) / chunk)), both computed in `DeviceRequest::set_device_interface`
+@ 1001cf03c. Response reassembly — `DeviceRequest::set_vlp_response` @ 1001ca018 — is decoded in
+[09-transport-tail.md](09-transport-tail.md) §1 [code].
 
 ## Payload size [code]
 
@@ -87,7 +89,9 @@ report IDs from the HID descriptor.
 
 ## Not decoded
 
-- Centurion and BLE (`BleppBus`) — partly covered in `03-transport-deep.md`.
+- Nothing left from the original list: Centurion framing, VLP reassembly, BusType 4 and the
+  BLE bus (`BleppBus`) are covered in `03-transport-deep.md` and
+  [09-transport-tail.md](09-transport-tail.md).
 
 Resolved since: the `FeatureProtocol` / `DeviceInterface` / `BusType` values,
 `Device::probe_protocol` in full, and the usage page / report ID → interface mapping —

@@ -5,8 +5,10 @@ Class: `devio::Feature80A4AxisResponseCurve` (synchronous, has `onFeatureReport`
 Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-There are no trace strings in the class; field names are inferred from the C++ types
-(`Info`, `AxisInfo`, `AxisPoint`, …) and marked [?].
+The only trace strings in the class are the two notification names (see Notifications); other
+field names are inferred from the C++ types (`Info`, `AxisInfo`, `AxisPointsInfo`, `AxisPoint`,
+`CalculatedValue`) and marked [?] where no name exists. No higher-level code in the agent calls
+this feature, so there are no consumers to name the fields either [code].
 
 ## Function 0 — getInfo
 
@@ -16,7 +18,13 @@ Response: the first 4 bytes are copied raw (without reordering) into the `Info` 
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4 | `Info` (4 bytes, copied as is) [?] | raw / little-endian |
+| 0 | 1 | `Info` byte 0 — not used by the agent; name unknown [?] | — |
+| 1 | 1 | max points per `getAxisPoints` request (`getAxisPoints` @ 100479148 uses `(info >> 8) & 0xff` as the page size) [code] | — |
+| 2 | 1 | max points per `setAxisPoints` packet (`setAxisPoints` @ 100479628 uses `info._2_1_` as the packet size) [code] | — |
+| 3 | 1 | `Info` byte 3 — not used by the agent; name unknown [?] | — |
+
+The 4 bytes are copied as is into `Info`; both callers obtain it through vtable slot `+0xb0`
+(`getInfo`) [code].
 
 ## Function 1 — getAxisInfo
 
@@ -56,8 +64,8 @@ Response:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | axis index [?] | — |
-| 1 | 2 | startIndex [?] | big-endian |
+| 0 | 1 | copied into the first byte of `AxisPointsInfo` (by position, the axis index echo) [code] | — |
+| 1 | 2 | not read by the agent (by position, the startIndex echo) [code] | big-endian |
 | 3 | 1 | number of returned points (checked against the request) | — |
 | 4.. | 4 per point | points: two 16-bit values (x, y) per point | big-endian |
 
@@ -97,9 +105,9 @@ Response (the length check in the code is at least 3 bytes):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | field A [?] | — |
-| 1 | 1 | field B [?] | — |
-| 2 | 2 | field C [?] | big-endian |
+| 0 | 1 | → first `unsigned char*` out-parameter; name unknown [?] | — |
+| 1 | 1 | → second `unsigned char*` out-parameter (the 2-argument overload `stopUpdate(uchar*, ulong*)` passes `nullptr` here, so this one is optional) [code]; name unknown [?] | — |
+| 2 | 2 | → `unsigned long*` out-parameter, byte-swapped u16 [code]; name unknown [?] | big-endian |
 
 ## Function 6 — resetAxis
 
@@ -150,12 +158,17 @@ The response is not decoded.
 
 ## Notifications — `onFeatureReport(event, data)`
 
-Two events (in the code — two `Producer<Event>::produce` branches), both read 2 bytes
-of the payload from offset 0 (raw, without reordering). The event names from the class strings
-are `onSaveComplete` and `onReloadComplete`; which number corresponds to which
-is not unambiguously visible from the code [?].
+Two events (two `Producer<Event>::produce` branches); both require ≥2 bytes and copy bytes 0–1
+with one `ldrh` into the two bound arguments of `Event::*(unsigned char, unsigned char)` [code],
+i.e. two separate bytes, not a u16. Event 0 falls through to the branch that uses the string
+`IFeature80A4AxisResponseCurve::report::onSaveComplete` (@ 102be271d); `cmp w1,#1; b.eq` jumps to
+the branch with `IFeature80A4AxisResponseCurve::report::onReloadComplete` (@ 102be2753); other
+event numbers are ignored (`cbnz w1` → exit) [asm]. The names of the two bytes are not in the
+code; by analogy with the `saveToNVS(axis)`/`reloadFromNVS(axis)` requests, byte 0 is probably
+the axis index [?].
 
 | Event number | Payload | Event |
 |---|---|---|
-| 1 | offset 0, 2 bytes (raw) | `onSaveComplete` / `onReloadComplete` [?] |
-| other (else branch) | offset 0, 2 bytes (raw) | the second of `onSaveComplete` / `onReloadComplete` [?] |
+| 0 | bytes 0, 1 (two `unsigned char`) | `onSaveComplete` [asm] |
+| 1 | bytes 0, 1 (two `unsigned char`) | `onReloadComplete` [asm] |
+| other | — | ignored [asm] |

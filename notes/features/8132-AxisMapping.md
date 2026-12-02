@@ -22,14 +22,17 @@ Request (1 byte; argument `unsigned char param_1`):
 |---|---|---|---|
 | 0 | 1 | axisIndex | — |
 
-Response (decoded into the `IIFeature8132AxisMapping::AxisInfo` structure; the names of the individual fields are not visible in the code [?]):
+Response (decoded into the `IIFeature8132AxisMapping::AxisInfo` structure; the names of the individual fields are not visible in the code):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | field struct+0 (copied without byte swap) [?] | little-endian [?] |
-| 2 | 1 | field struct+8 [?] | — |
-| 3 | 1 | field struct+4 [?] | — |
-| 4 | 2 | field struct+10 (stored with byte swap) [?] | big-endian |
+| 0 | 2 | struct+0: `ldrh`/`strh` copy without byte swap [asm] — either a host-order (little-endian) u16 or two adjacent byte fields at struct+0/+1; name unknown [?] | raw copy |
+| 2 | 1 | struct+8: one byte (`strb`) [asm]; name unknown [?] | — |
+| 3 | 1 | struct+4: widened to a 32-bit int (`str w`) [asm], i.e. likely an enum; name unknown [?] | — |
+| 4 | 2 | struct+10: u16 stored with byte swap (`rev`) [asm]; name unknown [?] | big-endian |
+
+No higher-level code in the agent reads `AxisInfo`, and there are no trace strings for its
+fields, so the names cannot be recovered [code].
 
 ## Function 2 — getReportAxis
 
@@ -60,9 +63,14 @@ Response is not read.
 
 ## Notifications
 
-`onFeatureReport` @ 100495c4c — event `IFeature8132AxisMapping::Report` (string `...ated` in the body, probably "Reported" [?]).
-Handled only when `param_1 == 0` and the payload length is ≥ 2 bytes.
+`onFeatureReport` @ 100495c4c — trace string `IFeature8132AxisMapping::Report::OnReportAxisUpdated`
+(@ 102be3184) [asm]; handler signature `Event::*(unsigned char, unsigned char)` [code].
+Handled only when `param_1 == 0` and the payload length is ≥ 2 bytes. The two bytes are copied
+with one `ldrh`/`strh` into the two adjacent bound `unsigned char` arguments, so they are two
+separate bytes, not a u16 [asm]. They mirror `setReportAxis` (axisIndex, reportAxis) [code, by
+signature and name].
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | value (copied without byte order swap — unlike 0x8131/0x8133) | little-endian [?] |
+| 0 | 1 | axisIndex | — |
+| 1 | 1 | reportAxis (new mapping) | — |

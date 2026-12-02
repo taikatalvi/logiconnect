@@ -4,7 +4,9 @@ Class: `devio::Feature8111LatencyMonitoring` (synchronous, has `onFeatureReport`
 
 Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
-There are no trace strings; field names are partly from the types (`Capabilities`).
+There are no trace strings; field names are partly from the types (`Capabilities`, `LatencyEventInfo`).
+No higher-level `logi::devices::*` wrapper requests `IFeature8111` (checked against every
+`IIDevice::feature<IFeature…>` instantiation in the agent), so nothing names the individual fields [code].
 
 ## Function 0 — GetCapabilities
 
@@ -36,8 +38,8 @@ The response is not decoded. The purpose of `param_2` and the list elements is u
 ## Notifications — `onFeatureReport(event, data)`
 
 Only event `0` is handled; a payload of at least 16 bytes is required.
-8 consecutive 16-bit values are read (each big-endian) and placed into
-`Report::onLatencyEvent`.
+8 consecutive 16-bit values are read (each big-endian) into a `LatencyEventInfo` and delivered via
+`Report::*(LatencyEventInfo const&)` (bound callback signature) [code].
 
 | Event number | Payload | Event |
 |---|---|---|

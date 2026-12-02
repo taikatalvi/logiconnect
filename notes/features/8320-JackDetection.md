@@ -20,8 +20,13 @@ Trace: `getJackStatus(jackStatuses = %d, jackAvailable = %d)`.
 
 ## Notifications (onFeatureReport)
 
-Event 0 (`param_1 != 0` discards the rest). The payload is at least 2 bytes; they are read as a single 16-bit value by raw copy (`*(undefined2*)param_2`, without byte swap → little-endian) and placed into a `Report` object (string `Feature8320JackDetection::Report...`). By analogy with `getJackStatus` these are the same two bytes (byte 0 — jackStatuses, byte 1 — jackAvailable).
+Event 0 (`param_1 != 0` discards the rest). The payload must be at least 2 bytes. The two bytes are copied
+together but delivered as **two separate arguments**: the callback is
+`IIFeature8320JackDetection::Report::onJackChange(short, short)`, bound with two `devio::Byte` values; the
+callback body (@ 0x1004af354) loads byte 0 into the first argument and byte 1 into the second [asm]
+(onFeatureReport @ 0x1004ad3c0).
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | jackStatuses+jackAvailable (raw 2 bytes) [?] | little-endian |
+| 0 | 1 | first `onJackChange` argument — jackStatuses by analogy with `getJackStatus` (argument unnamed in the binary) | — |
+| 1 | 1 | second `onJackChange` argument — jackAvailable by analogy with `getJackStatus` | — |

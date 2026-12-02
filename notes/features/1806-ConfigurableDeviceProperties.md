@@ -31,7 +31,10 @@ Request:
 | 1 | up to 15 | name bytes (`min(len(data), 15)` of them) | — |
 
 Response: not decoded (only success is checked). The remaining data (if longer than 15) is sent
-recursively through slot +0xb8 at offset `(param4+1)*15` [?].
+recursively [asm]: slot `+0xb8` is `setDeviceName` itself (vtable address point = symbol + 0x18),
+called with `charOffset = (param4 + 1) * n` (n = this chunk's length, 15 for every non-final chunk),
+the remaining bytes, and `param4 + 1`. So `param4` is a chunk counter that callers start at 0;
+the `charOffset` of later chunks does not depend on the caller's first `charOffset`.
 
 ## Function 2 — setDeviceNameCommit
 
@@ -84,7 +87,9 @@ Request (2 bytes):
 | 0 | 1 | property identifier/selector [?] (low byte of `io1`) | — |
 | 1 | 1 | bit 7 = `io2` [?]; bits 0–6 = `io3 & 0x7f` [?] | — |
 
-Response (the first 16 bytes are read; no length check is visible in compact form [?]):
+Response (the first 16 bytes are read; there is **no** length check [asm] — @ 0x1003394fc ff.
+bytes 0..15 are loaded directly after a successful send; the 14 data bytes are written into
+`outData`'s existing buffer without resizing it, so the caller must pre-size it):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|

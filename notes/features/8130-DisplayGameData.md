@@ -42,7 +42,31 @@ Response (at least 6 bytes are required):
 |---|---|---|---|
 | 0 | 1 | layout command byte (cached, sent as byte 0 in `setLayout?`) | — |
 | 1 | 1 | layout type (0..10 → A..J; index into the jump table) | — |
-| 2 | 4 | layout parameters — data-field sizes, cached [?] | — |
+| 2 | 4 | layout parameters (per-layout sizes, cached; see the table below) [asm] | — |
+
+Per-type caching in `initialize` (jump table at 10049123c, index table at 1029a01be) [asm].
+`rN` is response byte N. Each layout also has a "supported" flag byte that is set to 1 after
+caching. `LayoutXInfo` fields are `size_t` values returned by `layoutXSupported`.
+
+| Type (byte 1) | Layout | Command byte cache | Cached parameters | `LayoutXInfo` fields (in order) | Supported flag |
+|---|---|---|---|---|---|
+| 0 | — | — | the scan loop stops at the first type-0 entry | — | — |
+| 1 | A | `+0xF8` = r0 | none | — | `+0xF9` |
+| 2 | B | `+0xFA` = r0 | none | — | `+0xFB` |
+| 3 | C | `+0xFC` = r0 | none | — | `+0xFD` |
+| 4 | D | `+0xFE` = r0 | `+0xFF` = r2 | [r2] | `+0x100` |
+| 5 | E | `+0x101` = r0 | `+0x102` = r3, `+0x103` = r2 | [r3, r2] | `+0x104` |
+| 6 | F | `+0x105` = r0 | `+0x106` = r2, `+0x107` = r3 | [r2, r3] | `+0x108` |
+| 7 | G | `+0x109` = r0 | `+0x10A` = r2, `+0x10B` = r3 | [r2, r3] | `+0x10C` |
+| 8 | H | `+0x10D` = r0 | `+0x10E` = r2, `+0x10F` = r3 | [r3, r2] | `+0x110` |
+| 9 | I | `+0x111` = r0 | `+0x112..0x115` = r2..r5 (4-byte copy) | [r3, r2, r5, r4] | `+0x116` |
+| 10 | J | `+0x117` = r0 | `+0x118..0x11B` = r2..r5 (4-byte copy) | (more complex getter, not broken down) | — |
+| >10 | — | entry skipped | — | — | — |
+
+The 4-byte copies for I and J use `ushll`/`xtn` on a 32-bit load; that is a plain byte copy,
+not a permutation. The cached values are the per-zone lengths that `setLayoutD..J` use to size
+the request (`setLayoutD` allocates `r2 + 3` bytes). The field names of `LayoutXInfo` are not
+in the agent's code.
 
 The handler by type (byte 1) unpacks the command byte and the sizes into the cache
 (`this+0xF8` and onward). The exact correspondence of the remaining bytes to the field sizes for each
@@ -109,4 +133,4 @@ Not found in this class (`onFeatureReport`/`onUnexpectedResponse` are absent).
  chosen by the sign bit of a flag in the structure), the element type being
  `IFeature8081PerKeyLighting::RgbIndividualZones`. The specific offsets and the semantics of the
  fields cannot be reliably reconstructed.
-- The exact correspondence of bytes 2–5 of the function 1 response to the field sizes of each layout.
+- (Resolved: see the per-type table under function 1.) The names of the `LayoutXInfo` fields.

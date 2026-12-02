@@ -3,7 +3,7 @@
 Class: `devio::Feature4600Crown` (synchronous methods via vtable `+0x18`; `onUnexpectedResponse` and `onFeatureReport` publish the event `CrownEvent`).
 
 Parameter and response offsets are counted from byte 4 of the packet (right after the header).
-The fields populate members of the `IIFeature4600Crown::CrownInfo` / `CrownMode` / `CrownEvent` structures, but the member names are absent in the code. Short responses are zero-padded to the required length.
+The fields populate members of the `IIFeature4600Crown::CrownInfo` / `CrownMode` / `CrownEvent` structures. Member names are absent in the devio code, but the agent's higher layer (`feature_x4600_crown`, `feature_4600_crown`, `crown_state_machine`) binds most of them through log strings and how it uses the values [asm]; see `../11-buttons-mapping.md` section 6. Short responses are zero-padded to the required length.
 
 ## Function 0 — GetInfo
 
@@ -35,10 +35,17 @@ Response:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-bit value [?] | direct copy (no swapping) |
-| 2 | 1 | byte field [?] | — |
-| 3 | 1 | byte field [?] | — |
-| 4 | 1 | byte field [?] | — |
+| 0 | 1 | reporting mode: 1 = native (HID), 2 = diverted (HID++) | — |
+| 1 | 1 | ratchet mode: 1 = free wheel, 2 = ratchet | — |
+| 2 | 1 | byte field — not interpreted by the agent [?] | — |
+| 3 | 1 | byte field — not interpreted by the agent [?] | — |
+| 4 | 1 | byte field — not interpreted by the agent [?] | — |
+
+Bytes 0–1 are copied as one 16-bit word, i.e. byte 0 → `CrownMode` byte 0 and byte 1 → byte 1.
+Meanings [asm]: `feature_x4600_crown::_divert_input(divert, force)` @ 0x100b19f4c writes byte 0 =
+`divert ? 2 : 1` (log `reporting diverted set to %d`); `_set_ratchet_mode(mode)` @ 0x100b1a708 writes
+byte 1 = `mode == RATCHET(2) ? 2 : 1` (protobuf `CrownMode.RatchetMode FREEWHEEL=1, RATCHET=2`).
+Each setter first calls GetMode and writes 0 into the other byte ("leave unchanged").
 
 ## Function 2 — SetMode
 
@@ -48,10 +55,11 @@ Request (5 bytes):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-bit value (from `CrownMode`, offset 0) [?] | direct copy |
-| 2 | 1 | byte field (from `CrownMode` offset 4) [?] | — |
-| 3 | 1 | byte field (from `CrownMode` offset 8) [?] | — |
-| 4 | 1 | byte field (from `CrownMode` offset 0xc) [?] | — |
+| 0 | 1 | reporting mode (0 = keep, 1 = native, 2 = diverted) | — |
+| 1 | 1 | ratchet mode (0 = keep, 1 = free wheel, 2 = ratchet) | — |
+| 2 | 1 | byte field (from `CrownMode` offset 4), echoed from GetMode [?] | — |
+| 3 | 1 | byte field (from `CrownMode` offset 8), echoed from GetMode [?] | — |
+| 4 | 1 | byte field (from `CrownMode` offset 0xc), echoed from GetMode [?] | — |
 
 Response: same as GetMode (at least 5 bytes, same offsets/fields).
 
@@ -63,10 +71,13 @@ Publishes `IIFeature4600Crown::CrownEvent`. (The trace string was erroneously co
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-bit value [?] | direct copy |
+| 0 | 1 | reporting mode (1 native / 2 diverted) | — |
+| 1 | 1 | ratchet mode (1 free wheel / 2 ratchet) | — |
 | 2 | 1 | byte field [?] | — |
 | 3 | 1 | byte field [?] | — |
 | 4 | 1 | byte field [?] | — |
+
+Consumer: `feature_4600_crown::onModeChanged(unsigned int swid, CrownMode)` (log `swid %d mode: %d  m_crown_mode: %d`) [code].
 
 ### onFeatureReport(event, data) @ 100418078
 
@@ -74,12 +85,21 @@ Publishes `IIFeature4600Crown::CrownEvent`. Condition: `event == 0` and data len
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | byte field [?] | — |
-| 1 | 1 | byte field [?] | — |
-| 2 | 1 | byte field [?] | — |
-| 3 | 4 | 32-bit value [?] | direct copy (no swapping) |
-| 14 | 2 | 16-bit value [?] | big-endian (`>>8 \| <<8`) |
+| 0 | 1 | rotation state: 1/2 = turning (→ `turn()`), 3 = stop | — |
+| 1 | 1 | slot — rotation increments (signed, sign-extended to int) | — |
+| 2 | 1 | ratchet — ratchet clicks (signed) | — |
+| 3 | 1 | proximity state: 3 → `proximity_stop()` | — |
+| 4 | 1 | touch state: 1 → `touch_start()`, 3 → `touch_stop()` | — |
+| 5 | 1 | tap/gesture byte: 1 → state switch and a delegate call with this byte (probably `on_gesture`) [?] | — |
+| 6 | 1 | button (press) state: 1 = start, 5 = stop → `press_stop()` (matches `CrownButtonState START=1 … STOP=5`) | — |
+| 14 | 2 | speed | big-endian (`>>8 \| <<8`) |
+
+Bytes 3–6 are copied as one 32-bit word into `CrownEventData` +0xc..+0xf. Usage [asm]:
+`crown_state_machine::on_crown_state_changed` @ 0x1008982e8; field names from
+`feature_4600_crown::on_turn(int slot, int ratchet, short speed, State, bool)` and its log
+`%s_event (state: %d, slot: %d, ratchet: %d, speed: %d)` [code]. Bytes 7–13 are not read.
 
 ## Not decoded
 
-- The mapping of the read bytes to the member names of the `CrownInfo`/`CrownMode`/`CrownEvent` structures — the names are absent in the code.
+- `CrownInfo` (function 0) — the agent's higher layer never reads these bits, so their names stay [?].
+- `CrownMode` bytes 2–4 and event byte 5's exact delegate binding.

@@ -170,10 +170,10 @@ Transformation of the input buffer `buf` (a command in HID++-like layout):
  `bus_type` — the virtual `AdapterDevice::bus_type` @ 100092020 (vtable+0x70),
  proxies to the underlying device `this+0x318`. This is the "skip_report_id": the report id
  is dropped when the bus has type 5 [asm]. (For BLE `bus_type==3`, see §4;
- what bus 5 is — **[?]**.)
-4. `if (this+0x368 != 0)` insert one computed byte at position `buf+1` — looks like a
- checksum/length (`local_68 = ~buf[0] + (byte)size` in the code, exact
- formula **[?]**).
+ bus 5 is Accessory, see `08-transport-enums.md`.)
+4. `if (this+0x368 != 0)` insert one byte at position `buf+1`: a **length byte** equal to
+ `(size - 1) & 0xFF`, i.e. the number of bytes that follow it [asm] (see
+ [09-transport-tail.md](09-transport-tail.md) §2.3).
 5. Insert the stored **prefix** (`this+0x350..0x358`) at position `buf+1`.
 6. Log "converted [W] to: %s" and pass the result to the `write` of the underlying device
  (`this+0x318`, vtable+0x30).
@@ -184,29 +184,32 @@ and sets a device-specific prefix (+ optionally a control byte).
 ### `CenturionPacketLayer::write` @ 10009c60c and `onRead` @ 10009e48c
 
 The constructor `CenturionPacketLayer(shared_ptr<IHardwareDevice>, uint a, uint b)` @ 10009b8e8:
-`this+0x3b0 = a`, `this+0x3b4 = b`. `b` (0x3b4) — **the size of the useful portion in a packet**,
-`a` (0x3b0) — the number of service bytes per packet (`a-1` in the code), purpose [?].
+`this+0x3b0 = a`, `this+0x3b4 = b`. Correction (see [09-transport-tail.md](09-transport-tail.md) §2.2):
+`b` (0x3b4) is the **header length copied into every packet** (always 2: report id + device index,
+passed as a constant by `DeviceManager::applyDeviceAdapters`), and `a` (0x3b0) is the configured
+**packet size**; the data chunk per packet is `a - 1` (one byte is the control byte) [asm].
 
 **write** (slicing into packets):
 - If `size(buf) < this+0x3b4` → exception "data too short".
-- The payload is cut into portions of `0x3b4` bytes. Each portion gets one
- **control byte** `ctrl = (seq << 1) | 1`, where `seq` is the portion number (from 0). Portions with
- control bytes are concatenated into the output vector and sent down.
-- The low bit of `ctrl` ("more") on write is always 1 [asm]; exact semantics on write [?].
+- Every packet is `buf[0:2] + ctrl + next (a-1) bytes of buf[2:]`, with
+ `ctrl = (seq << 1) | more`, `seq` counting from 0 modulo 128. `more` = 1 on every packet
+ except the last one, where it is 0 [asm]; each packet is a separate write, chained after the
+ previous one. Full algorithm: [09-transport-tail.md](09-transport-tail.md) §2.3.
 
 **onRead** (assembly of the response) — here the packet layout is seen exactly:
 
 ```
 offset size field
-0 0x3b4 data portion (payload chunk)
+0 0x3b4 (=2) header (report id 0x12, device index 0xFF after CenturionTransport::onRead)
 0x3b4 1 control byte ctrl
+0x3b4+1 … data chunk
 ```
 
-- Packet shorter than `0x3b4 + 1` → reset the accumulator, exit.
+- Packet shorter than `0x3b4 + 1` → reset the accumulator and pass the packet up unchanged.
 - `ctrl = buf[0x3b4]`; `seq = ctrl >> 1`, `more = ctrl & 1`
  (string "sequence is %d, more is %d").
 - `if (ctrl < 2)` (seq==0, first packet): reset the expected number (`this+0x368=0`),
- copy the first portion `[0.. 0x3b4)` into the accumulator `this+0x350`.
+ copy the 2-byte header `[0.. 0x3b4)` into the accumulator `this+0x350`.
 - `if (this+0x368 != seq)` → "ignoring packet with wrong sequence number, expecting %d",
  the packet is discarded.
 - Otherwise append to the accumulator the tail of the packet `[0x3b4+1.. end)`
@@ -219,9 +222,9 @@ offset size field
 HID++ 2.0 frames the command with a 4-byte header with report id 0x10/0x11/0x13, device
 index, feature index and `(function<<4)|swid` (see `01-transport.md`). Centurion does not
 use this header: `CenturionTransport` strips the device index (and the report id on
-a bus of type 5) and sets a device-specific prefix, while `CenturionPacketLayer` cuts the payload into
-portions of fixed size `0x3b4`, supplying each with a control byte
-`(seq<<1)|more` (on read — in the tail of the portion). Multi-packet in HID++ VLP is expressed by bits
+a bus of type 5) and sets a device-specific prefix (plus an optional length byte), while `CenturionPacketLayer`
+cuts the payload into chunks of `packet_size - 1` bytes, repeating the 2-byte header and adding a
+control byte `(seq<<1)|more` after it. Multi-packet in HID++ VLP is expressed by bits
 in report id 0x13 (`next_command_packet`), in Centurion — by a separate sequence byte.
 
 ---
@@ -230,7 +233,8 @@ in report id 0x13 (`next_command_packet`), in Centurion — by a separate sequen
 
 A BLE device works on top of CoreBluetooth (`CBPeripheral`, `CBCharacteristic`, `NSData`).
 `BleppDevice::transport_protocol` @ 1002354b0 returns **1** (= HID++), `bus_type`
-@ 100235370 returns **3** (= BLE; the name of the bus enum [?]). That is, over BLE the same HID++ runs,
+@ 100235370 returns **3** (= BLE, see `08-transport-enums.md`; BusType 4 "BLEpp" is only produced by
+`PairingDevice` for cached "blepp" entries, see `09-transport-tail.md` §3). That is, over BLE the same HID++ runs,
 but the report id is not transmitted in the GATT packet itself — it is implied by the characteristic.
 
 ### Write — `BleppDevice::write(vector<Byte>, bool, DeviceInterface)` @ 10023433c
@@ -273,8 +277,9 @@ reports arrive.
  storage", "wrote paired cache to file %s".
 - `BleppBus::detect_unpairings` / `detect_unpairings_after_delay` @ 10021b4b8 / 10021ab84:
  periodic check of drop-offs; a CoreBluetooth peer without a name is treated as
- unpaired — "uuid %s has no named peripheral devices, must be unpaired". The full logic
- (timings, cache reconciliation) was not analyzed in detail [?].
+ unpaired — "uuid %s has no named peripheral devices, must be unpaired". Timings (100 ms
+ delay, triggers) and cache reconciliation are decoded in
+ [09-transport-tail.md](09-transport-tail.md) §4.
 
 ---
 
@@ -284,7 +289,8 @@ Resolved in [08-transport-enums.md](08-transport-enums.md): the `targetsw` byte 
 no effect), the `process_VLP_ProtocolCapabilities` branch, and the full `bus_type` enum
 (type 5 = Accessory).
 
-- The exact formula of the control byte in `CenturionTransport::write` (step 4) and the purpose of the
- field `this+0x3b0` (= `a-1` per packet) in `CenturionPacketLayer`.
-- The semantics of the "more" bit on write in Centurion (on write it is always 1).
-- `detect_unpairings`: timings and reconciliation with the persistent cache.
+Resolved in [09-transport-tail.md](09-transport-tail.md): the length byte in
+`CenturionTransport::write` (step 4), the field `this+0x3b0` (packet size), the "more" bit
+(0 on the last packet), and `detect_unpairings` (timings, cache reconciliation).
+
+- Upper-layer source of the `CenturionDevice` config entries (PIDs, prefixes, packet sizes) [?].

@@ -26,11 +26,11 @@ Response (at least 3 bytes needed):
 
 | Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 2 | config (short) | big-endian |
-| 2 | bit 0 | option 0 (bool) [?] | — |
-| 2 | bit 1 | option 1 (bool) [?] | — |
-| 2 | bit 2 | option 2 (bool) [?] | — |
-| 2 | bit 3 | option 3 (bool) [?] | — |
+| 0 | 2 | config (short) = hand-detection duration (`HandDetectionSettings.current_duration`) [asm] | big-endian |
+| 2 | bit 0 | option 0 = backlight enabled (`Settings.enabled`) [asm] | — |
+| 2 | bit 1 | option 1 (bool) [?] — preserved by the agent | — |
+| 2 | bit 2 | option 2 (bool) [?] — preserved by the agent | — |
+| 2 | bit 3 | option 3 = hand detection enabled (`HandDetectionSettings.enable_hand_detection`) [asm] | — |
 
 ## Function 2 — SetBacklightConfig
 
@@ -54,8 +54,8 @@ Response (at least 3 bytes needed):
 
 | Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 1 | Byte (param_1) [?] | — |
-| 1 | 1 | Byte (param_2) [?] | — |
+| 0 | 1 | Byte (param_1) [?] — never used by the agent | — |
+| 1 | 1 | current backlight level (→ `Backlight.Info.level`) [asm] | — |
 | 2 | 1 | BacklightStatus | — |
 
 ## Notifications
@@ -80,16 +80,27 @@ uVar2 = *(undefined1 *)(puVar1 + 1); // puVar1 is ushort*, +1 = offset 2: 1 byte
 
 | Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 2 | value [?] → `Report+0x18` | little-endian (copy without reordering) |
-| 2 | 1 | value [?] → `Report+0x1a` | — |
+| 0 | 1 | Byte (same as GetBacklightInfo byte 0) [asm] | — |
+| 1 | 1 | current level [asm] | — |
+| 2 | 1 | BacklightStatus [asm] | — |
 
 Notes:
 - Bytes 0–1 are copied **without byteswap** (`uVar3 = *puVar1`, direct write). Contrast: function 1
  `GetBacklightConfig` reads these same 2 bytes with a swap to big-endian (`*p >> 8 | *p << 8`), while
  the event does not. So in the event the order is the one that lies in memory (little-endian on arm64).
-- The fields have no individual names in the code ⇒ `[?]`.
+- The report lambda (@ 10037f54c) reads bytes 0x18, 0x19, 0x1a separately and calls
+ `onBacklightEventChange(Byte, Byte, BacklightStatus)` [asm] — so the "2-byte value" is really two bytes;
+ the agent maps them as for 0x1982 (status → `FirmwareStatus`: 0→SETTING_DISABLED, 1→LOW_POWER,
+ 2→ENABLED, 3→ALS_SATURATED, other→ENABLED; level forced to 0 unless status is 2).
 - Hypothesis (NOT confirmed in the code): the layout matches the first 3 bytes of the
  `GetBacklightInfo` response — `Byte`(off0) + `Byte`(off1) as a 2-byte value and `BacklightStatus`(off2)
  as a byte at offset 2; but the event does not name them so.
 - The Report is created as a 0x20-byte object; the values are placed at offsets `0x18` (short) and `0x1a`
  (byte) within it (not part of the HID++ packet layout, given for completeness).
+
+## Agent usage (2026-12)
+
+`logi::devices::feature_1983_keyboard_backlight::_set_backlight_settings(Settings)` @ 1009e2dec [asm]:
+GetBacklightConfig(&dur, &o0, &o1, &o2, &o3), then
+`SetBacklightConfig(hand_detection.current_duration (as short), Settings.enabled, o1, o2, hand_detection.enable_hand_detection)`.
+Capabilities (function 0) bits stay [?]: the wrapper's settings path never reads them.

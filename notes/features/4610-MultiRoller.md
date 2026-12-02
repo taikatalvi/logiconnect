@@ -4,7 +4,7 @@ Class: `devio::Feature4610MultiRoller` (asynchronous). All methods send the comm
 The function numbers match `notes/02-feature-functions.md`.
 
 Parameter and response offsets are counted from byte 4 of the packet (right after the header).
-The lambdas throw `DevioExceptionCommandResponseTooShort` on insufficient length. The member names of the structures (`Roller`, `RollerSettings`, `GetCapabilitiesResponse`, etc.) are absent in the code; only the enum types (`ReportingMode`) and `rollerId` from the signatures are named.
+The lambdas throw `DevioExceptionCommandResponseTooShort` on insufficient length. The member names of the structures (`Roller`, `RollerSettings`, `GetCapabilitiesResponse`, etc.) are absent in the devio code; they are bound below from the log strings and usage in the agent's higher layer `logi::devices::feature_4610_multi_roller` [asm/code].
 
 ## Function 0 — getCapabilities
 
@@ -15,8 +15,8 @@ Response:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | bits 0–3 | number (number of rollers [?]) | — |
-| 0 | bit 4 | flag [?] | — |
+| 0 | bits 0–3 | number of rollers (stored at this+0x288, used as the loop bound; log `capabilities initialized: %d rollers`) [asm] | — |
+| 0 | bit 4 | flag — not read by the agent [?] | — |
 
 ## Function 1 — getRollerCapabilities
 
@@ -33,12 +33,12 @@ Response:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | byte field [?] | — |
-| 1 | 1 | byte field [?] | — |
-| 2 | bits 0–3 | field [?] | — |
-| 2 | bit 4 | flag [?] | — |
-| 3 | 1 | byte field [?] | — |
-| 4 | 1 | byte field [?] | — |
+| 0 | 1 | increments [asm: log `roller %d: increments=%d, ratchet_increments=%d`, `_initialize_capabilities` @ 0x100a90bc8] | — |
+| 1 | 1 | ratchet_increments [asm: same log] | — |
+| 2 | bits 0–3 | field — not logged/used [?] | — |
+| 2 | bit 4 | flag — not logged/used [?] | — |
+| 3 | 1 | byte field — not logged/used [?] | — |
+| 4 | 1 | byte field — not logged/used [?] | — |
 
 ## Function 2 — getMode
 
@@ -55,7 +55,7 @@ Response:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | bit 0 | ReportingMode (`byte0 & 1`) | — |
+| 0 | bit 0 | ReportingMode (`byte0 & 1`): 0 = native, 1 = diverted (protobuf `RollerMode.ReportingMode NATIVE=0, DIVERTED=1`) [code] | — |
 
 ## Function 3 — setMode
 
@@ -85,10 +85,14 @@ Response:
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | bits 0–3 | rollerId | — |
-| 1 | bit 0 | flag [?] | — |
-| 2 | 2 | 16-bit value [?] | direct copy (no swapping) |
+| 1 | bit 0 | direction: 0 = normal, 1 = inverted | — |
+| 2 | 1 | increments_per_rotation_conf | — |
+| 3 | 1 | ratchets_per_increment_conf | — |
 
 (Bytes 2 and 3 are placed into adjacent structure fields; in the `setRollerSettings` request these same two bytes are copied as a single 16-bit word.)
+Names [asm]: `_initialize_settings` @ 0x100a91340 logs `RollerSettings` bytes 0/1/2 as
+`direction=%d, increments_per_rotation_conf=%d, ratchets_per_increment_conf=%d`; direction values
+from protobuf `RollerSettings.Direction NORMAL=0, INVERTED=1` [code].
 
 ## Function 5 — setRollerSettings
 
@@ -98,8 +102,9 @@ Request (4 bytes):
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | bits 0–3 | rollerId (`& 0xf`) | — |
-| 1 | 1 | flag (`RollerSettings[0] == 1`) [?] | — |
-| 2 | 2 | 16-bit value (`RollerSettings[1..2]`) [?] | direct copy (no swapping) |
+| 1 | 1 | direction (`RollerSettings[0] == 1` → inverted) | — |
+| 2 | 1 | increments_per_rotation_conf (`RollerSettings[1]`) | — |
+| 3 | 1 | ratchets_per_increment_conf (`RollerSettings[2]`) | — |
 
 Promise `RollerSettingsResponse`. Lambda @ 100426130 — decoding is identical to getRollerSettings (at least 4 bytes, same offsets/fields).
 
@@ -111,10 +116,13 @@ Publishes `IIFeature4610MultiRoller::RotationEvent`. Trace: `Event::onRotationEv
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | bits 0–3 | rollerId [?] | — |
-| 1 | 1 | byte field [?] | — |
-| 2 | 4 | 32-bit value (rotation delta [?]), only if the packet length is ≥ 6 | big-endian (full byte swap) |
+| 0 | bits 0–3 | roller_id | — |
+| 1 | 1 | delta (signed) | — |
+| 2 | 4 | timestamp (unsigned), only if the packet length is ≥ 6 | big-endian (full byte swap) |
+
+Names [code]: consumer `feature_4610_multi_roller::onRotationEvent(unsigned char, signed char, unsigned int)`
+with log `onRotationEvent: roller_id=%d, delta=%d, timestamp=%u`.
 
 ## Not decoded
 
-- The mapping of the read bytes to the member names of the `Roller`, `RollerSettings`, `GetCapabilitiesResponse`, `RollerSettingsResponse`, `RotationEvent` structures — the names are absent in the code.
+- getCapabilities bit 4 and getRollerCapabilities bytes 2–4 — not used by the agent.

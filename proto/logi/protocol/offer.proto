@@ -1,0 +1,135 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/offer.proto
+syntax = "proto3";
+
+package logi.protocol.offer_redemption;
+
+message Offer {
+  string id = 1;
+  string title = 2;
+  string summary = 3;
+  string description = 4;
+  string bannerUrl = 5;
+  string claimedOn = 6;
+  bool viewed = 7;
+  OfferType type = 8;
+  string bundle_id = 9;
+  optional Offer.TestData test_data = 10;
+  repeated string exclusions = 11;
+  optional int32 priority = 12;
+  message TestData {
+    Status status = 1;
+    int32 code = 2;
+  }
+}
+
+message OfferInfo {
+  optional Offer offer = 1;
+  string serial_number = 2;
+  string model_id = 3;
+  string ext_id = 4;
+  string locale = 5;
+  uint64 first_connect_time = 6;
+  uint64 last_successful_attempt = 7;
+}
+
+message QueryCache {
+  repeated OfferInfo entries = 1;
+  int32 schema_version = 2;
+}
+
+message EligibilityEntry {
+  string model_id = 1;
+  string ext_id = 2;
+  bool eligible = 3;
+}
+
+message EligibilityCache {
+  repeated EligibilityEntry entries = 1;
+  string app_version = 2;
+  uint64 timestamp = 3;
+}
+
+message OfferStatus {
+  string id = 1;
+  bool viewed = 2;
+  string bundle_id = 3;
+}
+
+message Offers {
+  repeated Offer offers = 1;
+}
+
+message OfferBaseInfo {
+  string id = 1;
+  string bundle_id = 2;
+}
+
+message RedeemRequest {
+  repeated OfferBaseInfo info = 1;
+}
+
+message ResultInfo {
+  string offer_id = 1;
+  int32 code = 2;
+  Status status = 3;
+  string bundle_id = 4;
+}
+
+message Result {
+  repeated ResultInfo info = 1;
+  repeated OfferBaseInfo removed_offers = 2;
+}
+
+message ViewedOffers {
+  repeated string bundle_ids = 1;
+}
+
+message RevokedOffers {
+  repeated OfferBaseInfo revoked_offers = 1;
+}
+
+message TestDevice {
+  string model_id = 1;
+  uint32 extended_model_id = 2;
+  string device_serial_number = 3;
+  uint64 first_connect_time = 4;
+}
+
+message TestOffers {
+  repeated TestOffers.TestOffer offers = 1;
+  message TestOffer {
+    TestDevice device = 1;
+    Offer offer = 2;
+  }
+}
+
+message Promotion {
+  int32 id = 1;
+  string name = 2;
+  string title = 3;
+  string summary = 4;
+  string description = 5;
+  string code = 6;
+  Promotion.Availability availability = 7;
+  string detail = 8;
+  enum Availability {
+    AVAILABLE = 0;
+    NOT_AVAILABLE = 1;
+    NOT_LOGGED_IN = 2;
+    REQUEST_FAILED = 3;
+    INVALID_REQUEST = 4;
+    NOT_READY = 5;
+  }
+}
+
+enum OfferType {
+  GENERIC = 0;
+  CLAIMED = 1;
+  AVAILABLE = 2;
+}
+
+enum Status {
+  SUCCESS = 0;
+  CLIENT_ERROR = 1;
+  SERVER_ERROR = 2;
+}

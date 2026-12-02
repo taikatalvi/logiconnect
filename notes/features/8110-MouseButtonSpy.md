@@ -55,3 +55,9 @@ A 16-bit value is read from offset 0 (big-endian) — the button state; a
 | Event number | Payload | Event |
 |---|---|---|
 | 0 | offset 0, 2 bytes, big-endian (button state) | `Report::onButtonReport` |
+
+## Agent usage (2026-12 review)
+
+No class of the agent's higher layer (`logi::devices::*`) wraps this feature (no `feature_8110*` /
+`devio_feature_8110*` symbol, no log string, no caller outside the devio class) [code]. The remaining
+[?] cannot be resolved from the agent's code.

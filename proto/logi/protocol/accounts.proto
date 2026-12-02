@@ -1,0 +1,79 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/accounts.proto
+syntax = "proto3";
+
+package logi.protocol.accounts;
+
+import "logi/common_protocol/message.proto";
+
+message UserClaims {
+  string email = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string picture_url = 4;
+  string phone_number = 5;
+}
+
+message UserInfoUpdated {
+  UserInfoUpdated.AccountsEventType type = 1;
+  .logi.protocol.Result.Code result = 2;
+  enum AccountsEventType {
+    LOGIN = 0;
+    LOGOUT = 1;
+    REFRESH = 2;
+  }
+}
+
+message Config {
+  optional Config.ServerConfigType server_config_type = 1;
+  optional int32 email_analytics_report_timeout_sec = 2;
+  optional string device_recommendation_url = 3;
+  optional string base_marketplace_url = 4;
+  enum ServerConfigType {
+    STAGE = 0;
+    PROD = 1;
+  }
+}
+
+message PkceServerResponse {
+  string code = 1;
+  string state = 2;
+  optional string redirect_uri = 3;
+}
+
+message LogidPkceServerRequest {
+  string url = 1;
+  bool is_native = 2;
+}
+
+message EmailSubscription {
+  EmailSubscription.EmailSubscriptionStateType state = 1;
+  enum EmailSubscriptionStateType {
+    INVALID = 0;
+    ON = 1;
+    OFF = 2;
+    UNKNOWN = 3;
+  }
+}
+
+message EmailRegistrationStatus {
+  EmailRegistrationStatus.EmailRegistrationStatusType status = 1;
+  optional UserClaims identity = 2;
+  enum EmailRegistrationStatusType {
+    SUCCESS = 0;
+    TIMEOUT_ERROR = 1;
+  }
+}
+
+message LoginResponse {
+  optional string url = 1;
+  optional bool isCN = 2;
+}
+
+message LogoutRequest {
+  optional string redirectTo = 1;
+}
+
+message CnIdaasStatus {
+  bool enabled = 1;
+  string env = 2;
+}

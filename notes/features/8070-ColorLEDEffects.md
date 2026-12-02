@@ -21,7 +21,7 @@ Response (non-zero, otherwise errcode=2):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | zoneCount [?] | — |
+| 0 | 1 | zoneCount (loop bound of enumerateZones) [code] | — |
 | 1 | 2 | nvCapability | big-endian |
 | 3 | 2 | extCapability | big-endian |
 
@@ -39,8 +39,8 @@ Response (requires at least 5 bytes; resp[0] must match zoneIndex, otherwise err
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 1 | zoneIndex (echo) | — |
-| 1 | 2 | fieldA [?] | big-endian |
-| 3 | 1 | fieldB [?] | — |
+| 1 | 2 | zone location (`ZoneItem.location`, matched against `ZoneLocation` by SetZoneEffect) [code] | big-endian |
+| 3 | 1 | effect count of the zone (loop bound for GetZoneEffectInfo in enumerateZones) [code] | — |
 | 4 | 1 | fieldC [?] | — |
 
 ## Function 2 — GetZoneEffectInfo
@@ -57,7 +57,7 @@ Response (requires at least 4 bytes):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 2 | 2 | effectId [?] | big-endian |
+| 2 | 2 | effectId (matched against `EffectId` by SetZoneEffect/SetEffect) [code] | big-endian |
 | 4 | 2 | fieldB [?] | big-endian |
 | 6 | 2 | fieldC [?] | big-endian |
 
@@ -275,3 +275,12 @@ Indirect data about the descriptor (the only thing parsed in the feature's code)
  resp[2..], **no more than 10 bytes** (`if (9 < len) len = 10`). That is, the descriptor is ≤10 bytes.
 - `GetCurrentColor` (function 12): the zone color is handed out as raw `r,g,b` (resp[1..3], without byteswap).
  This confirms: colors are raw r/g/b bytes, but their position inside the descriptor is not named in the code.
+
+## Agent usage (2026-12)
+
+The agent's higher layer never looks this feature up: the only machine-code reference to the
+`typeinfo` of `devio::IFeature8070ColorLEDEffects` is in the static initializer of the class itself, and there is
+no `IIDevice::feature<devio::IFeature8070ColorLEDEffects>` instantiation (that template exists only for
+1300, 1981, 1982, 1983 and 1990 among the lighting features) [asm]. The effect IDs are device-reported u16 values; the agent has no table that names them. So in this macOS build no
+setting/JSON/protobuf value is translated into this feature's calls, and the remaining `[?]`
+cannot be resolved from the agent's usage. See `../10-lighting-mapping.md`.

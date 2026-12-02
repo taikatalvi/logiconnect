@@ -51,3 +51,9 @@ Synchronous call `+0x18`, func 3. No parameters. The response is not decoded.
 ## Notifications
 
 None (`onFeatureReport`/`onUnexpectedResponse` are absent from the class).
+
+## Agent usage (2026-12 review)
+
+No class of the agent's higher layer (`logi::devices::*`) wraps this feature (no `feature_4522*` /
+`devio_feature_4522*` symbol, no log string, no caller outside the devio class) [code]. The remaining
+[?] cannot be resolved from the agent's code.

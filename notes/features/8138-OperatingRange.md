@@ -13,9 +13,9 @@ Response:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | field 1 — lower bound of the range (by its use in `setOperatingRange`: minimum [?]) | big-endian |
-| 2 | 2 | field 2 — upper bound of the range (by its use in `setOperatingRange`: maximum [?]) | big-endian |
-| 4 | 2 | field 3 (no name in the code) | big-endian |
+| 0 | 2 | `min` — lower bound of the range; `setOperatingRange` @ 1004a313c rejects `value < min` (`cmp`/`b.hi` on the first out-parameter) [asm] | big-endian |
+| 2 | 2 | `max` — upper bound of the range; `setOperatingRange` rejects `value > max` (`cmp`/`b.lo` on the second out-parameter) [asm] | big-endian |
+| 4 | 2 | field 3 (no name in the code; `setOperatingRange` passes `nullptr` for it, so the pointer is optional) [asm] | big-endian |
 
 ## Function 1 — getOperatingRange
 
@@ -44,8 +44,8 @@ Response is not decoded.
 
 ### onFeatureReport(event, data) @ 1004a270c
 
-Only the event with number 0 is handled (when `param_1 != 0` it returns). At least 2 bytes are required. The first 2 bytes are read with a byte swap and `IIFeature8138OperatingRange::Event` is published (the string in the code is `feature8138OperatingRange::repor…`).
+Only the event with number 0 is handled (when `param_1 != 0` it returns). At least 2 bytes are required. The first 2 bytes are read with a byte swap and `IIFeature8138OperatingRange::Event` is published (full trace string `feature8138OperatingRange::report::operatingRangeUpdated`; handler signature `Event::*(unsigned short)`) [code].
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | bytes 0–1 (no field name in the code) | big-endian |
+| 0 | 2 | new `operatingRange` value (operatingRangeUpdated) [code] | big-endian |

@@ -28,14 +28,20 @@ Response (minimum 6 bytes required):
 
 | Offset | Size | Field | Order |
 |---|---|---|---|
-| 0 | 1 | type | — |
-| 1 | 1 | [?] | — |
-| 2 | 1 | [?] | — |
-| 3 | 2 | capabilities | big-endian |
-| 5 | 1 | nvCapabilities | — |
+| 0 | 1 | ledIndex (echo; printed as `LED[%d]`, and the agent uses it as the `ledIndex` of SetLEDState) [asm] | — |
+| 1 | 1 | type (LEDType): 1=Battery, 2=DPI, 3=Profile, 4=Logo, 5=Cosmetic [asm] | — |
+| 2 | 1 | physicalLEDs [asm] | — |
+| 3 | 2 | capabilities (bit mask, see below) | big-endian |
+| 5 | 1 | nvCapabilities: 1=AlwaysOff, 2=AlwaysOn, 3=None, 4=OnThenOff [asm] | — |
 
 Trace string: `LED[%d]: type=%s physicalLEDs=%d capabilities=( %s) nvCapabilities=%s`.
-The `physicalLEDs` field is either byte 1 or byte 2, not unambiguously visible from the code [?].
+The trace arguments are, in order: `LEDInfo+0` (byte 0), the name table indexed by byte 1 − 1,
+`LEDInfo+8` (byte 2), `LEDCapabilityToString(bytes 3–4)`, the name table indexed by byte 5 − 1 [asm].
+So `physicalLEDs` is byte 2, and `type` is byte 1 (not byte 0).
+
+LEDCapability / LED state bits (from `LEDCapabilityToString` @ 100321dc4 and `LEDStateToString`
+@ 10032385c) [asm]: 0x01=Off, 0x02=On, 0x04=Blink, 0x08=Traveling, 0x10=RampUp, 0x20=RampDown,
+0x40=HeartBeat, 0x80=Breathing. The capability word is a mask of these bits; a state is one bit.
 
 ## Function 2 — HasSWControl
 
@@ -90,9 +96,9 @@ Request (9-byte buffer; identical for the synchronous and asynchronous variants)
 |---|---|---|---|
 | 0 | 1 | ledIndex | — |
 | 1 | 2 | LEDCapability (mode) | big-endian |
-| 3 | 2 | param1 [?] | big-endian |
-| 5 | 2 | param2 [?] | big-endian |
-| 7 | 2 | param3 [?] | big-endian |
+| 3 | 2 | param1 [?] (the agent sends 0) | big-endian |
+| 5 | 2 | param2 [?] (the agent sends 0) | big-endian |
+| 7 | 2 | param3 [?] (the agent sends 0) | big-endian |
 
 Signature: `SetLEDState(int index, LEDCapability, int, int, int, bool force)`. The `force` flag in
 the synchronous method selects the path: `false` — slot `+0x18`, `true` — slot `+0x38` (asynchronously).
@@ -130,3 +136,13 @@ Response: not parsed.
 ## Notifications
 
 There is no `onFeatureReport` in this class.
+
+## Agent usage (2026-12)
+
+`logi::devices::feature_1300_led_control` [asm]:
+- constructor @ 1009b9058: GetLEDCount, then GetLEDInfo for each LED; the first LED whose `type`
+  (byte 1) is 2 (DPI) is remembered — its byte 0 is stored as the DPI LED index.
+- `set_dpi_led_state(bool on)` @ 1009b9800: `SetLEDState(dpiIndex, on ? 0x02 (On) : 0x01 (Off), 0, 0, 0, false)`;
+  skipped when no DPI LED was found.
+- `set_sw_control(bool)` @ 1009b9568 → SetSWControl (function 3).
+The UI-side trigger of `set_dpi_led_state` was not traced [?] (string `dpi_lighting_off` exists).

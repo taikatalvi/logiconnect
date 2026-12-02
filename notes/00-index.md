@@ -8,6 +8,12 @@ Reference documents:
 - [01-transport.md](01-transport.md) — HID++ 2.0 packet format
 - [03-transport-deep.md](03-transport-deep.md) — protocol/interface enums, probe_protocol, Centurion and BLE
 - [08-transport-enums.md](08-transport-enums.md) — BusType/ProtocolType/DeviceType tables, VLP probe, HID usage page → report ID → interface
+- [09-transport-tail.md](09-transport-tail.md) — VLP send/reassembly, Centurion framing, BLEpp, BLE unpair detection
+- [10-lighting-mapping.md](10-lighting-mapping.md) — backlight/LED settings → HID++ bytes, effect values
+- [11-buttons-mapping.md](11-buttons-mapping.md) — button assignment/divert flow, button → CID, gestures, crown
+- [12-pointer-mapping.md](12-pointer-mapping.md) — pointer speed → DPI, haptics waveforms
+- [13-receiver-pairing.md](13-receiver-pairing.md) — receiver enumeration, Unifying and Bolt pairing
+- [14-core-battery-dfu.md](14-core-battery-dfu.md) — battery status, feature flags, DFU sequence
 - [02-feature-functions.md](02-feature-functions.md) — table of function numbers for all features
 - [hidpp10.md](hidpp10.md) — HID++ 1.0 (receiver registers, pairing, DFU) with the allowed headers
 - [04-ui-mapping.md](04-ui-mapping.md) — mapping of Electron UI settings to features, IPC

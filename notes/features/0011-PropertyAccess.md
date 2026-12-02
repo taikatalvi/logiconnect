@@ -23,12 +23,18 @@ Response (at least 3 bytes required, otherwise error code 2 and returns false):
 | 0 | 1 | flags: bit 2 → 1st `bool&`, bit 1 → 2nd `bool&`, bit 0 → 3rd `bool&` | — |
 | 1 | 2 | 4th output parameter `unsigned short&` — property size in bytes (this is how `readProperty(Byte, vector&)` uses it) | big-endian |
 
-The flag names are not visible in `getPropertyInfo` itself. From how
-`readProperty(Byte, vector&)` checks them (error texts), it comes out [?]:
+The flag names are not visible in `getPropertyInfo` itself. `readProperty(Byte, vector&)`
+(@ 0x1002f6490) checks them in this order with these error texts [code]:
 
-- bit 0 = 0 → "The property is not supported";
-- bit 1 = 0 → "The property is not present";
-- bit 2 ≠ 0 → "The property is corrupted".
+| Bit | Meaning | readProperty check |
+|---|---|---|
+| 0 | supported | 0 → "The property is not supported" |
+| 1 | present | 0 → "The property is not present" |
+| 2 | corrupted | 1 → "The property is corrupted" |
+
+Only when supported = 1, present = 1, corrupted = 0 does it call `selectProperty(id, 0)` and
+then function 2 repeatedly, appending `min(16, remaining)` bytes from each response until the
+size from bytes 1–2 is consumed [code]. Each failure sets error code 1.
 
 ## Function 1 — selectProperty
 

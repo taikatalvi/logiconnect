@@ -13,12 +13,14 @@ Response (minimum 16 bytes, the first 3 are actually read):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | bit 0 — some flag (`byte0 & 1`) [?] | — |
-| 1 | 1 | byte, packed into bits 24–31 of the resulting word [?] | — |
-| 2 | 1 | byte, packed into bits 16–23 of the resulting word [?] | — |
+| 0 | 1 | bit 0 — customizable timeout supported | — |
+| 1 | 2 | default timeout (`word >> 16` = `byte1 << 8 \| byte2`) | big-endian |
 
 The result is placed into a single 32-bit state field as `(byte0 & 1) | (byte1 << 24) | (byte2 << 16)`.
-The field names are not visible in the code (there are no trace strings) [?].
+Names [asm]: the DFU driver `logi::dfu::BdfuDevioDevice` (@ 0x10176d184 ff.) stores `word & 1` at
+`+0x268` and `word >> 16` at `+0x26c` and logs them with
+`BDFU Capabilities for %#x: Customizable Timeout: %d, Default Timeout: %d, ...`. The unit of the
+timeout is not visible [?].
 
 ## Function 1 — SetUserIdleThreshold
 
@@ -26,14 +28,18 @@ Request (3-byte buffer, `operator_new(3)`):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | parameter from `SetUserIdleThresholdParameters+0` [?] | — |
-| 1 | 2 | 16-bit value from `parameters+2` (threshold?) [?] | big-endian |
+| 0 | 1 | `SetUserIdleThresholdParameters+0` — enable; the DFU driver always sets 1 [asm] | — |
+| 1 | 2 | `parameters+2` — idle threshold; the DFU driver sends its own value (`+0x41c`) only when "customizable timeout" is supported, otherwise 0 [asm] | big-endian |
+
+(`BdfuDevioDevice::StartUserActivityMonitor` @ 0x10176d5a0: `strb #1, [sp+0xc4]`,
+`strh 0, [sp+0xc6]`, then `if (+0x268) strh (+0x41c), [sp+0xc6]`.) The name "enable" is
+descriptive; the threshold unit is not visible [?].
 
 Response (minimum 16 bytes, the first 2 are read):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | 16-bit value (echo of the threshold?) [?] | big-endian |
+| 0 | 2 | 16-bit value (probably the applied threshold; the DFU driver does not use it) [?] | big-endian |
 
 The byte at offset 0 is placed in the high byte of the 16-bit field, byte 1 — in the low byte (`CONCAT11(byte0, byte1)`).
 
@@ -45,9 +51,11 @@ Response: parsing is identical to function 0 (minimum 16 bytes, bytes 0–2 are 
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | bit 0 — flag (`byte0 & 1`) [?] | — |
-| 1 | 1 | bits 24–31 of the resulting word [?] | — |
-| 2 | 1 | bits 16–23 of the resulting word [?] | — |
+| 0 | 1 | bit 0 — user monitoring enabled | — |
+| 1 | 2 | idle time elapsed (`word >> 16`) | big-endian |
+
+Names [asm]: `BdfuDevioDevice::GetUserActivityMonitorStatus` continuation (@ 0x101783a38) logs
+`word & 1` with "User monitoring enabled: %s" and `word >> 16` with "Idle time elapsed: %d".
 
 ## Notifications — onFeatureReport
 
@@ -56,4 +64,9 @@ The event number is not checked separately — the handler immediately treats th
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | report payload (purpose not named) [?] | big-endian |
+| 0 | 2 | idle value: nonzero = user idle | big-endian |
+
+The subscriber callback is `IFeature1701UserActivityMonitoring::Report::onUserIdle`.
+`BdfuDevioDevice::onUserIdle` (@ 0x101772348) sets its "user idle" flag (`+0x32a`) to
+`value != 0` and calls `ControlBdfu()` [asm] — the DFU driver uses this to start a deferred
+update while the user is idle.

@@ -327,3 +327,15 @@ dx/dy/"divert field" are absent in the code — `[?]`.
  the table assigns `IsEnabled` to function 2 (and marks it
  asynchronous). In the code the synchronous `IsEnabled` uses function **1**,
  and function 2 is `EnableNow` (set). There is no asynchronous `IsEnabled` in the class.
+
+## Agent usage: GestureId → CID and index lookup (2026-12 review)
+
+- `devio_feature_6501::get_control_id(GestureId)` @ 0x100928478 (also used by `devio_feature_x6501`)
+  maps device gesture IDs to 0x1B04 control IDs [asm]: 0x2762 → CID 0x52, 0x27D3 → CID 0xC3,
+  0x27D4 → CID 0xC4, anything else → 0. These are the gestures that the agent treats like buttons
+  (`feature_x1b04_special_keys::on_x6501_gesture_key_event`).
+- `devio_feature_x6501::get_index(GestureId)` @ 0x100978960 calls `GetGestureInfo(i)` for
+  i = 0, 1, … until the info's id field equals the requested GestureId; the gesture index used by
+  the enable/divert bitmaps is that `i` [asm].
+- When a 0x6501 gesture is relied on (`set_rely_on_6501_gesture_event(true)`), 0x1B04 does not divert
+  raw XY for the same control (see `../11-buttons-mapping.md` section 3.3).

@@ -67,8 +67,9 @@ std::optional<HidReport> hidReportForUsage(uint16_t usagePage, uint16_t usage) {
     return std::nullopt;
 }
 
-uint8_t reportIdForCommand(FeatureProtocol proto, int packetLength) {
-    if (proto == FeatureProtocol::VLP) return 0x13;
+uint8_t reportIdForCommand(FeatureProtocol proto, int packetLength, DeviceInterface vlpIface) {
+    if (proto == FeatureProtocol::VLP)
+        return vlpIface == DeviceInterface::ExtendedVLP ? 0x14 : 0x13;
     return packetLength > 7 ? 0x11 : 0x10;
 }
 

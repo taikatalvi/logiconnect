@@ -14,12 +14,12 @@ All function numbers for accessing properties are in `1F1F-FirmwareProperties.md
 ### setInfo(bool, bool, bool, Byte) — vtable +0xb0
 
 Fills in the property metadata:
-- arg1 → `this+0x90` (boolean flag) [?]
-- arg2 → `this+0x91` (boolean flag, readOnly?) [?]
-- arg3 → `this+0x98` (boolean flag) [?]
+- arg1 → `this+0x90` = `isReadOnly()` (getter @ 0x1003daacc) [asm]; from response byte 2 bit 1
+- arg2 → `this+0x91` = `canPersist()` (getter @ 0x1003daad4) [asm]; from response byte 1 bit 7
+- arg3 → `this+0x98`; from response byte 2 bit 0. No getter returns it; it only gates the min/max read (0 → min/max = full int32 range), so it means "min/max valid" [asm]; its own name is not visible [?]
 - arg4 (Byte): low nibble (`& 0xf`) → `this+0x94` = dataSizeInBytes; bits 4–6 (`>>4 & 7`): value 0 → int32 (`this+0x9b=1`), value 1 → float (`this+0xa8=1`).
 
-(When called from `GetInfo`, only 3 boolean arguments are visible in the code; the fourth type/size byte is not visible in the call code [?].)
+(When called from `GetInfo`, the fourth argument is response byte 1 as a whole [asm, 0x1003d9aac].)
 
 ### getCurrMinMaxFromBuffer(vector) — vtable +0xb8
 
@@ -53,7 +53,7 @@ of `FirmwareProperties` to compute the record step.
 
 ## Other accessors (trivial getters/setters for fields)
 
-- `index` `+0x18` → `this+0x8c` (short) [?]
+- `index()` (vtable slot `+0x18`, @ 0x1003daa98) → `this+0x70` (uint32), the second constructor argument [asm]
 - `name`, `setName` `+0xa8`
 - `isReadOnly`, `canPersist`, `subscribed`
 - `isInt32` → `this+0x9b`, `isFloat` → `this+0xa8`
@@ -69,5 +69,6 @@ through `Producer` (`this+8`) after the property value has been updated (usually
 
 ## Not decoded
 
-- The purpose of the three boolean flags from `setInfo` (arg1/arg2/arg3) [?].
-- The exact source of the data type/size byte (the fourth argument of `setInfo`) [?].
+- The own name of the `setInfo` arg3 flag (behaviour: "min/max valid").
+
+Resolved: arg1 = `isReadOnly`, arg2 = `canPersist`, arg4 = response byte 1 of `GetInfo`.

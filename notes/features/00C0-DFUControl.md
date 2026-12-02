@@ -21,7 +21,7 @@ Response: the response buffer is accepted, but not a single byte is read.
 There is no `onFeatureReport` in the class. There is `onUnexpectedResponse(func, swid, data)`: it writes the trace
 string `onUnexpectedResponse(func=%d, swid=0x%x)` and passes to the subscribers of
 `IIFeature00c0DFUControl::ConfigReport` the function number and a copy of the response bytes in full, without parsing
-the fields. The subscriber method name in the string is truncated (`IFeature00c0DFUControl::ConfigRe…t`) [?].
+the fields. The subscriber method is `IFeature00c0DFUControl::ConfigReport::onCookieSet` (full name from the string table).
 
 ## Not decoded
 

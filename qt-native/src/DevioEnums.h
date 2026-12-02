@@ -57,8 +57,10 @@ struct HidReport {
 // Returns nothing for collections that are not HID++.
 std::optional<HidReport> hidReportForUsage(uint16_t usagePage, uint16_t usage);
 
-// Report ID used for an outgoing feature command: VLP features use 0x13, the rest
-// use 0x10 and switch to 0x11 once the packet is longer than 7 bytes.
-uint8_t reportIdForCommand(FeatureProtocol proto, int packetLength);
+// Report ID used for an outgoing feature command: VLP features use 0x13 on a
+// NormalVLP interface and 0x14 on an ExtendedVLP one; the rest use 0x10 and switch
+// to 0x11 once the packet is longer than 7 bytes.
+uint8_t reportIdForCommand(FeatureProtocol proto, int packetLength,
+                           DeviceInterface vlpIface = DeviceInterface::NormalVLP);
 
 } // namespace devio

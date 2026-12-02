@@ -119,3 +119,11 @@ marked `?` in notes/02 are service methods (see below).
  `ensureWirelessNotificationsEnabled`, `_updateInternalFlags`,
  `updateHidppReportingByFlags` — orchestration and access to receiver registers (HID++ 1.0),
  not 0x1895 feature functions; the wire format of feature packets does not apply to them, not decoded.
+
+## Relation to HID++ 1.0 receiver registers [?]
+
+By analogy only (no consumer confirms the field names): function 1 getConnectionState looks like
+the HID++ 1.0 register 0x02 read (connected devices, remaining slots), function 2
+fakeDeviceArrival like the register 0x02 write `0x02`, and event 1 like the 0x41 device-connection
+notification (low nibble of `info` = device type, bit 6 = link not established). See
+`notes/13-receiver-pairing.md`.

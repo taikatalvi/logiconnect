@@ -12,16 +12,22 @@ Request (`operator_new(1)`):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | input Byte (`*param_1`); its purpose is not visible in the code [?] | — |
+| 0 | 1 | host index (`*param_1`) | — |
+
+The agent (`devio_feature_40a3::feature::get_state(short host, FnInversion_Key&)` @ 0x100908610) passes the
+host index (current host if negative; must be below the host count) [asm].
 
 Response (at least 4 bytes required):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | Byte → `param_1` | — |
-| 1 | 1 | bool → `param_2` (`!= 0`) | — |
-| 2 | 1 | bool → `param_3` (`!= 0`) | — |
-| 3 | 1 | → `param_4` (uint), read only if the pointer is non-null | — |
+| 0 | 1 | host index → `param_1` → `FnInversion.Key.index` | — |
+| 1 | 1 | state → `param_2` → `FnInversion.Key.state` | — |
+| 2 | 1 | default state → `param_3` → `FnInversion.Info.default_state` | — |
+| 3 | 1 | lock → `param_4` (uint) → `FnInversion.Info.lock` | — |
+
+Mapping into the protobuf message (`FnInversion.Key {index, state, info {default_state, lock}}`) [asm @ 0x100908610].
+The agent special-cases the model signature `signature-k848-8c362` when filling `state` [asm; effect not analysed].
 
 ## Function 1 — SetGlobalFnInversion
 
@@ -38,14 +44,14 @@ Response: the data is not read, only the length is checked (> 3 bytes, i.e. at l
 
 ## Notifications — `onFeatureReport(num, data)`
 
-`num` (int) — the event number; it is not checked against a value in the code [?]. At least 4 bytes required.
+`num` (int) — the event number; it is not checked against a value in the code. At least 4 bytes required.
 The layout matches the response of function 0:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | Byte | — |
-| 1 | 1 | bool (`!= 0`) | — |
-| 2 | 1 | bool (`!= 0`) | — |
-| 3 | 1 | uint | — |
+| 0 | 1 | host index | — |
+| 1 | 1 | state (`!= 0`) | — |
+| 2 | 1 | default state (`!= 0`) | — |
+| 3 | 1 | lock | — |
 
 The event `IIFeature40A3FnInversion::Report` is generated.

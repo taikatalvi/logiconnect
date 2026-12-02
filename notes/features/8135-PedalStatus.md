@@ -20,7 +20,7 @@ Response — a list of variable-length records:
 
 Each `PortInfo` record is 2 bytes; both bytes are copied as separate fields without a byte swap.
 Minimum length check: the response buffer must be at least `count·2 + 1` bytes.
-There are no trace strings with field names in the code [?].
+There are no trace strings with field names for 0x8135 in the agent's code (string table checked; only the class/RTTI names exist), and no higher-level code consumes `PortInfo` [code]. The field names remain unknown.
 
 ## Notifications
 

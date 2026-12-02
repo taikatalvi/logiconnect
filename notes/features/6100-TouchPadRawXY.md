@@ -12,21 +12,23 @@ Response (at least 16 bytes required, `touchPadInfo_s`):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | field A [?] | big-endian |
-| 2 | 2 | field B [?] | big-endian |
-| 4 | 1 | field C [?] | — |
-| 5 | 1 | field D [?] | — |
-| 6 | 1 | field E [?] | — |
-| 7 | 1 | field F [?] | — |
-| 8 | 1 | field G [?] | — |
-| 9 | 1 | flag H (bit 0) [?] | — |
-| 12 | 1 | field I [?] | — |
-| 13 | 2 | field J [?] | big-endian |
-| 15 | 1 | field K [?] | — |
+| 0 | 2 | field A → `TouchDeviceInfo[0]` (likely X extent) [?] | big-endian |
+| 2 | 2 | field B → `TouchDeviceInfo[1]` (likely Y extent) [?] | big-endian |
+| 4 | 1 | field C — not used by the agent [?] | — |
+| 5 | 1 | field D — not used by the agent [?] | — |
+| 6 | 1 | field E — not used by the agent [?] | — |
+| 7 | 1 | field F → `TouchDeviceInfo[5]` [?] | — |
+| 8 | 1 | field G → `TouchDeviceInfo[4]` via map {1→1, 2→4, 3→3, 4→2}; other values throw `map::at` (likely origin/orientation) [?] | — |
+| 9 | 1 | flag H (bit 0) — not used by the agent [?] | — |
+| 12 | 1 | field I — not used by the agent [?] | — |
+| 13 | 2 | field J → `TouchDeviceInfo[2]` and `[3]` (same value twice; likely resolution X/Y) [?] | big-endian |
+| 15 | 1 | field K — not used by the agent [?] | — |
 
-Field names are absent in the code (no trace strings); they are marked [?]. Bytes 10–11
-are not read. The two 16-bit fields at the start and field J are read with byte swapping
-(big-endian).
+Struct `touchPadInfo_s`: +0 = A, +2 = B, +4..+8 = C..G, +9 = H, +0xa = I, +0xc = J, +0xe = K.
+Bytes 10–11 are not read. The only consumer is `GestureEngineAdapter::set_touch_pad_info`
+@ 0x1014e607c, which builds `TouchDeviceInfo {A, B, J, J, map(G), F, -1}` and passes it to
+`GestureEngine::SetTouchDeviceInfo` [asm]. `TouchDeviceInfo` field names are not present in the
+agent, so the semantic names above remain [?].
 
 ## Function 1 — GetRawReportState
 
@@ -98,8 +100,12 @@ Forms a `Report` into which it places only the function number of the unexpected
 The payload is exactly 16 bytes (indices 0–15 of the `data` vector). Fully decoded
 from the `onFeatureReport` code @ 10042c334; field names are absent in the code (no trace
 strings, the target is fields of the `Report` structure without symbols), so all semantic
-names are marked `[?]`. In parentheses the offset in the `Report` object (`local_88`) is given
-to link the row to a specific `store`.
+names are now bound from the consumer `logi::devices::devio_feature_6100::onDualXYData(DualXYData)`
+@ 0x10091aed8, whose log prints the `DualXYData` members in order:
+`timeStamp, finger1(x, y, width, height, fingerId), finger2(x, y, width, height, fingerId),
+endOfFrame, button, numFingers` [asm]. `DualXYData` starts at `Report`+0x18, so a member at
+`DualXYData+N` is the `Report` offset `N+0x18` given in parentheses below. Fields not printed by
+that log stay `[?]`.
 
 ### Dependence on `rawReportState` (this+0x1b8)
 
@@ -119,29 +125,29 @@ General coordinate formula (high byte first, two's complement):
 
 | Offset (byte.bit) | Size | Field | Sign | Byte order | Dependence |
 |---|---|---|---|---|---|
-| 0–1 | 16 bits | report header/counter `[?]` (+0x18) | unsigned | big-endian | — |
-| 2.7–2.6 | 2 bits | field `[?]` (+0x1c) | unsigned | — | — |
-| 2.5 | 1 bit | flag `[?]` (+0x28) | — | — | only when `state != 0x41` (at 0x41 — part of X1) |
-| 2.{4..0 \| 5..0} + 3 | 13/14 bits | X of point 1 (+0x24) | signed | big-endian (byte 2 high, byte 3 low) | 14 bits when `state==0x41`, otherwise 13 |
-| 4.7–4.6 | 2 bits | field `[?]` (+0x20) | unsigned | — | — |
-| 4.5 | 1 bit | flag `[?]` (+0x30) | — | — | only when `state != 0x41` |
-| 4.{…} + 5 | 13/14 bits | Y of point 1 (+0x2c) | signed | big-endian (byte 4 high, byte 5 low) | same as X1 |
-| 6 | 8 bits | field `[?]` (+0x34) | unsigned | — | — |
-| 7 | 8 bits | field `[?]` (+0x38) | unsigned | — | — |
-| 8.7–8.4 | 4 bits | field `[?]` (+0x3c, high nibble of byte 8) | unsigned | — | — |
-| 8.0 | 1 bit | flag `[?]` (+0x64) | — | — | — |
-| 8.1 | 1 bit | flag `[?]` (+0x65) | — | — | — |
-| 8.2 | 1 bit | flag `[?]` (+0x66) | — | — | — |
-| 8.3 | 1 bit | flag `[?]` (+0x67) | — | — | — |
-| 9.7–9.6 | 2 bits | field `[?]` (+0x40, high 2 bits of byte 9) | unsigned | — | — |
-| 9.5 | 1 bit | flag `[?]` (+0x4c) | — | — | only when `state != 0x41` |
-| 9.{…} + 10 | 13/14 bits | X of point 2 (+0x48) | signed | big-endian (byte 9 high, byte 10 low) | same as X1 |
-| 11.7–11.6 | 2 bits | field `[?]` (+0x44) | unsigned | — | — |
-| 11.{…} + 12 | 13/14 bits | Y of point 2 (+0x50) | signed | big-endian (byte 11 high, byte 12 low) | same as X1 |
-| 13 | 8 bits | field `[?]` (+0x58) | unsigned | — | — |
-| 14 | 8 bits | field `[?]` (+0x5c) | unsigned | — | — |
-| 15.7–15.4 | 4 bits | field `[?]` (+0x60, high nibble of byte 15) | unsigned | — | — |
-| 15.3–15.0 | 4 bits | field `[?]` (+0x68, low nibble of byte 15) | unsigned | — | — |
+| 0–1 | 16 bits | timeStamp (+0x18) | unsigned | big-endian | — |
+| 2.7–2.6 | 2 bits | 2-bit field (byte 2), not logged `[?]` (+0x1c) | unsigned | — | — |
+| 2.5 | 1 bit | finger 1 X flag, not logged `[?]` (+0x28) | — | — | only when `state != 0x41` (at 0x41 — part of X1) |
+| 2.{4..0 \| 5..0} + 3 | 13/14 bits | finger1.x (+0x24) | signed | big-endian (byte 2 high, byte 3 low) | 14 bits when `state==0x41`, otherwise 13 |
+| 4.7–4.6 | 2 bits | 2-bit field (byte 4), not logged `[?]` (+0x20) | unsigned | — | — |
+| 4.5 | 1 bit | finger 1 Y flag, not logged `[?]` (+0x30) | — | — | only when `state != 0x41` |
+| 4.{…} + 5 | 13/14 bits | finger1.y (+0x2c) | signed | big-endian (byte 4 high, byte 5 low) | same as X1 |
+| 6 | 8 bits | finger1.width (+0x34) | unsigned | — | — |
+| 7 | 8 bits | finger1.height (+0x38) | unsigned | — | — |
+| 8.7–8.4 | 4 bits | finger1.fingerId (+0x3c, high nibble of byte 8) | unsigned | — | — |
+| 8.0 | 1 bit | endOfFrame (+0x64) | — | — | — |
+| 8.1 | 1 bit | flag, not logged `[?]` (+0x65) | — | — | — |
+| 8.2 | 1 bit | button (+0x66) | — | — | — |
+| 8.3 | 1 bit | flag, not logged `[?]` (+0x67) | — | — | — |
+| 9.7–9.6 | 2 bits | 2-bit field (byte 9), not logged `[?]` (+0x40, high 2 bits of byte 9) | unsigned | — | — |
+| 9.5 | 1 bit | finger 2 X flag, not logged `[?]` (+0x4c) | — | — | only when `state != 0x41` |
+| 9.{…} + 10 | 13/14 bits | finger2.x (+0x48) | signed | big-endian (byte 9 high, byte 10 low) | same as X1 |
+| 11.7–11.6 | 2 bits | 2-bit field (byte 11), not logged `[?]` (+0x44) | unsigned | — | — |
+| 11.{…} + 12 | 13/14 bits | finger2.y (+0x50) | signed | big-endian (byte 11 high, byte 12 low) | same as X1 |
+| 13 | 8 bits | finger2.width (+0x58) | unsigned | — | — |
+| 14 | 8 bits | finger2.height (+0x5c) | unsigned | — | — |
+| 15.7–15.4 | 4 bits | finger2.fingerId (+0x60, high nibble of byte 15) | unsigned | — | — |
+| 15.3–15.0 | 4 bits | numFingers (+0x68, low nibble of byte 15) | unsigned | — | — |
 
 The structure is symmetric: point 1 uses bytes 2–5, point 2 — bytes 9–12; for both the
 high byte of X/Y contains 2 bits of "field" (bits 6–7) and — in 13-bit mode — a flag
@@ -168,6 +174,6 @@ nibble is a 4-bit field.
 
 ## Not decoded
 
-- The field names of `touchPadInfo_s` (function 0) and the field names of the `Report` of the `event_id=0` event
- — absent in the code (no structure symbols or trace strings), so they remain
- `[?]`. Cannot be recovered from the binary without symbols.
+- `touchPadInfo_s` semantic names (the consumer `TouchDeviceInfo` has no named members in the agent).
+- The 2-bit fields in the high bits of bytes 2/4/9/11, the bit-5 flags, and byte 8 bits 1 and 3 of
+  the raw frame — not printed or used by name in the agent.

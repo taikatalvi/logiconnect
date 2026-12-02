@@ -18,8 +18,11 @@ Response (at least 2 bytes required):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | flag 1 (`!= 0`) — name not established [?] | — |
-| 1 | 1 | flag 2 (`!= 0`) — name not established [?] | — |
+| 0 | 1 | current state (Fn inversion on/off) | — |
+| 1 | 1 | default state | — |
+
+Names [asm]: `feature_x40a2_fn_inversion::_get_state` @ 0x100b112d4 logs the two output bools
+as `Hardware reports state=%d, default=%d` (also `Initial hardware state: current=%d, default=%d`).
 
 ## Function 1 — SetGlobalFnInversion
 

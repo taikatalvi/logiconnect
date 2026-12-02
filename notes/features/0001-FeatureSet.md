@@ -4,17 +4,19 @@ Class: `devio::Feature0001FeatureSet` (asynchronous).
 
 Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 
-In both methods the behavior depends on the value returned by the virtual call
-`this->vtable[+0x88]` (judging by its use — the feature protocol). The special branch is value 4.
-Below it is called "protocol 4"; that it is Centurion is a guess [?].
+In both methods the behavior depends on the value returned by vtable slot `+0x88`, which is
+`devio::Feature::feature_protocol()` [asm] (from `vtable for devio::Feature0001FeatureSet`,
+address point = symbol + 0x18). The special branch is value 4 = `Centurion++` (see
+`08-transport-enums.md`). Below it is called "protocol 4". In the response parser the same
+condition is a bool captured in the closure (`closure+0xc`) [asm].
 
 ## Function 0 — GetCount
 
-The function number is taken from `notes/02-feature-functions.md`: in the code the call arguments
-of slot `+0x38` are not recovered (`(**(code **)(*in_x0 + 0x38))(&local_260)`), so in the code the
-number is not directly visible [?].
+Function number 0 [asm]: the call through slot `+0x38` (`devio::Feature::send(int, vector, ...)`)
+at 0x1002c2690 passes `w1 = 0`.
 
-Request: no parameters (the parameter vector stays empty) [?] — for the same reason.
+Request: no parameters [asm] — the parameter vector passed in `x2` is zero-initialised
+(`stp xzr, xzr, [sp,#0x90]; str xzr, [sp,#0xa0]`) and never filled.
 
 Response (at least 1 byte required; an empty response is padded to 1 byte):
 
@@ -36,7 +38,9 @@ Request (the call of `+0x38` with number 1 is visible in the code):
 | 0 | 1 | featureIndex |
 
 With protocol 4, before sending, the cache is examined under a mutex (a tree at `this+0xf8`,
-key — the feature index); what happens on a hit was not read [?].
+key — the feature index). On a hit no command is sent: the cached record (featureID, the four
+flag bytes, version) is copied into a new promise, which is made ready immediately, and its future
+is returned [code].
 
 Response, normal case (protocol not 4; a response shorter than 5 bytes is padded to 5):
 
@@ -62,10 +66,20 @@ Bit 4 is read only with protocol 4, otherwise the attribute is always 0.
 Trace string:
 `GetFeatureID(featureIndex, *featureID, *engineeringHidden, *swHidden, *obsolete, *profile, *version)`.
 
-Correspondence of bits to names: in the result structure, after featureID the attributes lie in the order
-bit 5, bit 6, bit 7, bit 4. If the order of the structure fields matches the order in the trace,
-then bit 5 = engineeringHidden, bit 6 = swHidden, bit 7 = obsolete, bit 4 = profile [?] —
-the code analysis did not reveal the arguments of the trace call, so this is only a matching of orders.
+Correspondence of bits to names [asm] — read from the varargs stored for the trace call at
+0x1002c7438 (`[sp]` = featureIndex, `[sp+8]` = featureID, `[sp+0x10]` = bit 5,
+`[sp+0x18]` = bit 6, `[sp+0x20]` = bit 7, `[sp+0x28]` = bit 4, `[sp+0x30]` = version):
+
+| Flags bit | Name |
+|---|---|
+| 7 | obsolete |
+| 6 | swHidden |
+| 5 | engineeringHidden |
+| 4 | profile (read only with protocol 4) |
+
+In the result structure (`+0x14c` featureID u32, `+0x150..+0x153` = bit 5, bit 6, bit 7, bit 4,
+`+0x154` version) the order is the same as in the trace. This matches the `devio::Feature`
+accessors `obsolete()`, `sw_hidden()`, `eng_hidden()`, `profile()` (vtable slots +0x50..+0x68).
 
 The synchronous wrapper `GetFeatureID(index, uint* id, bool*, bool*, bool*, uint* version, bool*)`
 (marked `?` in the number table) does not send its own command: it calls the asynchronous
@@ -78,6 +92,4 @@ There is no `onFeatureReport` in the class.
 
 ## Not decoded
 
-- The function number and the emptiness of the `GetCount` parameters are not directly visible in the code (see above).
-- The cache-hit branch in `GetFeatureId` with protocol 4.
-- The correspondence of the flag bits to the names from the trace.
+Nothing open in this note (all three earlier items resolved, see above).

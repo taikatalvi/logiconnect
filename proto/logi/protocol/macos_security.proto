@@ -1,0 +1,23 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/macos_security.proto
+syntax = "proto3";
+
+package logi.protocol.macos_security;
+
+message QueryPermission {
+  bool prompt = 1;
+}
+
+message PermissionState {
+  PermissionState.State state = 1;
+  enum State {
+    INVALID = 0;
+    UNKNOWN = 1;
+    DENIED = 2;
+    GRANTED = 3;
+  }
+}
+
+message PermissionStateChange {
+  PermissionState.State previous_state = 1;
+  PermissionState.State current_state = 2;
+}

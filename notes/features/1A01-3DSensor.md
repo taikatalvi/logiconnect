@@ -97,31 +97,37 @@ Offsets are counted from the start of the vector (`begin`), i.e. from the first 
 
 Note: the branch reads 5 fields (offsets 0…9, i.e. 10 bytes) with only 8 bytes guaranteed by the common check. The 5th field (offset 8) may be read beyond the minimum 8-byte buffer.
 
-| Offset | Size | Field | Signedness | Byte order |
+| Offset | Size | Field | Signedness (API, [code]) | Byte order |
 |---|---|---|---|---|
-| 0 | 2 | field 1 [?] | unsigned | big-endian |
-| 2 | 2 | field 2 [?] | unsigned | big-endian |
-| 4 | 2 | field 3 [?] | unsigned | big-endian |
-| 6 | 2 | field 4 [?] | unsigned | big-endian |
-| 8 | 2 | field 5 [?] | unsigned | big-endian |
+| 0 | 2 | field 1 [?] | signed (wire bytes read as u16 and swapped) | big-endian |
+| 2 | 2 | field 2 [?] | signed (wire bytes read as u16 and swapped) | big-endian |
+| 4 | 2 | field 3 [?] | signed (wire bytes read as u16 and swapped) | big-endian |
+| 6 | 2 | field 4 [?] | signed (wire bytes read as u16 and swapped) | big-endian |
+| 8 | 2 | field 5 [?] | signed (wire bytes read as u16 and swapped) | big-endian |
 
 ### Event 1 → `Notif1Report` (3 fields, 6 bytes read)
 
-| Offset | Size | Field | Signedness | Byte order |
+| Offset | Size | Field | Signedness (API, [code]) | Byte order |
 |---|---|---|---|---|
-| 0 | 2 | field 1 [?] | unsigned | big-endian |
-| 2 | 2 | field 2 [?] | unsigned | big-endian |
-| 4 | 2 | field 3 [?] | unsigned | big-endian |
+| 0 | 2 | field 1 [?] | signed (wire bytes read as u16 and swapped) | big-endian |
+| 2 | 2 | field 2 [?] | signed (wire bytes read as u16 and swapped) | big-endian |
+| 4 | 2 | field 3 [?] | signed (wire bytes read as u16 and swapped) | big-endian |
 
 ### Event 0 → `RawXYZReport` (3 fields, 6 bytes read)
 
-| Offset | Size | Field | Signedness | Byte order |
+| Offset | Size | Field | Signedness (API, [code]) | Byte order |
 |---|---|---|---|---|
-| 0 | 2 | X [?] | unsigned | big-endian |
-| 2 | 2 | Y [?] | unsigned | big-endian |
-| 4 | 2 | Z [?] | unsigned | big-endian |
+| 0 | 2 | X [?] | signed (wire bytes read as u16 and swapped) | big-endian |
+| 2 | 2 | Y [?] | signed (wire bytes read as u16 and swapped) | big-endian |
+| 4 | 2 | Z [?] | signed (wire bytes read as u16 and swapped) | big-endian |
 
 ### What is not extracted
 
 - **Purpose of fields 1–5 / X-Y-Z.** There are no trace strings with field names in the code (only report type names), so the semantics of the axes/flags cannot be recovered — marked `[?]`.
-- **Signedness at the API level.** Storage goes into the `ushort` slots of the report structure; the consumer (`Producer<…>::produce`) may interpret them as signed coordinates, but this is not visible in `onFeatureReport` itself.
+- **Signedness at the API level — resolved [code].** The report callbacks are bound as
+ `RawXYZReport::*(short, short, short)`, `Notif1Report::*(short, short, short)` and
+ `Notif2Report::*(short, short, short, short, short)` (the `std::__bind` signatures in the agent's symbols), so the
+ swapped values are delivered to subscribers as **signed** 16-bit integers. Read the wire values as big-endian `int16`.
+- **No consumer in the agent.** No higher-level `logi::devices::*` wrapper requests `IFeature1A013DSensor`, and there are
+ no strings naming 0x1A01 outside the devio class itself, so neither the request fields nor the notification fields
+ can be named from this binary. All remaining open markers in this file stay open for that reason.

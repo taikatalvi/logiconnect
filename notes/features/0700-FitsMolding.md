@@ -43,9 +43,12 @@ Response (byte 0 is read; on an empty response it is padded with a zero, no exce
 
 ## Notifications
 
-`onFeatureReport`, event 0 (`param_1 == 0`) — `Event::onMoldingHaltEvent`
-(`MoldingHaltEvent`). The payload is copied in full; byte 0 is read from it:
+`onFeatureReport` (@ 0x10051248c), event 0 (`param_1 == 0`) — `Event::onMoldingHaltEvent`
+(`Producer<MoldingHaltEvent>`). The payload is copied, **padded with zeros to at least 2 bytes**, and the
+first two bytes are loaded as one 16-bit word (raw `ldrh`, i.e. byte 0 = low byte) [asm]. The listener
+callback (@ 0x100516384) passes that 16-bit value as the single argument of the listener's first virtual
+method [asm].
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | molding halt reason/code [?] | — |
+| 0 | 2 | molding halt value (one 16-bit argument; may be a 2-byte structure). Meaning not established [?] — no consumer in the agent | little-endian |

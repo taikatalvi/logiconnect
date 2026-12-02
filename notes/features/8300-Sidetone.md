@@ -45,17 +45,24 @@ Request (`operator_new(2)`), two separate parameters `(int, int)`:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | param_1 [?] | — |
-| 1 | 1 | param_2 [?] | — |
+| 0 | 1 | first argument (low byte) [code] | — |
+| 1 | 1 | second argument (low byte) [code] | — |
 
-The names of the two bytes are not visible in the code (signature `setSidetoneMute(const int&, const int&)`), there is no trace [?]. By analogy with get, byte 0 is probably statuses [?].
+The order is confirmed (@ 0x1004a76d4: `buf[0] = (char)*param_1; buf[1] = (char)*param_2`, function 3) [code].
+The meanings stay open [?]: the signature is `setSidetoneMute(const int&, const int&)` with unnamed
+arguments, there is no trace string, and the agent has no consumer of this feature. Note that
+`getSidetoneMute` returns a single byte named `statuses`, so the setter's two bytes are not a mirror of it.
 
 ## Notifications (onFeatureReport)
 
-Event 0 (the check `param_1 != 0` discards the rest). The payload is at least 3 bytes; bytes 0, 1, 2 are read, each extended to `ushort` into a `Report` object (string `Feature8300Sidetone::Report::onS...`). The names of the three fields are not visible in the code [?].
+Event 0 (the check `param_1 != 0` discards the rest). The payload is at least 3 bytes; bytes 0, 1, 2 are read
+(@ 0x1004a77bc) and passed, in that order, as the three `unsigned int` arguments of
+`IIFeature8300Sidetone::Report::onSidetoneChangeEvent(unsigned int, unsigned int, unsigned int)` — the
+callback body @ 0x1004a9770 loads them into argument registers 1, 2, 3 [asm]. The arguments are unnamed in
+the binary and the agent has no listener, so meanings stay open [?].
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | [?] | — |
-| 1 | 1 | [?] | — |
-| 2 | 1 | [?] | — |
+| 0 | 1 | `onSidetoneChangeEvent` argument 1 [?] | — |
+| 1 | 1 | `onSidetoneChangeEvent` argument 2 [?] | — |
+| 2 | 1 | `onSidetoneChangeEvent` argument 3 [?] | — |

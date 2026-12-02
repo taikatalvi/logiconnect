@@ -13,12 +13,16 @@ qt_add_executable(mockagent src/mock_agent.cpp)
 target_link_libraries(mockagent PRIVATE Qt6::Core Qt6::Network)
 
 # --- transport enums / HID collection mapping (no Qt dependency) ---
-add_library(devioenums STATIC src/DevioEnums.cpp src/DevioEnums.h)
+add_library(devioenums STATIC src/DevioEnums.cpp src/DevioEnums.h
+                       src/HidppCodec.cpp src/HidppCodec.h)
 
 enable_testing()
 add_executable(devio_enums_test tests/devio_enums_test.cpp)
 target_link_libraries(devio_enums_test PRIVATE devioenums)
 add_test(NAME devio_enums COMMAND devio_enums_test)
+add_executable(hidpp_codec_test tests/hidpp_codec_test.cpp)
+target_link_libraries(hidpp_codec_test PRIVATE devioenums)
+add_test(NAME hidpp_codec COMMAND hidpp_codec_test)
 
 qt_add_executable(logiqt
     src/main.cpp

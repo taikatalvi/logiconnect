@@ -5,6 +5,11 @@ Class: `devio::Feature0100DeviceInfo` (asynchronous, calls via vtable slot `+0x3
 Parameter and response offsets are counted from the first byte of the parameters (byte 4 of the packet).
 There are no `xTrace` strings in this class, so the response field names are not recoverable from the code —
 the fields are described by offset, the purpose is marked `[?]`.
+No code in the agent outside this class calls its methods or reads the response structures
+`GetHardwareInfoResponse`, `GetFirmwareVersionResponse`, `GetSerialNumberResponse`,
+`GetUpTimeResponse` (checked by symbol search); the only strings are generic
+(`decoding Feature0100DeviceInfo::getHardwareInfo`, etc.). So the `[?]` fields below cannot be
+named from this binary.
 
 ## Function 0 — getHardwareInfo
 

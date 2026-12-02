@@ -64,11 +64,15 @@ Event 1 (`param_1 == 1`): assembles a `Report` from three payload bytes:
 | 1 | 1 | field [?] | — |
 | 2 | 1 | field [?] | — |
 
-Other event numbers (the `else` branch): assemble a different `Report` from two bytes — the same
-boolean flag from offset 0 and the byte at offset 1 (offset 2 is not read). The event number
-and the field names are not inferred from the code [?].
+Event 0 (`param_1 == 0`; any other event number is dropped — the `else` branch exits unless
+`param_1 == 0`) [code]: assembles a different `Report` from two bytes — the same boolean flag from offset 0
+and the byte at offset 1 (offset 2 is not read). The minimum payload length for both events is 3 bytes [code].
+
+Delivered through `Report::*(bool, Byte, Byte)` (event 1) and `Report::*(bool, Byte)` (event 0) — bound
+callback signatures in the agent's symbols [code]. There is no higher-level consumer of 0x2240 in the agent and the
+`CalibrationData` / report member names are absent from the binary, so the field names stay open.
 
 ## Not decoded
 
 - The field names of the `CalibrationData` structure.
-- `onFeatureReport`: the event field names and the event number in the second branch.
+- `onFeatureReport`: the event field names (the second branch is event 0 — resolved).

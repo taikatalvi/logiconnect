@@ -1,0 +1,58 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/multiroller.proto
+syntax = "proto3";
+
+package logi.protocol.multiroller;
+
+message MultiRollerCapabilities {
+  uint32 num_rollers = 1;
+  uint32 num_physical_rollers = 2;
+  bool apply_same_settings_to_all_rollers = 3;
+  repeated RollerCapabilities multi_roller_capabilities = 4;
+}
+
+message RollerCapabilities {
+  uint32 roller_id = 1;
+  uint32 min_speed = 2;
+  uint32 max_speed = 3;
+}
+
+message RollerMode {
+  uint32 roller_id = 1;
+  RollerMode.ReportingMode mode = 2;
+  enum ReportingMode {
+    NATIVE = 0;
+    DIVERTED = 1;
+  }
+}
+
+message RollerSettings {
+  uint32 roller_id = 1;
+  RollerSettings.Direction direction = 2;
+  uint32 current_speed = 3;
+  enum Direction {
+    NORMAL = 0;
+    INVERTED = 1;
+  }
+}
+
+message MultiRollerSettings {
+  repeated RollerSettings multi_roller_settings = 1;
+}
+
+message MultiRollerRotationEvent {
+  string device_id = 1;
+  string device_prefix = 2;
+  uint32 roller_id = 3;
+  int32 delta = 4;
+  uint64 timestamp = 5;
+}
+
+message RollerAdapter {
+  string win_adapter_card_id = 1;
+  string osx_adapter_card_id = 2;
+}
+
+message RollerAdapterOverride {
+  RollerAdapter base = 1;
+  RollerAdapter fn = 2;
+}

@@ -113,16 +113,16 @@ param_8). The same header is embedded in every `downloadEffect*` helper:
 |---|---|---|---|
 | 0 | 1 | effectId | — |
 | 1 | 1 | `EffectType` (bits 0–3) \| `ForceAxis` (bits 4–6) \| bit 7 = 0x80 if param_6 ≠ 0 | — |
-| 2 | 2 | param_7 (duration? [?]) | big-endian |
-| 4 | 2 | param_8 (start delay? [?]) | big-endian |
+| 2 | 2 | first `unsigned int` argument (`w5` in the helpers) — name not in the code [?] | big-endian |
+| 4 | 2 | second `unsigned int` argument (`w6` in the helpers) — name not in the code [?] | big-endian |
 
 The names `EffectType`, `ForceAxis` are taken from the code signatures; the meaning of the 16-bit fields (duration /
-delay) is not confirmed by the code [?].
+delay) is not confirmed by the code. Both are written as the low 16 bits of a 32-bit argument (`lsr #8` / `strb`) [asm].
 
 ## Function 2, helper — downloadEffectCondition @ 10048b400
 
 Assembles a descriptor of length 0x12 (18 bytes) and calls downloadEffect (function 2). All numeric
-fields are `float×32767` with saturation, big-endian. There are no field names in the code (arguments `param_N`) [?].
+fields are `float×32767` with saturation, big-endian. There are no field names in the code (arguments `param_N`). Argument binding [asm]: the six `float` arguments `s0..s5` map in order to offsets 6, 8, 10, 12, 14, 16; offsets 6 and 16 saturate to `[0, 0xffff]` (unsigned), 8–14 to `[-0x8000, 0x7fff]` (signed).
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
@@ -148,8 +148,8 @@ The payload layout is simple:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | N — number of force samples | — |
-| 1 | N | N force samples, one byte each (0–255 each) | — |
+| 0 | 1 | N — number of entries | — |
+| 1 | N | N one-byte values (see below) | — |
 
 The data is handed to the notification consumer as a vector of N 32-bit values: each byte
 `payload[1+i]` is zero-extended to `uint32` (`out[i] = (uint32)payload[1+i]`), the order is
@@ -165,13 +165,21 @@ dozens of `CONCAT`/`uint6` expressions and the appearance of "shuffling", but th
 - The checks `bVar3 < 8`, `bVar3 < 0x40`, `N & 0xc0`, `N & 0xf8` are the selection of block boundaries
  for the unrolling (how much to process vectorially, how much scalar), not selectors/protocol fields.
  Previously byte 0 was mistakenly described as a "counter/selector with checks" — it is simply the length N.
-- The `TBL` index vectors (`__DATA`, verified with `tools/readvm.py`):
+- The `TBL` index vectors (`__DATA`, read directly from the binary):
  `10299f380 = 00 ff ff ff 01 ff ff ff 02 ff ff ff 03 ff ff ff` and
  `10299f390 = 04 ff ff ff 05 ff ff ff 06 ff ff ff 07 ff ff ff` — a classic
  byte→`uint32` zero-extend (the `0xff` lines write zero), without any reordering.
 
-Conclusion: this is a variable-length array of force samples (by channel/actuator), N in byte 0, then
-N one-byte values. The packet is neither packed nor shuffled.
+Conclusion: N in byte 0, then N one-byte values; the packet is neither packed nor shuffled.
+
+**Meaning.** The trace string used when publishing is
+`Feature8123ForceFeedback::ForceNotification::onExpiredForces` (@ 102be30e0) [asm], and the handler
+signature is `ForceNotification::*(std::vector<unsigned int> const&)` [code]. The notification
+therefore reports **expired effects**. Effect IDs are one byte in every request (`effectId` at
+offset 0 of the descriptor, `destroyEffect`/`setEffectState` arguments), so the N values are most
+likely the IDs of the effects that expired [code name; the ID interpretation is inferred from the
+one-byte ID width, not stated in the code]. An earlier version of this note called them "force samples";
+that was a guess and is withdrawn.
 
 ## NEON packing of "magnitude" in the effect helpers — decoded
 
@@ -185,7 +193,7 @@ v = NEON_smin(v, upper_bound, 4) // saturate from above, element 4 bytes
 v = NEON_smax(v, lower_bound, 4) // saturate from below
 ```
 
-Constants (read with `tools/readvm.py` from `__DATA`):
+Constants (read directly from `__DATA`):
 
 | Address | Value | Meaning |
 |---|---|---|
@@ -199,8 +207,13 @@ In total the node encodes a **pair**:
 - lane 1 = `fB × 255`, saturation `[0, 255]` (unsigned 8-bit) → written as a single byte `N+2`.
 
 The asymmetry (2 bytes + 1 byte) is real: it is a 16-bit magnitude + an 8-bit value, fused into
-one `smin`/`smax` for economy. Below are the full layouts of the three helpers; the numeric field names
-remain `[?]` (in the code they are `param_N`), but the type/scale/offset/byte order are recovered.
+one `smin`/`smax` for economy. Below are the full layouts of the three helpers. The argument → offset binding is now recovered
+from register use [asm]; argument positions are given in signature order after the common
+`(effectId*, EffectType, ForceAxis, bool, uint tA, uint tB)` prefix. Semantic names are still absent from
+the code, so they are given only as a pattern note: every helper ends with the same
+`(float×255 u8, uint u16, float×255 u8, uint u16)` group, which has the shape of an attack/fade
+envelope (level, time, level, time). That reading comes from general force-feedback conventions, not
+from the agent's code [?].
 
 ### downloadEffectConstant @ 10048b01c — descriptor 0x10 (16 bytes)
 
@@ -208,13 +221,13 @@ remain `[?]` (in the code they are `param_N`), but the type/scale/offset/byte or
 |---|---|---|---|
 | 0 | 1 | effectId | — |
 | 1 | 1 | `EffectType`(bits 0–3) \| `ForceAxis`(4–6) \| bit 7=0x80 if flag≠0 | — |
-| 2 | 2 | header A `[?]` | big-endian |
-| 4 | 2 | header B `[?]` | big-endian |
-| 6 | 2 | magnitude `[?]` = float×32767, sat. [-0x8000,0x7fff] | big-endian (NEON lane 0) |
-| 8 | 1 | level `[?]` = float×255, sat. [0,0xff] | — (NEON lane 1) |
-| 9 | 2 | `[?]` | big-endian |
-| 11 | 1 | `[?]` = float×255, sat. [0,0xff] (scalar) | — |
-| 12 | 2 | `[?]` | big-endian |
+| 2 | 2 | header tA (`uint`, w5) [asm] | big-endian |
+| 4 | 2 | header tB (`uint`, w6) [asm] | big-endian |
+| 6 | 2 | float #1 (`s0`) ×32767, sat. [-0x8000,0x7fff] — the magnitude [asm] | big-endian (NEON lane 0) |
+| 8 | 1 | float #2 (`s1`) ×255, sat. [0,0xff] [asm] | — (NEON lane 1) |
+| 9 | 2 | uint #3 (`w7`) [asm] | big-endian |
+| 11 | 1 | float #3 (`s2`) ×255, sat. [0,0xff] (scalar) [asm] | — |
+| 12 | 2 | uint #4 (first stack argument) [asm] | big-endian |
 | 14 | 2 | 0 (padding) | — |
 
 ### downloadEffectRamp @ 10048b60c — descriptor 0x12 (18 bytes)
@@ -223,14 +236,16 @@ remain `[?]` (in the code they are `param_N`), but the type/scale/offset/byte or
 |---|---|---|---|
 | 0 | 1 | effectId | — |
 | 1 | 1 | type/axis/flag (as above) | — |
-| 2 | 2 | header A `[?]` | big-endian |
-| 4 | 2 | header B `[?]` | big-endian |
-| 6 | 2 | `[?]` = float×32767, sat. [-0x8000,0x7fff] (scalar) | big-endian |
-| 8 | 2 | magnitude `[?]` = float×32767, sat. [-0x8000,0x7fff] | big-endian (NEON lane 0) |
-| 10 | 1 | `[?]` = float×255, sat. [0,0xff] | — (NEON lane 1) |
-| 11 | 2 | `[?]` | big-endian |
-| 13 | 1 | `[?]` = float×255, sat. [0,0xff] (scalar) | — |
-| 14 | 2 | `[?]` | big-endian |
+| 2 | 2 | header tA (`uint`, w5) [asm] | big-endian |
+| 4 | 2 | header tB (`uint`, w6) [asm] | big-endian |
+| 6 | 2 | float #1 (`s0`) ×32767, sat. [-0x8000,0x7fff] (scalar) [asm] | big-endian |
+| 8 | 2 | float #2 (`s1`) ×32767, sat. [-0x8000,0x7fff] [asm] | big-endian (NEON lane 0) |
+| 10 | 1 | float #3 (`s2`) ×255, sat. [0,0xff] [asm] | — (NEON lane 1) |
+| 11 | 2 | uint #3 (`w7`) [asm] | big-endian |
+| 13 | 1 | float #4 (`s3`) ×255, sat. [0,0xff] (scalar) [asm] | — |
+| 14 | 2 | uint #4 (first stack argument) [asm] | big-endian |
+
+For a ramp, floats #1 and #2 have the shape of start/end levels (pattern only, not named in the code).
 | 16 | 2 | 0 (padding) | — |
 
 ### downloadEffectPeriodic @ 10048b1c0 — descriptor 0x16 (22 bytes)
@@ -239,18 +254,18 @@ remain `[?]` (in the code they are `param_N`), but the type/scale/offset/byte or
 |---|---|---|---|
 | 0 | 1 | effectId | — |
 | 1 | 1 | type/axis/flag | — |
-| 2 | 2 | header A `[?]` | big-endian |
-| 4 | 2 | header B `[?]` | big-endian |
-| 6 | 2 | `[?]` = float×32767, sat. [-0x8000,0x7fff] (scalar) | big-endian |
-| 8 | 2 | `[?]` = float×32767, sat. [-0x8000,0x7fff] (scalar) | big-endian |
-| 10 | 2 | `[?]` | big-endian |
-| 12 | 2 | magnitude `[?]` = float×32767, sat. [-0x8000,0x7fff] | big-endian (NEON lane 0) |
-| 14 | 1 | `[?]` = float×255, sat. [0,0xff] | — (NEON lane 1) |
-| 15 | 2 | `[?]` | big-endian |
-| 17 | 1 | `[?]` = float×255, sat. [0,0xff] (scalar) | — |
-| 18 | 2 | `[?]` | big-endian |
-| 20 | 2 | `[?]` = float×32767, sat. [0,0xffff] (unsigned, scalar) | big-endian |
+| 2 | 2 | header tA (`uint`, w5) [asm] | big-endian |
+| 4 | 2 | header tB (`uint`, w6) [asm] | big-endian |
+| 6 | 2 | float #1 (`s0`) ×32767, sat. [-0x8000,0x7fff] (scalar) [asm] | big-endian |
+| 8 | 2 | float #2 (`s1`) ×32767, sat. [-0x8000,0x7fff] (scalar) [asm] | big-endian |
+| 10 | 2 | uint #3 (`w7`) [asm] | big-endian |
+| 12 | 2 | float #3 (`s2`) ×32767, sat. [-0x8000,0x7fff] [asm] | big-endian (NEON lane 0) |
+| 14 | 1 | float #4 (`s3`) ×255, sat. [0,0xff] [asm] | — (NEON lane 1) |
+| 15 | 2 | uint #4 (first stack argument) [asm] | big-endian |
+| 17 | 1 | float #5 (`s4`) ×255, sat. [0,0xff] (scalar) [asm] | — |
+| 18 | 2 | uint #5 (second stack argument) [asm] | big-endian |
+| 20 | 2 | float #6 (`s5`) ×32767, sat. [0,0xffff] (unsigned, scalar) [asm] | big-endian |
 
 All NEON nodes in 0x8123 (both the notification and the magnitude in requests) are now decoded. The only
-undecoded things that remain are the **semantic names** of the numeric `[?]` fields — they are not in the
+undecoded things that remain are the **semantic names** of the numeric fields — they are not in the
 binary (the arguments are unnamed `param_N`), which is the limit of the artifacts themselves, not of the code.

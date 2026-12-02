@@ -52,9 +52,9 @@ Response is not decoded.
 
 ### onFeatureReport(event, data) @ 1004a4c88
 
-Two events are handled — number 0 and number 1 (the rest are ignored). Both require at least 2 bytes, read the first 2 bytes with a byte swap, and publish `IIFeature8139TrueForce::Event`. The strings in the code are truncated to `feature8139TrueForce::report::on…` (different for events 0 and 1); the full names are not visible in the code [?].
+Two events are handled — number 0 and number 1 (the rest are ignored). Both require at least 2 bytes, read the first 2 bytes with a byte swap, and publish `IIFeature8139TrueForce::Event`. The full trace strings are `feature8139TrueForce::report::onGainKFUpdated` (event 0, string @ 102be33a6) and `feature8139TrueForce::report::onGainTFUpdated` (event 1, string @ 102be33d4) [asm]. The handler signature is `Event::*(unsigned short)` [code].
 
 | Event | Offset | Size | Field | Byte order |
 |---|---|---|---|---|
-| 0 | 0 | 2 | bytes 0–1 (no field name in the code) | big-endian |
-| 1 | 0 | 2 | bytes 0–1 (no field name in the code) | big-endian |
+| 0 | 0 | 2 | `gainKF` (onGainKFUpdated) [asm] | big-endian |
+| 1 | 0 | 2 | `gainTF` (onGainTFUpdated) [asm] | big-endian |

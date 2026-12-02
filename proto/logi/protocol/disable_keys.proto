@@ -1,0 +1,30 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/disable_keys.proto
+syntax = "proto3";
+
+package logi.protocol.disable_keys;
+
+message DisableKeysCapabilities {
+  bool winKey = 1;
+  bool insertKey = 2;
+  bool scrollLockKey = 3;
+  bool numLockKey = 4;
+  bool capsLockKey = 5;
+}
+
+message DisableKeysSettings {
+  bool disableWinKey = 1;
+  bool disableInsertKey = 2;
+  bool disableScrollLockKey = 3;
+  bool disableNumLockKey = 4;
+  bool disableCapsLockKey = 5;
+}
+
+message DisableKeys {
+  DisableKeysCapabilities disable_keys_capabilities = 1;
+  message State {
+    DisableKeysSettings disable_keys_settings = 1;
+  }
+  message NewState {
+    DisableKeysSettings disable_keys_settings = 1;
+  }
+}

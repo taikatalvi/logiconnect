@@ -1,0 +1,206 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/mouse.proto
+syntax = "proto3";
+
+package logi.protocol.mouse;
+
+import "logi/protocol/util.proto";
+import "logi/protocol/firmware_lighting.proto";
+
+message Dpi {
+  uint32 value = 1;
+  message State {
+    string device_id = 1;
+    uint32 dpi = 2;
+    uint32 dpi_index = 3;
+    bool shifted = 4;
+    uint32 dpi_level = 5;
+  }
+  message Table {
+    repeated uint32 levels = 1;
+    uint32 default_dpi = 2;
+    uint32 shift_dpi = 3;
+    uint32 active_dpi = 4;
+    uint32 dpi_level = 5;
+  }
+  message Shift {
+    bool on = 1;
+    string device_id = 2;
+    message State {
+      bool enabled = 1;
+      Dpi active_dpi = 2;
+      Dpi shift_dpi = 3;
+    }
+  }
+  message Info {
+    Dpi.Info.Range range = 1;
+    Dpi.Info.Levels levels = 2;
+    Dpi default_dpi = 3;
+    message Range {
+      uint32 min = 1;
+      uint32 max = 2;
+      uint32 steps = 3;
+      uint32 max_levels = 4;
+    }
+    message Levels {
+      repeated uint32 levels = 1;
+    }
+    message HighResolutionSensor {
+      bool default_sensor_enabled = 1;
+      uint32 min_dpi_value_sensor_off = 2;
+      uint32 max_dpi_value_sensor_off = 3;
+      uint32 default_dpi_value_sensor_off = 4;
+      uint32 min_dpi_value_sensor_on = 5;
+      uint32 max_dpi_value_sensor_on = 6;
+      uint32 default_dpi_value_sensor_on = 7;
+      uint32 steps_sensor_on = 8;
+      uint32 steps_sensor_off = 9;
+    }
+    message AdvancedResolutionSensor {
+      uint32 min_dpi_value = 1;
+      uint32 max_dpi_value = 2;
+      uint32 default_dpi_value = 3;
+      uint32 steps = 4;
+    }
+  }
+  message Indicator {
+    message Led {
+      .logi.protocol.firmware_lighting.Devio.Zone.Type zone_type = 1;
+      map<uint32, .logi.protocol.util.Color> steps = 2;
+    }
+  }
+}
+
+message PointerSpeed {
+  PointerSpeed.PointerSpeedValue active = 1;
+  repeated AvailablePointerSpeed available_pointer_speeds = 2;
+  uint32 current_preset = 3;
+  message PointerSpeedValue {
+    float value = 1;
+    bool high_resolution_sensor_active = 2;
+    uint32 dpi_level = 3;
+    bool advanced_sensor_active = 4;
+  }
+}
+
+message PrecisionMode {
+  bool active = 1;
+}
+
+message ReportRate {
+  uint32 value = 1;
+}
+
+message ReportRates {
+  repeated uint32 rates = 1;
+}
+
+message AngleSnapping {
+  bool value = 1;
+}
+
+message AvailablePointerSpeed {
+  uint32 pointer_speed = 1;
+  float value = 2;
+}
+
+message Info {
+  ReportRates report_rates = 1;
+  Dpi.Info dpi_info = 2;
+  bool persistence = 3;
+  ModeStatusDevConfig mode_status_config = 4;
+}
+
+message Settings {
+  ReportRate report_rate = 1;
+  Dpi.Table dpi_table = 2;
+  PointerSpeed pointer_speed = 3;
+  uint32 default_tracking_speed = 4;
+  string cps_slot_id = 5;
+  bool is_cps_secondary_button = 6;
+  bool is_cps_tertiary_button = 7;
+}
+
+message ThumbWheelSettings {
+  double speed = 1;
+  WheelDirection dir = 2;
+  bool isSmooth = 3;
+}
+
+message ScrollWheelCapabilities {
+  bool high_resolution = 1;
+  bool adjustable_speed = 2;
+  bool virtual_thumbwheel = 3;
+  bool smartshift = 4;
+  .logi.protocol.util.WinAndOrMacBool smooth_scroll = 5;
+  bool scroll_speed_mac_disabled = 6;
+}
+
+message SmartShiftSettings {
+  bool is_enabled = 1;
+  uint32 sensitivity = 2;
+  ScrollMode mode = 3;
+  bool is_scroll_force_enabled = 4;
+  uint32 scroll_force = 5;
+}
+
+message ScrollWheelSettings {
+  double speed = 1;
+  WheelDirection dir = 2;
+  bool isSmooth = 3;
+  SmartShiftSettings smartshift = 4;
+  VirtualThumbwheel virtual_thumbwheel = 7;
+}
+
+message MouseWheelSettings {
+  ScrollWheelSettings scroll_wheel = 1;
+  ThumbWheelSettings thumb_wheel = 2;
+}
+
+message ModeStatus {
+  int32 value = 1;
+}
+
+message ModeStatusDevConfig {
+  bool supports_sw_switch = 1;
+}
+
+message MouseButtonSwap {
+  MouseButtonSwap.SwapState state = 1;
+  enum SwapState {
+    DEFAULT = 0;
+    RIGHT = 1;
+    LEFT = 3;
+  }
+}
+
+message VirtualThumbwheel {
+  repeated VirtualThumbwheel.KeyInfo keys = 1;
+  message KeyInfo {
+    uint32 control_id = 1;
+    bool enabled = 2;
+    VirtualThumbwheel.StateChange state_change = 3;
+  }
+  enum StateChange {
+    DEFAULT = 0;
+    BY_USER = 1;
+    DUE_TO_CONFLICT_RESOLVE = 2;
+  }
+}
+
+message PointerSpeedInfo {
+  uint32 pointer_speed_min = 1;
+  uint32 pointer_speed_default = 2;
+  uint32 pointer_speed_max = 3;
+}
+
+enum WheelDirection {
+  UNDEFINED = 0;
+  NATURAL = 1;
+  STANDARD = 2;
+}
+
+enum ScrollMode {
+  UNCHANGED = 0;
+  FREESPIN = 1;
+  RATCHET = 2;
+}

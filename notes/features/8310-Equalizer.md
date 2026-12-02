@@ -33,11 +33,11 @@ Request (`operator_new(1)`), `param_1` — index of the first band (checked `0 <
 |---|---|---|---|
 | 0 | 1 | bandIndex (start band) | — |
 
-Response: byte 0 is skipped (probably an echo of the index [?]), then an array of frequencies starting at offset 1, 2 bytes big-endian per frequency (explicit 16-bit byte swap `(x>>8)|(x<<8)`). The number of frequencies = `(len-1)/2`, bounded by `count - bandIndex`. Each frequency is added as an `int` to the output vector.
+Response: byte 0 is skipped — the agent never reads or checks it (@ 0x1004abf30) [code]; then an array of frequencies starting at offset 1, 2 bytes big-endian per frequency (explicit 16-bit byte swap `(x>>8)|(x<<8)`). The number of frequencies = `(len-1)/2`, bounded by `count - bandIndex`. Each frequency is added as an `int` to the output vector.
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | echo of the index [?] | — |
+| 0 | 1 | not read by the agent; plausibly an echo of bandIndex, but nothing in the code confirms it [?] | — |
 | 1 | 2 | frequency[0] | big-endian |
 | 3 | 2 | frequency[1] | big-endian |
 | … | 2 | frequency[n] | big-endian |

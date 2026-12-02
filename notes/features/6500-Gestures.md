@@ -121,3 +121,9 @@ Payload decoding by handler (all 16-bit values are big-endian, signed):
 
 - `SetGestureParam` is listed in `notes/02-feature-functions.md`, but in the class code
  there is no separate function with that name (no header); the function number is not determined.
+
+## Agent usage (2026-12 review)
+
+No class of the agent's higher layer (`logi::devices::*`) wraps this feature (no `feature_6500*` /
+`devio_feature_6500*` symbol, no log string, no caller outside the devio class) [code]. The remaining
+[?] cannot be resolved from the agent's code.

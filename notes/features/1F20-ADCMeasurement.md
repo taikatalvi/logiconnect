@@ -13,17 +13,17 @@ Request (1-byte buffer):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | low nibble of param (`param & 0xF`) — selector [?] | — |
+| 0 | 1 | low nibble of param (`param & 0xF`). The only caller in the agent (`feature_1f20_adc_measurement::_state` @ 0x100a4f448) passes 0 [asm]; the meaning of other values is not visible [?] | — |
 
 Response (at least 3 bytes):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
 | 0 | 2 | measured value (ADC) | big-endian |
-| 2 | bit 0 | flag → DeviceState[3] [?] | — |
-| 2 | bit 1 | flag → DeviceState[2] [?] | — |
-| 2 | bit 2 | flag → DeviceState[4] [?] | — |
-| 2 | bit 3 | flag → DeviceState[5] [?] | — |
+| 2 | bit 0 | flag → DeviceState[3]; not used by the agent's consumer [?] | — |
+| 2 | bit 1 | flag → DeviceState[2]; the consumer copies it into byte 4 of `logi::devices::Battery_State` (`devio_to_state` @ 0x100a4fd2c) [asm]; name not visible [?] | — |
+| 2 | bit 2 | flag → DeviceState[4]; the consumer sets byte 6 of `Battery_State` only if this flag and an agent-side setting (`+0x1c9`, also copied to byte 5) are both set [asm]; name not visible [?] | — |
+| 2 | bit 3 | flag → DeviceState[5]; not used by the agent's consumer [?] | — |
 
 ## Function 1 — GetNvSleepTimeout
 
@@ -82,6 +82,9 @@ Publishes `IIFeature1F20ADCMeasurement::Report`. The structure matches the respo
 | 2 | bit 3 | flag [?] | — |
 
 ## Not decoded
+
+- The names of the four status flags (byte 2 bits 0–3): only the consumer's use of bits 1 and 2 is known.
+  The agent's consumer passes the ADC value (bytes 0–1) as the low 16 bits of `Battery_State`.
 
 - `hasExtendedSettings` — a local helper (`version ≥ 4`), not a command.
 - `cacheFeatureVersion`, `version`, destructors are skipped (per the task rules).

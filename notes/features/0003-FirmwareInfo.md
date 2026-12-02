@@ -24,12 +24,13 @@ Response (a short response is padded with zeros to 16 bytes):
 | 9 | 2 | pid2, big-endian |
 | 11 | 2 | pid3, big-endian |
 | 13 | 1 | extendedModelId |
-| 14 | 1 | capabilities [?] |
+| 14 | 1 | capabilities |
 
 Trace string: `GetEntityCount(*count, *unitId, *transport, pid1, pid2, pid3,
 extendedModelId, capabilities = 0x%02x)`. Byte 13 as `extendedModelId` is confirmed by the
-`GetExtendedModelId` lambda (it reads the same field of the result). Byte 14 is named `capabilities`
-only by the order in the trace [?].
+`GetExtendedModelId` lambda (it reads the same field of the result). Byte 14 is the last trace
+argument `capabilities = 0x%02x` [asm]: at 0x1002d3ea0 byte 14 is loaded and stored as the eighth
+vararg (`[sp+0x38]`) of the trace call at 0x1002d3f44.
 
 Detail: if the device PID captured by the lambda, after `| 0x20`, equals `0xb362`
 (that is, `0xb342` or `0xb362`), unitId is forcibly zeroed
@@ -62,7 +63,7 @@ Response (the synchronous variant requires at least 16 bytes; the asynchronous o
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 1 | fwType (in the asynchronous trace — `type`) |
-| 1 | 3 | prefix — three characters; each is checked for printability (`isprint`) [what is substituted for a non-printable one — not read ?] |
+| 1 | 3 | prefix — three characters; each is checked with `isprint`, a non-printable byte is replaced by a space `0x20` [asm] |
 | 4 | 2 | bcdVersion, big-endian (in the string variants printed as 4 hex digits — `version`) |
 | 6 | 2 | bcdBuild, big-endian (similarly — `build`) |
 | 8 | 1 | flags: bit 0 — active; bit 1 and bit 2 — two more attributes (see below) |
@@ -72,9 +73,16 @@ Trace strings:
 synchronous — `GetFwInfo(entity, *fwType, *prefix, *bcdVersion, *bcdBuild, *active, *extra_data)`;
 asynchronous — `GetFwInfo(entity, *type, *prefix, *version, *build, *active, *invalid, *slot_id)`.
 
-Flags of byte 8: the asynchronous lambda puts three boolean values in a row into the result — bit 0,
-bit 1, bit 2. By the trace order these are active, invalid, slot_id, that is bit 1 = invalid,
-bit 2 = slot_id [?] (matching by order, the trace arguments are not visible).
+Flags of byte 8 [asm] (asynchronous lambda @ 0x1002d56b8, trace call at 0x1002d5af0):
+
+| Bit | Name | Stored as |
+|---|---|---|
+| 0 | active | byte |
+| 1 | invalid | byte |
+| 2 | slot_id | 16-bit value (0 or 1) |
+
+The three values are stored at consecutive stack slots and passed as the `*active`, `*invalid`,
+`*slot_id` varargs of the trace, in that order.
 `DecodeFwInfo` (the synchronous path) reads bit 0 as active and, as a separate output parameter
 without a name — bit 2.
 
@@ -88,9 +96,10 @@ Response (the synchronous variant requires at least 12 bytes; the asynchronous o
 |---|---|---|
 | 0 | 12 | serialNumber — 12 characters; each is checked for printability |
 
-`decodeSerialNumber` assembles a string from these 12 bytes; there is a branch that returns an empty
-string when the characters are non-printable (the exact condition was not analyzed [?]). Besides the string,
-the result contains the raw 12 bytes.
+`decodeSerialNumber` (@ 0x1002d1bac) assembles a string from these 12 bytes: each byte is checked
+with `isprint` and a non-printable byte is replaced by a space `0x20` [asm]. If **all 12** bytes are
+non-printable, an empty string is returned instead [code]. Besides the string, the result contains the
+raw 12 bytes.
 Trace string: `GetDeviceSerialNumber(*serialNumber = %s)`.
 
 ## Notifications
@@ -108,4 +117,5 @@ Methods without own commands, the logic was not read (large bodies with chains o
  8 hex digits of an additional number.
 - `GetFwFormattedVersion` (overloads), `GetFwVersionInfo`, `FormatFwVersion`,
  `convertToBCDIfNeeded`, `toBCDString` — version formatting on the host side.
-- The exact rule for replacing non-printable characters in prefix and serialNumber.
+- (Resolved: non-printable characters in prefix and serialNumber are replaced by spaces; an
+ all-non-printable serial number gives an empty string.)

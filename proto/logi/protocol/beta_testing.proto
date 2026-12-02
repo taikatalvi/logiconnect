@@ -1,0 +1,15 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/beta_testing.proto
+syntax = "proto3";
+
+package logi.protocol.beta_testing;
+
+import "google/protobuf/timestamp.proto";
+
+message Features {
+  map<string, Features.FeatureDetails> features = 1;
+  message FeatureDetails {
+    bool enabled = 1;
+    bool restore_from_backup = 2;
+    .google.protobuf.Timestamp backup_date = 3;
+  }
+}

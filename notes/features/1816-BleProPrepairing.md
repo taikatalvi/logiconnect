@@ -104,3 +104,9 @@ SetCSRKRemote, SetCSRKLocal, SetPrepairingData, GetPrepairingData) match the tab
 
 - The name of PrepairingManagement argument 1 and the composition of the key payloads (formed outside the class).
 - The field breakdown of the `PrepairingData` structure.
+
+## Related
+
+Bolt receivers advertise a "PREPARING" authentication method (bit 7 of the method bitmask in
+the 0x4F discovery notification, `from_authentication_method` @ 1008b1a60), see
+`notes/13-receiver-pairing.md`. The link between that method and this feature was not traced [?].

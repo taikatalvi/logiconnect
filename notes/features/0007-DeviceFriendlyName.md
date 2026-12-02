@@ -62,8 +62,12 @@ Response (at least 1 byte required):
 | 0 | 1 | charIndex — echo; a mismatch is only written to the log |
 
 The overload `SetFriendlyName(const std::string&)`: reads nameMaxLen with function 0, truncates
-the string to that length (with an additional loop over trailing bytes ≥ 0x80 and a mask table —
-looks like protection against breaking a multibyte UTF-8 character [?], not analyzed in detail), then
+the string to that length, then backs off so that a multibyte UTF-8 character is not cut [code]:
+it walks backwards from the last kept byte while bytes are ≥ 0x80; for each such byte it checks
+the lead-byte masks `{0xFC, 0xF8, 0xF0, 0xE0, 0xC0}` (table @ 0x10295d530 plus 0xC0; sequence
+length 6, 5, 4, 3, 2). On the first lead byte found at position p with sequence length L: if
+`p + L ≤ nameMaxLen` the truncated length is kept, otherwise the string is cut just before p.
+Then it
 sends chunks of 15 bytes with charIndex = 0, 15, 30, …; the last chunk is padded with zeros
 to 15 bytes.
 

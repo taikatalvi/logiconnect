@@ -30,11 +30,11 @@ Response (the vector is padded to 4 bytes, then a 32-bit word is byte-swapped):
 
 ## Function 2 — GetSettings
 
-Request (4 bytes, all zeros; the purpose of the fields is unclear [?]):
+Request (4 bytes, all zeros): `GetSettings` @ 10048e52c allocates a 4-byte parameter vector, stores `wzr` into it and passes it to func 2 unchanged; no argument is encoded, so this is just zero padding [asm]:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 4 | 0x00000000 [?] | — |
+| 0 | 4 | 0x00000000 (padding) [asm] | — |
 
 Response (the vector is padded to 4 bytes):
 
@@ -60,9 +60,13 @@ Response is not read.
 
 ## Notifications
 
-`onFeatureReport` @ 10048da7c — event `feature8127dualclutch::report` (string `...report...O`).
-Handled only when `param_1 == 0` and the payload length is ≥ 4 bytes, but 6 bytes are read
-(offsets 4 and 5 go beyond the verified minimum [?]).
+`onFeatureReport` @ 10048da7c — trace string `feature8127dualclutch::report::OnSettingsChanged`
+(@ 102be311d); handler signature
+`Report::*(bool, int, int, bool, IIFeature8127DualClutch::DualClutchState, bool)` [code].
+Handled only when `param_1 == 0` and the payload length is ≥ 4 bytes, but bytes 4 and 5 are read
+unconditionally (`ldrb [x8,#4]`, `ldrb [x8,#5]` after the `cmp x9,#4` check) [asm]. The check is
+looser than the read; in practice HID++ payloads are zero-padded, so a 4-byte notification yields
+state 0 / flag false. Offsets 0–3 have the same layout as the `GetSettings` response.
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
@@ -70,5 +74,5 @@ Handled only when `param_1 == 0` and the payload length is ≥ 4 bytes, but 6 by
 | 1 | 1 | value (byte) | — |
 | 2 | 1 | value (byte) | — |
 | 3 | 1 | flag (bool), ≠0 | — |
-| 4 | 1 | value (byte) | — |
+| 4 | 1 | `DualClutchState` (enum, stored as a 32-bit int; enumerator names not in the code) [code] | — |
 | 5 | 1 | flag (bool), ≠0 | — |

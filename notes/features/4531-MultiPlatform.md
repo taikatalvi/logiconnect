@@ -81,8 +81,15 @@ Publishes `IIFeature4531MultiPlatform::Report`. The event number (`event`) is no
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | byte 0 [?] | — |
-| 1 | 1 | byte 1 [?] | — |
-| 2 | 1 | byte 2 [?] | — |
+| 0 | 1 | host_index | — |
+| 1 | 1 | platform | — |
+| 2 | 1 | platform_src | — |
+
+Names [code]: the three `ushort` fields (Report +0x18/+0x1a/+0x1c, filled from bytes 0/1/2 in order [asm])
+are delivered to `feature_4531_multi_platform::onPlatformChangeEvent(short, short, short)`, which logs
+`onPlatformChangeEvent host_index = %d platform = %d platform_src = %d`.
 
 If there are fewer than 3 bytes of data, `ErrorStatus = 2` is set.
+
+Function 3 argument names remain [?]: the caller `feature_4531_multi_platform::_update_platform`
+(log `set_platform returned %d`) was not traced argument by argument.

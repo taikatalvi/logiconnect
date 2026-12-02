@@ -9,7 +9,8 @@ All methods call `(**(code**)(*(long*)this+0x18))(this, <func>, &params, &resp, 
 Colors are packed/unpacked by the helpers `LedHelper::{Pack,Unpack}{Rgb888,Mono8,Mono1}`
 depending on the LED type (`LedType`), which is cached in `this[0x110]` by GetInfo:
 `1` = Rgb888 (3 bytes r,g,b, without byteswap), `2` = Mono8, `3` = Mono1. The color
-byte order is set by the helper and is not revealed here [?].
+byte order is R, G, B: colors are held as `0x00RRGGBB` (`LedHelper::BuildRgb888` @ 1004beb84) and
+`PackRgb888` writes `>>16`, `>>8`, then the low byte [asm].
 
 ## Function 0 — GetInfo
 
@@ -136,3 +137,12 @@ string is `Feature807ARpmIndicator::report`.
 | Event | Offset | Size | Field |
 |---|---|---|---|
 | 0 | 0 | 1 | report value [?] |
+
+## Agent usage (2026-12)
+
+The agent's higher layer never looks this feature up: the only machine-code reference to the
+`typeinfo` of `devio::IFeature807ARpmIndicator` is in the static initializer of the class itself, and there is
+no `IIDevice::feature<devio::IFeature807ARpmIndicator>` instantiation (that template exists only for
+1300, 1981, 1982, 1983 and 1990 among the lighting features) [asm]. So in this macOS build no
+setting/JSON/protobuf value is translated into this feature's calls, and the remaining `[?]`
+cannot be resolved from the agent's usage. See `../10-lighting-mapping.md`.

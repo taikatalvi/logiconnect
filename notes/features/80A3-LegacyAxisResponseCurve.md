@@ -5,8 +5,10 @@ Class: `devio::Feature80A3LegacyAxisResponseCurve` (synchronous).
 Parameter and response offsets are counted from byte 4 of the packet (immediately after the header).
 Call: `(**(code**)(*(long*)this+0x18))(this,<func>,&params,&resp,<cached>)`.
 
-There are no trace strings in the class; field names are inferred from the C++ parameter types
-(`axis_properties`, `axis_parameters`) and marked [?] where there is no explicit name in the code.
+There are no trace strings in the class, it has no notifications, and no higher-level code in the
+agent calls it [code]. Field names are inferred from the C++ parameter types (`axis_properties`,
+`axis_parameters`) and marked [?] where there is no explicit name in the code; these remain open
+because nothing in the agent names them.
 
 ## Function 0 — GetInfo
 
@@ -16,7 +18,7 @@ Response (requires at least 1 byte):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | number of axes [?] (the only readable byte) | — |
+| 0 | 1 | → `GetInfo(int*)` out-parameter, zero-extended [code]; by position the number of axes [?] | — |
 
 ## Function 1 — GetAxisInfo
 
@@ -30,10 +32,10 @@ Response:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | value A [?] | big-endian |
-| 2 | 2 | value B [?] | big-endian |
-| 4 | 1 | value C [?] | — |
-| 5 | 1 | `axis_properties` (one field) [?] | — |
+| 0 | 2 | → first `int*` out-parameter (byte-swapped u16) [code]; name unknown [?] | big-endian |
+| 2 | 2 | → second `int*` out-parameter (byte-swapped u16) [code]; name unknown [?] | big-endian |
+| 4 | 1 | → third `int*` out-parameter (zero-extended) [code]; name unknown [?] | — |
+| 5 | 1 | → `axis_properties*` — a 1-byte type, copied as one byte [code]; meaning unknown [?] | — |
 
 ## Function 2 — GetAxisParameters
 

@@ -29,8 +29,11 @@ Response is not decoded. Trace: `setBassToneLevel(level = %d)`.
 
 ## Notifications (onFeatureReport)
 
-Event 0 (`param_1 != 0` discards the rest). The length check requires at least 3 bytes, but only byte 0 (`bVar1`) is read and extended to `ushort` into a `Report` object (string `Feature8305BassTone::Report::onB...`, probably onBassTone).
+Event 0 (`param_1 != 0` discards the rest). The length check requires at least 3 bytes, but only byte 0 is read
+and dispatched as the single `unsigned int` argument of
+`IIFeature8305BassTone::Report::onBassToneChangeEvent(unsigned int)` [asm] (onFeatureReport @ 0x1004a9bfc,
+bound-callback body @ 0x1004abb98). Bytes 1–2 are not used.
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | level [?] | — |
+| 0 | 1 | bass tone level — the only argument of `onBassToneChangeEvent`; the argument is unnamed in the binary, "level" is by analogy with `getBassToneLevel(level = %d)` | — |

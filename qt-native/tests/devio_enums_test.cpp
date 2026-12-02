@@ -61,6 +61,7 @@ int main() {
     checkInt(reportIdForCommand(FeatureProtocol::HidPP20, 7), 0x10, "short cmd");
     checkInt(reportIdForCommand(FeatureProtocol::HidPP20, 8), 0x11, "long cmd");
     checkInt(reportIdForCommand(FeatureProtocol::VLP, 7), 0x13, "vlp cmd");
+    checkInt(reportIdForCommand(FeatureProtocol::VLP, 7, DeviceInterface::ExtendedVLP), 0x14, "ext vlp cmd");
 
     if (g_failed) { std::printf("%d check(s) failed\n", g_failed); return 1; }
     std::printf("all checks passed\n");

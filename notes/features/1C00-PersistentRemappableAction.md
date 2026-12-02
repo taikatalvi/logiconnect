@@ -113,3 +113,17 @@ The response is not parsed.
 ## Notifications
 
 There is no `onFeatureReport` in the class.
+
+## Agent usage (2026-12 review)
+
+No class of the agent's higher layer (`logi::devices::*`) wraps this feature: there is no
+`feature_1c00*` / `devio_feature_1c00*` symbol, no log string and no caller outside the devio class
+itself [code]. The agent therefore never sends these commands in practice, and the remaining
+field names cannot be bound from the agent's code; they stay [?]. For the closely related
+0x1B04 layout as actually used see `1B04-SpecialKeys.md` and `../11-buttons-mapping.md`.
+
+The method signatures are the only typed evidence [code]: `getCount(int&, int&)`,
+`getCidInfo(Byte, Byte, unsigned int& cid)`, `getPersistentAction(unsigned int cid, Byte,
+PersistentAction&)`, `setPersistentAction(unsigned int cid, Byte, Byte, unsigned int, Byte)`,
+`resetPersistentAction(unsigned int cid, Byte)`, `resetToFactorySettings(Byte)`. Button
+remapping in the agent is done exclusively through 0x1B04/0x1B06 (`_remap`), never through 0x1C00.

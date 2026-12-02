@@ -1,0 +1,47 @@
+// Recovered from embedded FileDescriptorProto: logi/protocol/keyboard.proto
+syntax = "proto3";
+
+package logi.protocol.keyboard;
+
+message KeyboardSettings {
+  bool keep_keyboard_in_os_layout = 1;
+}
+
+enum Layout {
+  INVALID_LAYOUT = 0;
+  US = 1;
+  INTERNATIONAL = 2;
+  UK = 3;
+  GERMAN = 4;
+  FRENCH = 5;
+  RUSSIAN = 6;
+  NORDIC = 7;
+  KOREAN = 8;
+  JAPANESE = 9;
+  CHINESE = 10;
+  SWISS = 11;
+  TURKISH = 12;
+  SPANISH = 13;
+  ITALIAN = 14;
+  THAI = 15;
+  INTERNATIONAL_2 = 16;
+  BELGIAN = 17;
+  PORTUGUESE = 18;
+  PORTUGUESE_BRAZILIAN = 19;
+  ARABIC = 20;
+  UKRAINIAN = 21;
+  HUNGARY = 22;
+  CZECH = 23;
+  FARSI = 24;
+  RUSSIAN_ISO = 25;
+  BIJOY = 26;
+  JAPANESE_INTERNATIONAL = 27;
+  KOREAN_ANSI = 28;
+  GERMAN_GS_CERTIFIED = 29;
+  CROATIAN_SLOVENIAN = 30;
+  CZECH_SLOVAKIAN = 31;
+  HINDI = 32;
+  HEBREW = 33;
+  CANADIAN_FRENCH = 34;
+  KAZAKH = 35;
+}

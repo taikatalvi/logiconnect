@@ -12,15 +12,18 @@ with documentation of the protocol itself.
   - `src/` — `main.cpp`, `AgentClient` (a LogiConn client over `QLocalSocket`),
     `mock_agent.cpp` (mock agent: same framing/REST-JSON, two devices, live battery),
     `DevioEnums` (the agent's transport enums — bus, link, device type, feature protocol —
-    and the HID usage page → report ID → interface mapping).
-  - `tests/` — checks for `DevioEnums` (run with `ctest --test-dir build`).
+    and the HID usage page → report ID → interface mapping), `HidppCodec` (HID++ encoders and
+    decoders that follow what the agent sends: VLP packetizing and reassembly, battery 0x1004 /
+    0x1001, backlight 0x1982 / 0x1983, button reporting 0x1B04, pointer speed, haptics 0x19B0).
+  - `tests/` — checks for `DevioEnums` and `HidppCodec` (run with `ctest --test-dir build`).
   - `qml/` — screens: device list, device detail (Point & Scroll / Lighting /
     Buttons), button-assignment modal, light/dark theme.
   - `fonts/` — UI and icon fonts.
 - **`notes/`** — protocol documentation: `PROTOCOL.md` (single reference),
   the devio transport, HID++ 1.0/2.0, the per-feature catalog
   (`notes/features/*.md`), and design tokens.
-- **`proto_decoded/`** — recovered protobuf definitions of the application model.
+- **`proto/`** — the complete set of 84 protobuf schemas of the application model
+  (`tools/extract_protos.py`); `proto_decoded/` holds the older partial decode.
 - **`tools/`** — analysis helper scripts.
 
 ## The LogiConn protocol (in brief)

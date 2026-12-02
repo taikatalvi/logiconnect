@@ -71,8 +71,10 @@ Only event 0 (`param_1 != 0` discards the rest). Payload:
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | param [?] | — |
-| 1 | 1 | flag (bool, `== 1`) [?] | — |
-| 2… | 1×N | array of values (each byte → `int`), when length > 2 | — |
+| 0 | 1 | `int` argument (unnamed; plausibly the jack index, by analogy with `getJackInfo`) [?] | — |
+| 1 | 1 | `bool` argument (`byte == 1`) [code] — meaning unnamed [?] | — |
+| 2… | 1×N | `vector<int>` argument (each byte → `int`), when length > 2 — the levels, by the method name | — |
 
-Bytes starting at offset 2 are collected into a `vector<int>` (one unsigned byte per element) and placed into `Report`.
+The event is `IIFeature8360MicrophoneHeadphoneAdjust::Report::onJackLevelChanged(int, bool, vector<int>)`
+(the bound-callback signature lists exactly these types) [code]; bytes starting at offset 2 are collected
+into the `vector<int>` (one unsigned byte per element).

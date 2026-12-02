@@ -43,8 +43,12 @@ Request (2 bytes; arguments `Byte param_2`, `Byte param_3`, unnamed in the code)
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 1 | param_2 (probably `ReportingMode` [?]) | — |
-| 1 | 1 | param_3 (flags [?]) | — |
+| 0 | 1 | diverted (reporting mode: 0 = native, 1 = diverted) | — |
+| 1 | 1 | inverted | — |
+
+Names [asm]: `devio_feature_2150::internal_set_reporting(bool* diverted, bool* inverted)` @ 0x1008fec44
+calls this with `(diverted, inverted)` (log `internal_set_reporting (diverted = %s, inverted = %s)`).
+`get_reporting` reads GetThumbwheelStatus byte 0 as diverted and byte 1 bit 0 as inverted.
 
 The response is not parsed (a success flag is returned).
 
@@ -64,7 +68,11 @@ Publishes `IIFeature2150Thumbwheel::Event` — a wheel movement report. Bytes 0�
 | 5 | 1 bit (bit 2) | flag | — |
 | 5 | 1 bit (bit 3) | flag | — |
 
-The exact packing of these bytes into the fields of the `Event` event structure is glued together in the code (shifts `<<0x20`, `<<0x28`, `<<0x10`, `<<0x18`) and has not been unambiguously reconstructed [?] (see "Not decoded").
+Packing [asm @ 0x1003f2f08]: an 8-byte word `rotation(BE16) | byte3 << 32 | byte2 << 40` (i.e. bytes 2–3
+form a second BE16 value at struct +4) and a 4-byte word `byte4 | bit1(byte5) << 8 | bit2(byte5) << 16 |
+bit3(byte5) << 24`. The consumer signature is
+`OnThumbwheelEvent(short rotation, unsigned int <bytes 2–3>, RotationStatus <byte 4>, bool <bit1>, bool <bit2>, bool <bit3>)` [code].
+The names of the uint and of the three bools are not present in the agent (public spec: timestamp, touch, proximity, single tap) [?].
 
 ### onUnexpectedResponse(func, swid, data) @ 1003f2704
 
@@ -72,4 +80,4 @@ Asynchronous: creates a `future`, and in the lambda (`onUnexpectedResponse lambd
 
 ## Not decoded
 
-- The exact correspondence of bytes 2–5 read in `onFeatureReport` to the named fields of the `IIFeature2150Thumbwheel::Event` structure — the packing through bit shifts has not been resolved into field names.
+- Names of the event's uint (bytes 2–3) and three bools (byte 5 bits 1–3).

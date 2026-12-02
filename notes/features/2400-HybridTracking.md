@@ -71,11 +71,17 @@ it is a notification parser, not a request function). Payload layout:
 | 13 | 1 | not read | — |
 | 14 | 2 | value (unsigned) [?] | big-endian |
 
-The field names (probably speed/delta components) are not recovered from the code [?].
+The parsed fields are packed into a `devio::HybridReporting::SpeedInfo` and delivered through
+`Report::*(HybridReporting::SpeedInfo const&)` (bound callback signature in the agent's symbols) [code]; event 15
+uses `Report::*(std::vector<Byte> const&)` [code]. The `SpeedInfo` member names are not present in the binary, and
+the only consumer (`logi::devices::feature_2400_hybrid_tracking`) registers just an on/off route
+(`logi.protocol.util.Enable` → EnableHybridEngine; capability flag `Capabilities.hybrid_engine`, field 18) and
+never subscribes to the report [asm]. So the individual field names (probably speed/delta components) stay [?].
 The byte at offset 13 is skipped by the parser.
 
 ## Not decoded
 
 - The field names of event 1 (`speedReport`).
-- The mapping of `reportingMode` values (-1/0/1) to `HybridReporting::Mode` enum names
- (table `DAT_10298ace8`).
+- The mapping of `reportingMode` values to `HybridReporting::Mode`: the table at `0x10298ace8` holds the int32
+ values `0x000000FF, 0, 1` for wire values -1, 0, 1 [asm] (i.e. the enum stores the raw byte; -1 becomes 255).
+ The enum has no named constants in the binary, so the names stay unknown [?].

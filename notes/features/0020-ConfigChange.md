@@ -40,8 +40,12 @@ without reading a single byte; the synchronous variant returns only command succ
 
 There is no `onFeatureReport` in the class. There is `onUnexpectedResponse(func, swid, data)`
 (trace: `onUnexpectedResponse(func=%d, swid=0x%x)`) — a handler for a response that this
-instance did not expect (for example, a response to a command from other software — this is an interpretation by the method name and
-the swid field, the reason for the call is not visible in the code [?]):
+instance did not expect. When it is called [asm]: `devio::Device::onReadHandler` (@ 0x1000d3538 ff.)
+logs "Report is a feature response from other SW using swid 0x%x" when a feature response carries a
+software ID different from the agent's own, looks up the feature at that index and calls
+`devio::Feature::processUnexpectedResponse(func = byte 3 >> 4, swid, data from byte 4)`, which
+reaches this handler. So it reports a command that **another host application** sent to the
+device:
 
 - reacts only to `func == 1` (the response to SetComplete);
 - generates the event `IIFeature0020ConfigChange::ConfigReport` with two fields: `swid`
@@ -49,7 +53,7 @@ the swid field, the reason for the call is not visible in the code [?]):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | 2 | cookie [?] — name by analogy with the function 1 request, the field is not named in the handler itself | big-endian |
+| 0 | 2 | cookie — the subscriber callback is `Feature0020ConfigChange::ConfigReport::onCookieSet` (string table) | big-endian |
 
 The data length is not checked before reading these two bytes.
 
@@ -57,4 +61,4 @@ The data length is not checked before reading these two bytes.
 
 ## Not decoded
 
-- The name of the 16-bit field in `ConfigReport` (it is not named in the handler).
+- Nothing open (the 16-bit field is the cookie: callback `ConfigReport::onCookieSet`).

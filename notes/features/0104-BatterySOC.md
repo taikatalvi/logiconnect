@@ -4,6 +4,11 @@ Class: `devio::Feature0104BatterySOC` (asynchronous, calls through vtable slot `
 
 Offsets are counted from the first parameter byte (byte 4 of the packet).
 There are no `xTrace` strings in this class — field names are by offset, purpose `[?]`.
+The response types are `IIFeature0104BatterySOC::BatteryStatus` (functions 0 and the event) and
+`IIFeature0104BatterySOC::VoltageInfo` (function 1); the event callback is
+`Feature0104BatterySOC::Event::onBatteryStatusChange` (string table). No code in the agent outside
+this class uses the feature (checked by symbol search), so the fields cannot be named from this
+binary.
 
 ## Function 0 — getBatteryStatus
 

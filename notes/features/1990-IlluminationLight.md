@@ -124,3 +124,15 @@ are not decoded in this case.
  by a similar paged loop. The exact page/field semantics cannot be reliably derived from the code.
 - `onFeatureReport`: jump table `DAT_102974e7f` → `UNK_100381430` for events 0–4;
  the handler bodies were not read.
+
+## Agent usage (2026-12)
+
+`logi::devices::feature_1990_illumination_light::on_set_light_settings_handler` @ 1009e9efc maps
+`logi.protocol.illumination_light.Settings` [asm]:
+- `brightness` (uint32, truncated to u16) → `_set_brightness` → function 4 SetBrightness (u16 BE);
+- `temperature` (uint32, truncated to u16) → `_set_color_temperature` → function 9 SetColorTemperature (u16 BE);
+- `on` → `_set_illumination` → function 1 SetIllumination;
+- `preset_name` / `webcam_sync` stay in the agent.
+Each setter is skipped when the value equals the cached one. The ControlInfo flag bits and
+`levelType` were not seen consumed by the agent, so they stay [?]. Note: in `ControlInfo` the four
+u16 values are at struct offsets 0/2/4/6 and the four flags at struct offsets 8/9/10/11 [code].

@@ -36,15 +36,19 @@ Response: not parsed (only success/failure, trace `RegenerateIdentifier success`
 
 There is no `onFeatureReport` in the class. There is `onUnexpectedResponse(func, swid, data)`
 (trace: `onUnexpectedResponse(func=%d, swid=0x%x)`) — a handler for a response that this
-instance did not expect (for example, a response to a command from other software — this is an interpretation by the method name and
-the swid field, the reason for the call is not visible in the code [?]):
+instance did not expect. When it is called [asm]: `devio::Device::onReadHandler` (@ 0x1000d3538 ff.)
+logs "Report is a feature response from other SW using swid 0x%x" when a feature response carries a
+software ID different from the agent's own, looks up the feature at that index and calls
+`devio::Feature::processUnexpectedResponse(func = byte 3 >> 4, swid, data from byte 4)`, which
+reaches this handler. So it reports a command that **another host application** sent to the
+device:
 
 - reacts only to `func == 2` (the response to RegenerateIdentifier);
-- does not read the packet contents; generates the event `IIFeature0021CryptoIdentifier::RegenDetect`,
- into which it puts one 32-bit value — the third argument. In the code it is typed
- as a pointer to a vector, but by the signature `(unsigned int, unsigned int, const vector&)` this is,
- apparently, `swid` [?] (the arguments are shifted because of `this`).
+- does not read the packet contents; generates the event `IIFeature0021CryptoIdentifier::RegenDetect`
+ with one 32-bit value — the `swid` argument (register `w2`, stored at closure `+0x18`) [asm]. The
+ subscriber callback is `Feature0021CryptoIdentifier::RegenDetect::onRegenerateIdentifier(swid)`:
+ another application (identified by its swid) regenerated the identifier.
 
 ## Not decoded
 
-- What exactly is saved in the `RegenDetect` event (swid or something else) — see `[?]` above.
+- Nothing open (the `RegenDetect` event carries the other application's swid).

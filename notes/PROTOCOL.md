@@ -85,17 +85,21 @@ byte 4+ parameters ← all offsets in features/*.md are counted from here
 - **Ping** — `build_ping_request` @ 1001cea60: protocol 3 → `0x10`, 7 bytes, byte 3 `0x10|swid`;
   protocol 5 → `0x13`, 12 bytes, byte 3 `0x20|swid`, control in bytes 4–11; bytes 1–2 are always
   `FF 00` (default index + root feature).
-- **VLP (report 0x13)** — `next_command_packet` @ 1001ced28: after the 4-byte header comes
-  a sequence byte: bit7=first, bit6=last, bit5=always 1 [?], bits0–3=packet number.
+- **VLP (report 0x13 NormalVLP / 0x14 ExtendedVLP)** — `next_command_packet` @ 1001ced28: after the
+  4-byte header comes a sequence byte: bit7 BEGIN (first), bit6 END (last), bit5 ACK (always set on
+  writes), bits0–3 packet number. Chunk = payload − 4; the device acks each command packet with `0xE0|n`;
+  responses are reassembled in order by `set_vlp_response`, with no length field and no re-request.
+  Full algorithm, window and timeouts: [09-transport-tail.md](09-transport-tail.md).
 
 ### 2.4 Centurion (audio, TransportProtocol=2)
 
 Two layers above the device (`03-transport-deep.md` §3):
 - `CenturionTransport::write` @ 1000a2774 — strips the device index (`buf[1]`), and for a bus
-  of type 5 also the report id (`buf[0]`), inserts a device-specific **prefix** and an optional control byte.
-- `CenturionPacketLayer` @ 10009c60c — splits the payload into chunks of `0x3b4` bytes, each given
-  a control byte `ctrl=(seq<<1)|more`. On read (`onRead`): the data chunk `[0..0x3b4)`, then
-  `ctrl` in the tail; `seq=ctrl>>1`, `more=ctrl&1`; reassembly with sequence-number checking.
+  of type 5 also the report id (`buf[0]`), inserts a device-specific **prefix** and an optional length byte `(len − 1) & 0xFF`.
+- `CenturionPacketLayer` @ 10009c60c — splits the payload into chunks of (packet size `+0x3b0`) − 1
+  bytes, each given a control byte `ctrl=(seq<<1)|more` (`more` = 0 on the last packet); `+0x3b4` is the
+  2-byte header repeated in every packet. On read frames are rebuilt as `[0x12, 0xFF, ctrl, data]`
+  before reassembly. Details: [09-transport-tail.md](09-transport-tail.md).
 
 ### 2.5 BLE directly (`BleppBus`/`BleppDevice`, TransportProtocol=1=HID++, bus_type=3)
 
@@ -105,6 +109,8 @@ Over BLE the same HID++ 2.0 is used, but the report id is not transmitted in the
 - `on_blepp_report` @ 100233a24 — reconstructs the HID++ frame, prepending `0x11 0xFF`
   (long report + index `0xFF`). The short `0x10` is not used over BLE.
 - Pairing — by name match in the system BT list (`is_paired_device_with_name`).
+- One non-VLP payload size (19 bytes): there is no VLP over BLE. `BusType` 4 (BLEpp) appears only
+  for devices reloaded from the paired-devices cache; live BLE devices report 3.
 
 ### 2.6 Enumerations and protocol probing [asm]
 
@@ -228,7 +234,9 @@ The headers of most methods sit as a constant in `__DATA` — resolved by readin
 
 - `ble_pro_pair`: the BLE address (6 bytes) is placed **reversed** into offsets 6–11.
 - `start_session`/`set_passwd0`: payload (≤16 bytes) into offsets 4–19, response `out←resp[4]`.
-- The parsing of most **responses** happens in async lambdas and is only partially traced [?].
+- Response parsing, device enumeration (notifications 0x41) and the full Unifying / Bolt pairing
+  sequences (0xB2 lock, 0xC0 discovery, 0xC1 pair, events 0x4A/0x4D/0x4E/0x4F/0x53/0x54):
+  [13-receiver-pairing.md](13-receiver-pairing.md).
 
 ---
 
@@ -275,8 +283,9 @@ Spots where the unpacking was hidden behind SIMD/jump tables and recovered expli
   u16 BE fields (scalar, not NEON); a potential OOB is noted.
 - **0x2202 ExtendedAdjustableDPI** ([details](features/2202-ExtendedAdjustableDPI.md)): events 0/1,
   DPI u16 BE, sentinel `0x8000` (zeroing + an internal flag).
-- **0x1982 / 0x1983 backlight**: event `id==0`, scalar; the event copies without a swap, whereas
-  `GetBacklightConfig` reads the same bytes with a swap to BE.
+- **0x1982 / 0x1983 backlight**: event `id==0`, scalar, copied without a swap. `GetBacklightConfig`
+  of 0x1983 reads its duration as BE; 0x1982 copies its four u16 durations in host (little-endian)
+  order [code] ([10-lighting-mapping.md](10-lighting-mapping.md)).
 
 ### External parsers (not feature commands)
 
@@ -349,10 +358,14 @@ What is **not recoverable from these artifacts** (and why that is not a gap in t
   (`param_N`), trace strings name methods/callbacks rather than fields, and device descriptions the agent
   pulls over the network from a depot at runtime. Bit positions / sizes / signedness / byte order are
   nevertheless decoded everywhere.
-- **Parsing of a number of async HID++ 1.0 responses** — in continuation lambdas, traced partially.
+- **Features the agent never calls** — 8070/8071, per-key lighting, 1C00, 6500, several sensor and
+  gaming features are implemented in the device-I/O layer but have no caller, so their unnamed fields
+  cannot be bound from usage. Each such note says so in an "Agent usage" section.
+- **CID names** — the agent has no CID → name table; only button-number → CID and a few system
+  action CIDs are hard-coded ([11-buttons-mapping.md](11-buttons-mapping.md)).
 - **The Windows build** — the downloaded file contains only the WiX Burn online loader, not the product itself.
-- **A few transport details** — `targetsw` from TargetSw, `process_VLP_ProtocolCapabilities`,
-  the Centurion control-byte formula, the `bus_type` enum (type 5).
+- **Transport** — resolved in [08-transport-enums.md](08-transport-enums.md) and
+  [09-transport-tail.md](09-transport-tail.md); open: where the Centurion device config entries come from.
 
 All the bit-packing code of the report handlers is decoded; there is no "mysterious" NEON packing left in the
 protocol (section 5).
@@ -361,9 +374,13 @@ protocol (section 5).
 
 ## Appendix: tools and sources
 
-- `tools/readvm.py` — reads bytes at a VM address from the Mach-O (`__DATA` constants); `tools/carve_protos.py` — extracts protobuf descriptors from the binary.
+- `tools/readvm.py` — reads bytes at a VM address from the Mach-O (`__DATA` constants); `tools/carve_protos.py` — the old partial protobuf carver; `tools/extract_protos.py` — reads all 84 descriptor tables and writes the complete schema set to [`../proto/`](../proto/).
 - Detailed notes: [00-index.md](00-index.md) (catalog + links), [01-transport.md](01-transport.md),
   [03-transport-deep.md](03-transport-deep.md), [02-feature-functions.md](02-feature-functions.md),
-  [hidpp10.md](hidpp10.md), [features/](features/).
+  [hidpp10.md](hidpp10.md), [features/](features/), [08-transport-enums.md](08-transport-enums.md),
+  [09-transport-tail.md](09-transport-tail.md).
+- Settings → HID++ (what the agent actually sends): [10-lighting-mapping.md](10-lighting-mapping.md),
+  [11-buttons-mapping.md](11-buttons-mapping.md), [12-pointer-mapping.md](12-pointer-mapping.md),
+  [13-receiver-pairing.md](13-receiver-pairing.md), [14-core-battery-dfu.md](14-core-battery-dfu.md).
 - Application layer (not the wire): [04-ui-mapping.md](04-ui-mapping.md) (Electron IPC),
   [05-protobuf.md](05-protobuf.md), [07-design.md](07-design.md).

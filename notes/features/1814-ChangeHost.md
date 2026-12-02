@@ -67,7 +67,12 @@ Response (at least 1 byte needed):
 
 | Offset | Size | Field | Byte order |
 |---|---|---|---|
-| 0 | bit 0 | capability flag (bool); the remaining bits are not read — name not established [?] | — |
+| 0 | bit 0 | "firmware coupled-switch capable" flag (bool); the remaining bits are not read | — |
+
+The only consumer, `logi::devices::feature_1814_change_host::is_fw_coupled_switch_capable`
+@ 1009ba324, calls `GetCapabilities(bool*)` (interface slot +0x30) only when the feature version
+(slot +0x78) is ≥ 2 and returns the bool as is. [asm] (Coupled switch = several devices that
+follow each other's host change, see the `/coupled_easy_switch/...` routes.)
 
 ## Notifications
 
